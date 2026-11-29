@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=workspace">
 <title>Kanban | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/plan/kanban/">
 <meta name="description" content="A simple, privacy-focused Kanban board for managing your tasks and projects.">
@@ -48,29 +48,32 @@
     </main>
     </div>
 
-    <div id="modal-overlay" onclick="closeModal()">
-        <div class="modal" onclick="event.stopPropagation()">
-            <h2 style="margin-bottom: 15px;">Task Details</h2>
-            <label>Title</label>
-            <input type="text" id="m-title">
-            <label>Priority</label>
-            <select id="m-priority">
-                <option value="low">Low</option>
-                <option value="med">Medium</option>
-                <option value="high">High</option>
-            </select>
-            <label>Tag</label>
-            <input type="text" id="m-tag">
-            <label>Due Date</label>
-            <input type="date" id="m-date">
-            <div style="display: flex; gap: 10px; margin-top: 10px;">
-                <button class="btn btn-primary" style="flex: 1;" onclick="saveTask()">Save Task</button>
-                <button class="btn" style="background: #ef4444; color: white;" onclick="deleteTask()">Delete</button>
+    <dialog class="task-dialog" id="task-dialog" aria-labelledby="task-dialog-title">
+        <form id="task-form">
+            <h2 id="task-dialog-title" tabindex="-1" autofocus>Task Details</h2>
+            <div class="task-dialog-fields">
+                <label for="m-title">Title</label>
+                <input type="text" id="m-title">
+                <label for="m-priority">Priority</label>
+                <select id="m-priority">
+                    <option value="low">Low</option>
+                    <option value="med">Medium</option>
+                    <option value="high">High</option>
+                </select>
+                <label for="m-tag">Tag</label>
+                <input type="text" id="m-tag">
+                <label for="m-date">Due date</label>
+                <input type="date" id="m-date">
             </div>
-        </div>
-    </div>
+            <div class="task-dialog-actions">
+                <button class="btn task-delete" type="button" onclick="deleteTask()">Delete</button>
+                <button class="btn" type="button" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary" type="submit">Save Task</button>
+            </div>
+        </form>
+    </dialog>
 
-    <script src="script.js"></script>
+    <script src="script.js?v=workspace"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 
 </body>

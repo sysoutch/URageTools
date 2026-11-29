@@ -2,17 +2,18 @@ let waveType = 'square';
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 const canvas = document.getElementById('canvas');
 const canvasCtx = canvas.getContext('2d');
+const waveButtons = document.querySelectorAll('#waveSelectors [data-wave]');
 const analyser = audioCtx.createAnalyser();
 analyser.fftSize = 2048;
+analyser.connect(audioCtx.destination);
 
-function applyDashboardTheme(nextTheme) {
-    document.body.setAttribute('data-dashboard-theme', nextTheme || 'fire');
-}
-
-function setWave(type, btn) {
+function setWave(type) {
     waveType = type;
-    document.querySelectorAll('#waveSelectors button').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+    waveButtons.forEach(button => {
+        const selected = button.dataset.wave === type;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    });
 }
 
 function applyPreset(type) {
@@ -31,9 +32,7 @@ function applyPreset(type) {
     else if (type === 'hit') { f.value = 200; d.value = 0.3; s.value = -100; waveType = 'square'; a.value = 0.01; dec.value = 0.1; }
     else if (type === 'bounce') { f.value = 300; d.value = 0.5; s.value = 400; waveType = 'sawtooth'; a.value = 0.01; dec.value = 0.2; }
     
-    // Visual feedback for wave buttons
-    const btns = document.querySelectorAll('#waveSelectors button');
-    btns.forEach(b => b.classList.toggle('active', b.innerText.toLowerCase().includes(waveType.substring(0,3))));
+    setWave(waveType);
     playSFX();
 }
 
@@ -41,18 +40,21 @@ function getParams() {
     return {
         startFreq: parseFloat(document.getElementById('freq').value),
         duration: parseFloat(document.getElementById('duration').value),
-        slide: parseFloat(document.getElementById('slide').value)
+        slide: parseFloat(document.getElementById('slide').value),
+        attack: parseFloat(document.getElementById('attack').value),
+        decay: parseFloat(document.getElementById('decay').value)
     };
 }
 
 function toggleLock(btn) {
-    btn.classList.toggle('locked');
+    const locked = btn.classList.toggle('locked');
+    btn.setAttribute('aria-pressed', String(locked));
     
     // Only the waveform lock button shows text, others show emojis
     if (btn.id === 'lock-wave') {
-        btn.innerText = btn.classList.contains('locked') ? '🔒 Unlock Waveform' : '🔒 Lock Waveform';
+        btn.innerText = locked ? '🔒 Lock waveform' : '🔓 Lock waveform';
     } else {
-        btn.innerText = btn.classList.contains('locked') ? '🔒' : '🔓';
+        btn.innerText = locked ? '🔒' : '🔓';
     }
 }
 
@@ -82,24 +84,16 @@ function randomize() {
     
     // Only change waveform if NOT locked
     if (!document.getElementById('lock-wave').classList.contains('locked')) {
-        const waves = ['square', 'sawtooth', 'sine', 'triangle'];
-        const randomWave = waves[Math.floor(Math.random() * waves.length)];
-        const buttons = document.querySelectorAll('#waveSelectors button');
-        buttons.forEach(btn => {
-            if(btn.innerText.toLowerCase().includes(randomWave.substring(0,3))) {
-                setWave(randomWave, btn);
-            }
-        });
+        const randomWave = waveButtons[Math.floor(Math.random() * waveButtons.length)].dataset.wave;
+        setWave(randomWave);
     }
 
     playSFX();
 }
 
 function savePreset() {
-    const params = getParams();
+    const { attack, decay, ...params } = getParams();
     const wave = waveType;
-    const attack = document.getElementById('attack').value;
-    const decay = document.getElementById('decay').value;
     
     // Get preset name from user
     const name = prompt("Enter a name for this preset:", "My Preset");
@@ -129,8 +123,8 @@ function savePreset() {
 }
 
 function loadPresets() {
-    // This function is now replaced by the sidebar display
     updatePresetDisplay();
+    document.getElementById('savedPresetsHeading').focus();
 }
 
 function updatePresetDisplay() {
@@ -175,11 +169,7 @@ function loadPresetFromObject(index) {
     s.value = preset.params.slide;
     a.value = preset.attack;
     dec.value = preset.decay;
-    waveType = preset.wave;
-    
-    // Update wave buttons
-    const btns = document.querySelectorAll('#waveSelectors button');
-    btns.forEach(b => b.classList.toggle('active', b.innerText.toLowerCase().includes(waveType.substring(0,3))));
+    setWave(preset.wave);
     
     playSFX();
     updatePresetDisplay();
@@ -199,71 +189,49 @@ window.addEventListener('load', function() {
 
 function playSFX() {
     if (audioCtx.state === 'suspended') audioCtx.resume();
-    
-    const p = {
-        startFreq: parseFloat(document.getElementById('freq').value),
-        duration: parseFloat(document.getElementById('duration').value),
-        slide: parseFloat(document.getElementById('slide').value),
-        attack: parseFloat(document.getElementById('attack').value),
-        decay: parseFloat(document.getElementById('decay').value)
-    };
-
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-
-    // Frequency Slide
-    osc.type = waveType;
-    osc.frequency.setValueAtTime(p.startFreq, audioCtx.currentTime);
-    const endFreq = Math.max(1, p.startFreq + p.slide);
-    osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + p.duration);
-
-    // ADSR Envelope Logic
-    const now = audioCtx.currentTime;
-    gain.gain.setValueAtTime(0, now);
-    // Attack: Fade in to max volume
-    gain.gain.linearRampToValueAtTime(0.3, now + p.attack);
-    // Decay: Fade down to "sustain" level (we'll use 0.0001 for a clean tail)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + p.attack + p.decay + p.duration);
-
-    osc.connect(gain);
-    gain.connect(analyser); // From previous visualizer step
-    analyser.connect(audioCtx.destination);
-
-    osc.start();
-    osc.stop(now + p.duration + p.attack + p.decay);
+    scheduleSfx(audioCtx, analyser, getParams(), audioCtx.currentTime);
 }
 
 async function downloadSFX() {
     const blob = await renderSfxBlob();
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    link.href = url;
     link.download = `sfx-${Date.now()}.wav`;
     link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function scheduleSfx(context, destination, p, start) {
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    const end = start + p.duration + p.attack + p.decay;
+
+    osc.type = waveType;
+    osc.frequency.setValueAtTime(p.startFreq, start);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(1, p.startFreq + p.slide), start + p.duration);
+    if (p.attack > 0) {
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(0.3, start + p.attack);
+    } else {
+        gain.gain.setValueAtTime(0.3, start);
+    }
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+
+    osc.connect(gain);
+    gain.connect(destination);
+    osc.start(start);
+    osc.stop(end);
 }
 
 async function renderSfxBlob() {
     const p = getParams();
     const sampleRate = 44100;
-    const offlineCtx = new OfflineAudioContext(1, sampleRate * p.duration, sampleRate);
-    
-    const osc = offlineCtx.createOscillator();
-    const gain = offlineCtx.createGain();
-    
-    osc.type = waveType;
-    osc.frequency.setValueAtTime(p.startFreq, 0);
-    const endFreq = Math.max(1, p.startFreq + p.slide);
-    osc.frequency.exponentialRampToValueAtTime(endFreq, p.duration);
-    
-    gain.gain.setValueAtTime(0.2, 0);
-    gain.gain.exponentialRampToValueAtTime(0.0001, p.duration);
-    
-    osc.connect(gain);
-    gain.connect(offlineCtx.destination);
-    osc.start();
-    osc.stop(p.duration);
-    
+    const frameCount = Math.round(sampleRate * (p.duration + p.attack + p.decay));
+    const offlineCtx = new OfflineAudioContext(1, frameCount, sampleRate);
+    scheduleSfx(offlineCtx, offlineCtx.destination, p, 0);
     const buffer = await offlineCtx.startRendering();
-    return bufferToWave(buffer, sampleRate * p.duration);
+    return bufferToWave(buffer, buffer.length);
 }
 
 function blobToDataUrl(blob) {
@@ -278,12 +246,7 @@ function blobToDataUrl(blob) {
 async function describeCurrentAsset() {
     const blob = await renderSfxBlob();
     const dataUrl = await blobToDataUrl(blob);
-    const params = {
-        ...getParams(),
-        waveType,
-        attack: parseFloat(document.getElementById('attack').value),
-        decay: parseFloat(document.getElementById('decay').value)
-    };
+    const params = { ...getParams(), waveType };
     return {
         kind: 'audio',
         title: 'Generated SFX WAV',
@@ -324,10 +287,11 @@ function bufferToWave(abuffer, len) {
     return new Blob([buffer], {type: "audio/wav"});
 }
 
+const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
 function draw() {
     requestAnimationFrame(draw);
-    const bufferLength = analyser.frequencyBinCount;
-    const dataArray = new Uint8Array(bufferLength);
+    const bufferLength = dataArray.length;
     analyser.getByteTimeDomainData(dataArray);
 
     canvasCtx.fillStyle = 'rgba(15, 15, 26, 0.2)';
@@ -350,12 +314,5 @@ function draw() {
 }
 draw();
 
-window.addEventListener('message', (event) => {
-    const message = event && event.data;
-    if (message && message.type === 'tool:theme') applyDashboardTheme(message.payload && message.payload.theme);
-});
-
 window.__urageToolDescribeCurrentAsset = describeCurrentAsset;
 window.__urageToolDescribeCurrentAssets = async () => [await describeCurrentAsset()];
-
-applyDashboardTheme(document.body.getAttribute('data-dashboard-theme') || 'fire');

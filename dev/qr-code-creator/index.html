@@ -41,7 +41,7 @@
       display: flex;
       justify-content: center;
       align-items: flex-start;
-      padding: 40px 20px;
+      padding: 0;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
@@ -50,23 +50,25 @@
        MAIN APPLICATION CARD
        ============================================ */
 
-    .app-container {
-      background: var(--card-bg);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-lg);
-      width: 100%;
-      max-width: 560px;
-      overflow: hidden;
-      border: 1px solid var(--border);
+    .qr-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(270px, 0.85fr);
+      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-areas: "heading heading" "entry preview" "controls preview";
+      gap: 12px;
+      width: min(100%, 1180px);
+      height: 100vh;
+      height: 100dvh;
+      padding: 12px;
     }
 
     /* ============================================
        HEADER
        ============================================ */
 
-    .app-header {
-      padding: 28px 32px 24px;
-      border-bottom: 1px solid var(--border);
+    .qr-heading {
+      grid-area: heading;
+      padding: 0 2px 4px;
       display: flex;
       align-items: center;
       gap: 16px;
@@ -107,30 +109,24 @@
       letter-spacing: -0.02em;
     }
 
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 10px;
-      border-radius: 20px;
-      background: #dcfce7;
-      color: #16a34a;
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.02em;
+    .qr-entry,
+    .content-area,
+    .preview-section {
+      padding: 16px;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--card-bg);
     }
 
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #16a34a;
-      animation: pulse 2s infinite;
+    .qr-entry {
+      grid-area: entry;
     }
 
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.5; }
+    .qr-message {
+      margin-block: 0;
+      color: var(--tool-text, var(--text));
+      font-size: 0.85rem;
     }
 
     .subtitle {
@@ -144,7 +140,10 @@
        ============================================ */
 
     .content-area {
-      padding: 28px 32px;
+      grid-area: controls;
+      min-height: 0;
+      overflow: auto;
+      scrollbar-gutter: stable;
       display: flex;
       flex-direction: column;
       gap: 28px;
@@ -197,7 +196,7 @@
       font-size: 0.95rem;
       font-family: inherit;
       color: var(--text);
-      background: #fafbfc;
+      background: var(--tool-surface-strong, #fafbfc);
       outline: none;
       transition: all 0.2s ease;
       resize: vertical;
@@ -331,6 +330,7 @@
     }
 
     .color-picker-wrapper {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -342,11 +342,12 @@
       cursor: pointer;
     }
 
-    .color-picker-wrapper:hover {
+    .color-picker-wrapper:hover,
+    .color-picker-wrapper:focus-within {
       border-color: var(--border-hover);
     }
 
-    .color-preview {
+    .color-swatch {
       width: 28px;
       height: 28px;
       border-radius: 6px;
@@ -356,7 +357,7 @@
       overflow: hidden;
     }
 
-    .color-preview-inner {
+    .color-swatch-fill {
       width: 100%;
       height: 100%;
     }
@@ -478,6 +479,7 @@
        ============================================ */
 
     .upload-zone {
+      display: block;
       border: 1.5px dashed var(--border-hover);
       border-radius: var(--radius-sm);
       padding: 28px 20px;
@@ -541,7 +543,16 @@
     }
 
     #logo-file-input {
-      display: none;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .upload-zone:focus-within {
+      outline: 2px solid var(--primary);
     }
 
     /* ============================================
@@ -561,14 +572,13 @@
        ============================================ */
 
     .preview-section {
+      grid-area: preview;
+      min-height: 0;
+      overflow: auto;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 16px;
-      padding: 32px 24px;
-      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
     }
 
     .preview-header {
@@ -595,7 +605,6 @@
       height: 6px;
       border-radius: 50%;
       background: #f59e0b;
-      animation: pulse 1.5s infinite;
     }
 
     .preview-title {
@@ -610,11 +619,12 @@
       background: white;
       border-radius: var(--radius-md);
       box-shadow: var(--shadow-md);
-      padding: 32px;
+      padding: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
       width: fit-content;
+      max-width: 100%;
       position: relative;
       border: 1px solid var(--border);
     }
@@ -667,9 +677,8 @@
 
     .actions-row {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      padding: 0 4px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+      gap: 8px;
     }
 
     .btn {
@@ -677,7 +686,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      padding: 14px 20px;
+      padding: 9px 12px;
       border-radius: var(--radius-sm);
       font-size: 0.9rem;
       font-weight: 600;
@@ -738,13 +747,22 @@
        RESPONSIVE
        ============================================ */
 
-    @media (max-width: 600px) {
-      body { padding: 16px; align-items: flex-start; }
+    @media (max-width: 680px), (max-height: 480px) {
+      .qr-workspace {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+        grid-template-areas: "heading" "entry" "preview" "controls";
+        height: auto;
+        min-height: 100dvh;
+        align-content: start;
+      }
 
-      .app-container { max-width: 100%; }
+      .content-area,
+      .preview-section { overflow: visible; }
+    }
 
-      .app-header { padding: 20px 20px 18px; }
-      .content-area { padding: 20px; gap: 24px; }
+    @media (max-width: 430px) {
+      .qr-entry, .content-area, .preview-section { padding: 12px; }
 
       h1 { font-size: 1.2rem; }
 
@@ -752,9 +770,6 @@
 
       .gradient-colors-row { grid-template-columns: 1fr; }
 
-      .actions-row { grid-template-columns: 1fr; }
-
-      .qr-container { padding: 24px; }
     }
 
     /* ============================================
@@ -780,12 +795,12 @@
 <meta name="twitter:description" content="This tool generates QR codes from text, URLs, or other data. It&#39;s useful for creating shareable links, contact information, or any data that can be encoded in a QR code.">
 <meta name="twitter:image" content="https://urage.net/tools/dev/qr-code-creator/thumbnail.png">
 </head>
-<body data-dashboard-theme="fire">
+<body class="qr-creator" data-dashboard-theme="fire" data-dashboard-scroll-document>
 
-  <div class="app-container">
+  <main class="qr-workspace">
     
     <!-- ========== HEADER ========== -->
-    <header class="app-header">
+    <header class="qr-heading">
       <div class="header-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="3" width="7" height="7"></rect>
@@ -798,20 +813,12 @@
       <div class="header-text">
         <div class="header-title-row">
           <h1>QR Code Creator</h1>
-          <span class="status-badge">
-            <span class="status-dot"></span>
-            Ready
-          </span>
         </div>
         <p class="subtitle">Generate, customize, and download QR codes instantly.</p>
       </div>
     </header>
 
-    <!-- ========== CONTENT AREA ========== -->
-    <main class="content-area" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="QR Controls">
-
-      <!-- ===== CONTENT SECTION ===== -->
-      <section class="section">
+    <section class="section qr-entry">
         <div class="section-header">
           <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="17" y1="10" x2="3" y2="10"></line>
@@ -819,7 +826,7 @@
             <line x1="21" y1="14" x2="3" y2="14"></line>
             <line x1="17" y1="18" x2="3" y2="18"></line>
           </svg>
-          <span class="section-title">Content</span>
+          <label class="section-title" for="qr-input">Content</label>
         </div>
         <div class="content-input-wrapper">
           <textarea 
@@ -827,14 +834,35 @@
             id="qr-input" 
             placeholder="Enter URL, text, or data to encode..."
             autocomplete="off"
-          >asdf</textarea>
+          ></textarea>
           <div class="input-hint">
-            <span class="input-hint-text">Any text, URL, or data can be encoded</span>
-            <span class="char-count" id="char-count">4 characters</span>
+            <span class="input-hint-text">Text or URL</span>
+            <span class="char-count" id="char-count">0 characters</span>
           </div>
         </div>
-      </section>
+      <div class="actions-row">
+        <button class="btn btn-primary" id="generate-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="13 17 18 12 13 7"></polyline>
+            <path d="M6 17v4a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="9 5 15 12 9 19"></polyline>
+            <path d="M20 5h-4a2 2 0 0 1-2-2V2"></path>
+          </svg>
+          Generate QR Code
+        </button>
+        <button class="btn btn-secondary" id="download-btn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Download PNG
+        </button>
+      </div>
+      <p class="qr-message" id="qr-message" role="status" hidden></p>
+    </section>
 
+    <div class="content-area" role="region" aria-label="QR appearance and logo settings" tabindex="0">
       <!-- ===== QR APPEARANCE SECTION ===== -->
       <section class="section">
         <div class="section-header">
@@ -862,23 +890,23 @@
           <div class="control-row">
             <div class="color-control">
               <span class="color-label">Foreground</span>
-              <div class="color-picker-wrapper" onclick="document.getElementById('fg-color').click()">
-                <div class="color-preview">
-                  <div class="color-preview-inner" id="fg-preview" style="background: #0f172a;"></div>
+              <div class="color-picker-wrapper">
+                <div class="color-swatch">
+                  <div class="color-swatch-fill" id="fg-preview" style="background: #0f172a;"></div>
                 </div>
                 <span class="color-hex" id="fg-hex">#0f172a</span>
-                <input type="color" id="fg-color" value="#0f172a" class="custom-picker">
+                <input type="color" aria-label="Foreground" id="fg-color" value="#0f172a" class="custom-picker">
               </div>
             </div>
 
             <div class="color-control">
               <span class="color-label">Eye Color</span>
-              <div class="color-picker-wrapper" onclick="document.getElementById('eye-color').click()">
-                <div class="color-preview">
-                  <div class="color-preview-inner" id="eye-preview" style="background: #0f172a;"></div>
+              <div class="color-picker-wrapper">
+                <div class="color-swatch">
+                  <div class="color-swatch-fill" id="eye-preview" style="background: #0f172a;"></div>
                 </div>
                 <span class="color-hex" id="eye-hex">#0f172a</span>
-                <input type="color" id="eye-color" value="#0f172a" class="custom-picker">
+                <input type="color" aria-label="Finder eyes" id="eye-color" value="#0f172a" class="custom-picker">
               </div>
             </div>
           </div>
@@ -887,12 +915,12 @@
           <div class="control-row">
             <div class="color-control">
               <span class="color-label">Background</span>
-              <div class="color-picker-wrapper" onclick="document.getElementById('bg-color').click()">
-                <div class="color-preview">
-                  <div class="color-preview-inner" id="bg-preview" style="background: #ffffff; background-image: linear-gradient(45deg, #e2e8f0 25%, transparent 25%), linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e2e8f0 75%), linear-gradient(-45deg, transparent 75%, #e2e8f0 75%); background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0px;"></div>
+              <div class="color-picker-wrapper">
+                <div class="color-swatch">
+                  <div class="color-swatch-fill" id="bg-preview" style="background: #ffffff; background-image: linear-gradient(45deg, #e2e8f0 25%, transparent 25%), linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e2e8f0 75%), linear-gradient(-45deg, transparent 75%, #e2e8f0 75%); background-size: 8px 8px; background-position: 0 0, 0 4px, 4px -4px, -4px 0px;"></div>
                 </div>
                 <span class="color-hex" id="bg-hex">#ffffff</span>
-                <input type="color" id="bg-color" value="#ffffff" class="custom-picker">
+                <input type="color" aria-label="Background" id="bg-color" value="#ffffff" class="custom-picker">
               </div>
             </div>
 
@@ -908,12 +936,12 @@
           <!-- QR Border Color -->
           <div class="color-control">
             <span class="color-label">QR Border Color</span>
-            <div class="color-picker-wrapper" onclick="document.getElementById('border-color').click()">
-              <div class="color-preview">
-                <div class="color-preview-inner" id="border-preview" style="background: #ffffff;"></div>
+            <div class="color-picker-wrapper">
+              <div class="color-swatch">
+                <div class="color-swatch-fill" id="border-preview" style="background: #ffffff;"></div>
               </div>
               <span class="color-hex" id="border-hex">#ffffff</span>
-              <input type="color" id="border-color" value="#ffffff" class="custom-picker">
+              <input type="color" aria-label="Border" id="border-color" value="#ffffff" class="custom-picker">
             </div>
           </div>
         </div>
@@ -935,22 +963,22 @@
           <div class="gradient-colors-row">
             <div class="color-control">
               <span class="color-label">Start Color</span>
-              <div class="color-picker-wrapper" onclick="document.getElementById('gradient-start-color').click()">
-                <div class="color-preview">
-                  <div class="color-preview-inner" id="grad-start-preview" style="background: #2563eb;"></div>
+              <div class="color-picker-wrapper">
+                <div class="color-swatch">
+                  <div class="color-swatch-fill" id="grad-start-preview" style="background: #2563eb;"></div>
                 </div>
                 <span class="color-hex" id="grad-start-hex">#2563eb</span>
-                <input type="color" id="gradient-start-color" value="#2563eb" class="custom-picker">
+                <input type="color" aria-label="Gradient start" id="gradient-start-color" value="#2563eb" class="custom-picker">
               </div>
             </div>
             <div class="color-control">
               <span class="color-label">End Color</span>
-              <div class="color-picker-wrapper" onclick="document.getElementById('gradient-end-color').click()">
-                <div class="color-preview">
-                  <div class="color-preview-inner" id="grad-end-preview" style="background: #a855f7;"></div>
+              <div class="color-picker-wrapper">
+                <div class="color-swatch">
+                  <div class="color-swatch-fill" id="grad-end-preview" style="background: #a855f7;"></div>
                 </div>
                 <span class="color-hex" id="grad-end-hex">#a855f7</span>
-                <input type="color" id="gradient-end-color" value="#a855f7" class="custom-picker">
+                <input type="color" aria-label="Gradient end" id="gradient-end-color" value="#a855f7" class="custom-picker">
               </div>
             </div>
           </div>
@@ -969,7 +997,7 @@
         </div>
 
         <!-- Upload Zone -->
-        <div class="upload-zone" id="upload-zone">
+        <label class="upload-zone" id="upload-zone">
           <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="17 8 12 3 7 8"></polyline>
@@ -983,9 +1011,9 @@
             </svg>
             <span id="file-name-text"></span>
           </div>
-          <img class="logo-preview-thumb" id="logo-preview-thumb" style="display: none;">
-          <input type="file" id="logo-file-input" accept="image/*">
-        </div>
+          <img class="logo-preview-thumb" id="logo-preview-thumb" alt="Uploaded logo" style="display: none;">
+          <input type="file" id="logo-file-input" accept="image/*" aria-label="Upload logo image">
+        </label>
 
         <!-- Logo Controls -->
         <div class="control-grid" style="margin-top: 16px;">
@@ -1018,12 +1046,12 @@
           <!-- Image Border Color -->
           <div class="color-control">
             <span class="color-label">Image Border Color</span>
-            <div class="color-picker-wrapper" onclick="document.getElementById('logo-border-color').click()">
-              <div class="color-preview">
-                <div class="color-preview-inner" id="logo-border-preview" style="background: #ffffff;"></div>
+            <div class="color-picker-wrapper">
+              <div class="color-swatch">
+                <div class="color-swatch-fill" id="logo-border-preview" style="background: #ffffff;"></div>
               </div>
               <span class="color-hex" id="logo-border-hex">#ffffff</span>
-              <input type="color" id="logo-border-color" value="#ffffff" class="custom-picker">
+              <input type="color" aria-label="Logo border" id="logo-border-color" value="#ffffff" class="custom-picker">
             </div>
           </div>
 
@@ -1038,28 +1066,7 @@
         </div>
       </section>
 
-      <!-- ===== ACTIONS ===== -->
-      <div class="actions-row">
-        <button class="btn btn-primary" id="generate-btn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="13 17 18 12 13 7"></polyline>
-            <path d="M6 17v4a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="9 5 15 12 9 19"></polyline>
-            <path d="M20 5h-4a2 2 0 0 1-2-2V2"></path>
-          </svg>
-          Generate QR Code
-        </button>
-        <button class="btn btn-secondary" id="download-btn" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          Download PNG
-        </button>
-      </div>
-
-    </main>
+    </div>
 
     <!-- ========== LIVE PREVIEW ========== -->
     <section class="preview-section">
@@ -1070,7 +1077,7 @@
         </span>
         <span class="preview-title">Preview</span>
       </div>
-      <div class="qr-container" id="qr-preview">
+      <div class="qr-container" id="qr-preview" role="img" aria-label="QR code preview">
         <div class="placeholder-text">
           <svg class="placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="7" height="7"></rect>
@@ -1082,252 +1089,12 @@
       </div>
     </section>
 
-  </div>
+  </main>
 
   <!-- Client-side QR generation library (no server required) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="../business-card-generator/vendor/qrcode.min.js"></script>
   
-  <script type="text/plain">
-    document.addEventListener('DOMContentLoaded', () => {
-      // ---- DOM References ----
-      const input = document.getElementById('qr-input');
-      const sizeSlider = document.getElementById('size-slider');
-      const sizeDisplay = document.getElementById('size-display');
-      const fgColor = document.getElementById('fg-color');
-      const eyeColor = document.getElementById('eye-color');
-      const bgColor = document.getElementById('bg-color');
-      const borderColor = document.getElementById('border-color');
-      const borderSize = document.getElementById('border-size');
-      const gradientToggle = document.getElementById('gradient-toggle');
-      const gradientStartColor = document.getElementById('gradient-start-color');
-      const gradientEndColor = document.getElementById('gradient-end-color');
-      const gradientCard = document.getElementById('gradient-card');
-      const logoFileInput = document.getElementById('logo-file-input');
-      const uploadZone = document.getElementById('upload-zone');
-      const logoSize = document.getElementById('logo-size');
-      const logoX = document.getElementById('logo-x');
-      const logoY = document.getElementById('logo-y');
-      const logoBorderColor = document.getElementById('logo-border-color');
-      const logoBorderSize = document.getElementById('logo-border-size');
-      const preview = document.getElementById('qr-preview');
-      const downloadBtn = document.getElementById('download-btn');
-      const generateBtn = document.getElementById('generate-btn');
-      const charCount = document.getElementById('char-count');
-
-      let qrInstance = null;
-      let logoImage = null; // Store loaded logo image
-
-      // ---- Custom Color Picker Updates ----
-      function setupColorPicker(inputId, previewId, hexId) {
-        const input = document.getElementById(inputId);
-        const preview = document.getElementById(previewId);
-        const hex = document.getElementById(hexId);
-        
-        input.addEventListener('input', () => {
-          if (preview) preview.style.background = input.value;
-          if (hex) hex.textContent = input.value;
-        });
-      }
-
-      setupColorPicker('fg-color', 'fg-preview', 'fg-hex');
-      setupColorPicker('eye-color', 'eye-preview', 'eye-hex');
-      setupColorPicker('bg-color', 'bg-preview', 'bg-hex');
-      setupColorPicker('border-color', 'border-preview', 'border-hex');
-      setupColorPicker('gradient-start-color', 'grad-start-preview', 'grad-start-hex');
-      setupColorPicker('gradient-end-color', 'grad-end-preview', 'grad-end-hex');
-      setupColorPicker('logo-border-color', 'logo-border-preview', 'logo-border-hex');
-
-      // ---- Gradient Toggle ----
-      gradientToggle.addEventListener('change', () => {
-        gradientCard.classList.toggle('active', gradientToggle.checked);
-        generateQR();
-      });
-
-      // ---- Slider Value Updates ----
-      const sliderConfigs = [
-        { slider: sizeSlider, display: sizeDisplay, suffix: ' px' },
-        { slider: borderSize, display: document.getElementById('border-display'), suffix: ' px' },
-        { slider: logoSize, display: document.getElementById('logo-size-display'), suffix: '%' },
-        { slider: logoX, display: document.getElementById('logo-x-display'), suffix: '%' },
-        { slider: logoY, display: document.getElementById('logo-y-display'), suffix: '%' },
-        { slider: logoBorderSize, display: document.getElementById('logo-border-display'), suffix: ' px' }
-      ];
-
-      sliderConfigs.forEach(({ slider, display, suffix }) => {
-        slider.addEventListener('input', () => {
-          display.textContent = slider.value + suffix;
-        });
-      });
-
-      // ---- Character Count ----
-      input.addEventListener('input', () => {
-        const len = input.value.length;
-        charCount.textContent = len === 1 ? '1 character' : `${len} characters`;
-      });
-      // Init char count
-      charCount.textContent = `${input.value.length} characters`;
-
-      // ---- Logo Upload Handling ----
-      uploadZone.addEventListener('click', () => logoFileInput.click());
-
-      uploadZone.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        uploadZone.classList.add('drag-over');
-      });
-
-      uploadZone.addEventListener('dragleave', () => {
-        uploadZone.classList.remove('drag-over');
-      });
-
-      uploadZone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        uploadZone.classList.remove('drag-over');
-        const file = e.dataTransfer.files[0];
-        if (file && file.type.startsWith('image/')) {
-          handleLogoFile(file);
-        }
-      });
-
-      logoFileInput.addEventListener('change', () => {
-        const file = logoFileInput.files[0];
-        if (file) handleLogoFile(file);
-      });
-
-      function handleLogoFile(file) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            logoImage = img;
-            uploadZone.classList.add('has-file');
-            
-            // Show file name
-            document.getElementById('file-name').style.display = 'flex';
-            document.getElementById('file-name-text').textContent = file.name;
-            
-            // Show preview thumbnail
-            const thumb = document.getElementById('logo-preview-thumb');
-            thumb.src = e.target.result;
-            thumb.style.display = 'block';
-            
-            generateQR();
-          };
-          img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-      }
-
-      // ---- QR Generation ----
-      const debounce = (fn, delay) => {
-        let timer;
-        return (...args) => {
-          clearTimeout(timer);
-          timer = setTimeout(() => fn(...args), delay);
-        };
-      };
-
-      const generateQR = () => {
-        const text = input.value.trim();
-        if (!text) {
-          preview.innerHTML = `<div class="placeholder-text">
-            <svg class="placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="7" height="7"></rect>
-              <rect x="14" y="3" width="7" height="7"></rect>
-              <rect x="3" y="14" width="7" height="7"></rect>
-            </svg>
-            <span>Enter text & click Generate</span>
-          </div>`;
-          downloadBtn.disabled = true;
-          qrInstance = null;
-          return;
-        }
-
-        preview.innerHTML = ''; 
-
-        const size = parseInt(sizeSlider.value);
-        const fg = fgColor.value;
-        const bg = bgColor.value;
-
-        qrInstance = new QRCode(preview, {
-          text: text,
-          width: size,
-          height: size,
-          colorDark: fg,
-          colorLight: bg,
-          correctLevel: QRCode.CorrectLevel.H
-        });
-
-        downloadBtn.disabled = false;
-      };
-
-      // ---- Event Listeners ----
-      input.addEventListener('input', debounce(generateQR, 300));
-      sizeSlider.addEventListener('input', () => { sizeDisplay.textContent = sizeSlider.value + ' px'; generateQR(); });
-      borderSize.addEventListener('input', () => { document.getElementById('border-display').textContent = borderSize.value + ' px'; generateQR(); });
-      fgColor.addEventListener('input', generateQR);
-      eyeColor.addEventListener('input', generateQR);
-      bgColor.addEventListener('input', generateQR);
-      borderColor.addEventListener('input', generateQR);
-      gradientStartColor.addEventListener('input', generateQR);
-      gradientEndColor.addEventListener('input', generateQR);
-      logoSize.addEventListener('input', () => { document.getElementById('logo-size-display').textContent = logoSize.value + '%'; generateQR(); });
-      logoX.addEventListener('input', () => { document.getElementById('logo-x-display').textContent = logoX.value + '%'; generateQR(); });
-      logoY.addEventListener('input', () => { document.getElementById('logo-y-display').textContent = logoY.value + '%'; generateQR(); });
-      logoBorderSize.addEventListener('input', () => { document.getElementById('logo-border-display').textContent = logoBorderSize.value + ' px'; generateQR(); });
-
-      generateBtn.addEventListener('click', () => {
-        input.focus();
-        if(input.value.trim()) generateQR();
-        else alert('Please enter some text or a URL first.');
-      });
-
-      // Download Handler
-      downloadBtn.addEventListener('click', () => {
-        const canvas = preview.querySelector('canvas');
-        if (!canvas) return;
-
-        const link = document.createElement('a');
-        link.download = `qrcode_${Date.now()}.png`;
-        link.href = canvas.toDataURL('image/png');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      });
-
-      // ---- Dashboard Bridge ----
-      const buildCurrentQrDescriptor = () => {
-        const canvas = preview.querySelector('canvas');
-        const encodedText = input.value.trim();
-        if (!canvas || !encodedText) return null;
-        const dataUrl = canvas.toDataURL('image/png');
-        return {
-          kind: 'image',
-          title: 'QR Code',
-          fileName: 'qr-code.png',
-          mimeType: 'image/png',
-          dataUrl,
-          width: canvas.width,
-          height: canvas.height,
-          previewKind: 'image',
-          previewUrl: dataUrl,
-          metadata: {
-            inferenceSource: 'qr-code-creator',
-            encodedText,
-            size: parseInt(sizeSlider.value, 10) || canvas.width
-          }
-        };
-      };
-
-      if (typeof window.registerDashboardToolBridge === 'function') {
-        window.registerDashboardToolBridge({
-          onDescribeCurrentAsset: buildCurrentQrDescriptor
-        });
-      } else {
-        window.__urageToolDescribeCurrentAsset = buildCurrentQrDescriptor;
-      }
-    });
-  </script>
-  <script src="qr-code-creator.js"></script>
+  <script src="qr-code-creator.js?v=2"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 
 </body>

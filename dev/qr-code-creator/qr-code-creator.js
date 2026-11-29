@@ -17,17 +17,24 @@ document.addEventListener("DOMContentLoaded", () => {
   const logoBorderSize = document.getElementById("logo-border-size");
   const preview = document.getElementById("qr-preview");
   const downloadBtn = document.getElementById("download-btn");
-  const displayBySlider = new Map([
-    [sizeSlider, document.getElementById("size-display")],
-    [borderSize, document.getElementById("border-display")],
-    [logoSize, document.getElementById("logo-size-display")],
-    [logoX, document.getElementById("logo-x-display")],
-    [logoY, document.getElementById("logo-y-display")],
-    [logoBorderSize, document.getElementById("logo-border-display")]
-  ]);
-  let qrInstance = null;
+  const message = document.getElementById("qr-message");
+  const uploadZone = document.getElementById("upload-zone");
+  const logoThumb = document.getElementById("logo-preview-thumb");
+  const charCount = document.getElementById("char-count");
+  const sliders = [
+    [sizeSlider, "size-display", " px"],
+    [borderSize, "border-display", " px"],
+    [logoSize, "logo-size-display", "%"],
+    [logoX, "logo-x-display", "%"],
+    [logoY, "logo-y-display", "%"],
+    [logoBorderSize, "logo-border-display", " px"]
+  ];
+  const quietModules = 4;
+  const maxLogoBytes = 5 * 1024 * 1024;
+  let currentQr = null;
   let uploadedImage = null;
   let uploadedImageName = "";
+  let uploadRequest = 0;
 
   function getNumber(node) {
     return Number.parseInt(node.value, 10) || 0;
@@ -40,37 +47,16 @@ document.addEventListener("DOMContentLoaded", () => {
       : [0, 0, 0];
   }
 
-  function recolorFinderEye(context, x, y, size, background, color) {
-    const imageData = context.getImageData(x, y, size, size);
-    for (let index = 0; index < imageData.data.length; index += 4) {
-      const isBackground = imageData.data[index] === background[0]
-        && imageData.data[index + 1] === background[1]
-        && imageData.data[index + 2] === background[2];
-      if (isBackground) {
-        continue;
-      }
-      imageData.data[index] = color[0];
-      imageData.data[index + 1] = color[1];
-      imageData.data[index + 2] = color[2];
-    }
-    context.putImageData(imageData, x, y);
+  function showMessage(text) {
+    message.textContent = text;
+    message.hidden = !text;
   }
 
-  function applyModuleGradient(context, width, height, background) {
-    if (!gradientToggle.checked) return;
-    const start = hexToRgb(gradientStartColor.value);
-    const end = hexToRgb(gradientEndColor.value);
-    const imageData = context.getImageData(0, 0, width, height);
-    for (let index = 0; index < imageData.data.length; index += 4) {
-      const isBackground = imageData.data[index] === background[0] && imageData.data[index + 1] === background[1] && imageData.data[index + 2] === background[2];
-      if (isBackground) continue;
-      const pixel = index / 4;
-      const ratio = ((pixel % width) / Math.max(1, width - 1) + Math.floor(pixel / width) / Math.max(1, height - 1)) / 2;
-      imageData.data[index] = Math.round(start[0] + (end[0] - start[0]) * ratio);
-      imageData.data[index + 1] = Math.round(start[1] + (end[1] - start[1]) * ratio);
-      imageData.data[index + 2] = Math.round(start[2] + (end[2] - start[2]) * ratio);
-    }
-    context.putImageData(imageData, 0, 0);
+  function showPlaceholder(text) {
+    const placeholder = document.createElement("span");
+    placeholder.className = "placeholder-text";
+    placeholder.textContent = text;
+    preview.replaceChildren(placeholder);
   }
 
   function drawUploadedImage(context, qrSize, border) {
@@ -90,42 +76,50 @@ document.addEventListener("DOMContentLoaded", () => {
     context.drawImage(uploadedImage, frameX + Math.round((frameSize - imageWidth) / 2), frameY + Math.round((frameSize - imageHeight) / 2), imageWidth, imageHeight);
   }
 
-  function composeQrCanvas(qrCanvas) {
-    const qrSize = getNumber(sizeSlider);
+  function composeQrCanvas(matrix, qrSize) {
     const border = getNumber(borderSize);
-    const qrLayer = document.createElement("canvas");
-    qrLayer.width = qrSize;
-    qrLayer.height = qrSize;
-    const qrContext = qrLayer.getContext("2d", {willReadFrequently: true});
-    qrContext.drawImage(qrCanvas, 0, 0, qrSize, qrSize);
-    applyModuleGradient(qrContext, qrSize, qrSize, hexToRgb(bgColor.value));
-    const moduleCount = qrInstance?._oQRCode?.getModuleCount?.() || 0;
-    if (moduleCount > 0 && eyeColor.value.toLowerCase() !== fgColor.value.toLowerCase()) {
-      const eyeSize = Math.ceil(qrSize * 7 / moduleCount);
-      const bottomEyeY = Math.round(qrSize * (moduleCount - 7) / moduleCount);
-      const background = hexToRgb(bgColor.value);
-      const color = hexToRgb(eyeColor.value);
-      recolorFinderEye(qrContext, 0, 0, eyeSize, background, color);
-      recolorFinderEye(qrContext, Math.round(qrSize * (moduleCount - 7) / moduleCount), 0, eyeSize, background, color);
-      recolorFinderEye(qrContext, 0, bottomEyeY, eyeSize, background, color);
-    }
+    const modules = matrix.getModuleCount();
+    const moduleSize = Math.floor(qrSize / (modules + quietModules * 2));
+    const gridSize = modules * moduleSize;
+    const inset = border + Math.floor((qrSize - gridSize) / 2);
     const output = document.createElement("canvas");
     output.width = qrSize + border * 2;
     output.height = qrSize + border * 2;
     const outputContext = output.getContext("2d");
     outputContext.fillStyle = borderColor.value;
     outputContext.fillRect(0, 0, output.width, output.height);
-    outputContext.drawImage(qrLayer, border, border);
-    drawUploadedImage(outputContext, qrSize, border);
+    outputContext.fillStyle = bgColor.value;
+    outputContext.fillRect(border, border, qrSize, qrSize);
+
+    const finderSize = 7;
+    const farFinder = modules - finderSize;
+    const useEyeColor = eyeColor.value !== fgColor.value;
+    const gradient = gradientToggle.checked;
+    const start = hexToRgb(gradientStartColor.value);
+    const end = hexToRgb(gradientEndColor.value);
+    for (let row = 0; row < modules; row++) {
+      for (let col = 0; col < modules; col++) {
+        if (!matrix.isDark(row, col)) continue;
+        const isFinder = (row < finderSize && (col < finderSize || col >= farFinder))
+          || (row >= farFinder && col < finderSize);
+        let color = fgColor.value;
+        if (isFinder && useEyeColor) {
+          color = eyeColor.value;
+        } else if (gradient) {
+          const ratio = (row + col) / (2 * (modules - 1));
+          color = `rgb(${start.map((channel, index) => Math.round(channel + (end[index] - channel) * ratio)).join(",")})`;
+        }
+        outputContext.fillStyle = color;
+        outputContext.fillRect(inset + col * moduleSize, inset + row * moduleSize, moduleSize, moduleSize);
+      }
+    }
+    drawUploadedImage(outputContext, gridSize, inset);
     return output;
   }
 
   function buildCurrentQrDescriptor() {
-    const canvas = preview.querySelector("canvas");
-    const encodedText = input.value.trim();
-    if (!canvas || !encodedText) {
-      return null;
-    }
+    if (!currentQr) return null;
+    const {canvas, text: encodedText} = currentQr;
     const dataUrl = canvas.toDataURL("image/png");
     return {
       kind: "image",
@@ -153,32 +147,42 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function generateQR() {
     const text = input.value.trim();
+    currentQr = null;
+    downloadBtn.disabled = true;
+    showMessage("");
     if (!text) {
-      preview.innerHTML = '<span class="placeholder-text">Enter content to generate QR code</span>';
-      downloadBtn.disabled = true;
-      qrInstance = null;
+      showPlaceholder("Enter text or a URL to preview the QR code.");
       return;
     }
-    preview.replaceChildren();
-    const staging = document.createElement("div");
-    preview.appendChild(staging);
+    if (typeof QRCode !== "function") {
+      showMessage("The QR library could not load. Reload the tool and try again.");
+      showPlaceholder("Preview unavailable");
+      return;
+    }
+    let code;
+    try {
+      code = new QRCode(document.createElement("div"), {
+        text,
+        width: 1,
+        height: 1,
+        correctLevel: QRCode.CorrectLevel.H
+      });
+    } catch {
+      showMessage("This content does not fit in one QR code. Shorten the text and try again.");
+      showPlaceholder("Preview unavailable");
+      return;
+    }
     const size = getNumber(sizeSlider);
-    qrInstance = new QRCode(staging, {
-      text,
-      width: size,
-      height: size,
-      colorDark: fgColor.value,
-      colorLight: bgColor.value,
-      correctLevel: QRCode.CorrectLevel.H
-    });
-    window.requestAnimationFrame(() => {
-      const qrCanvas = staging.querySelector("canvas");
-      if (!qrCanvas) {
-        return;
-      }
-      preview.replaceChildren(composeQrCanvas(qrCanvas));
-      downloadBtn.disabled = false;
-    });
+    const matrix = code._oQRCode;
+    if (size < matrix.getModuleCount() + quietModules * 2) {
+      showMessage("Increase the image size to fit this QR code.");
+      showPlaceholder("Preview unavailable");
+      return;
+    }
+    const canvas = composeQrCanvas(matrix, size);
+    preview.replaceChildren(canvas);
+    currentQr = {canvas, text};
+    downloadBtn.disabled = false;
   }
 
   function debounce(fn, delay) {
@@ -190,38 +194,78 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadImage(file) {
-    if (!file || !file.type.startsWith("image/")) {
-      uploadedImage = null;
-      uploadedImageName = "";
-      generateQR();
+    if (!file) return;
+    const request = ++uploadRequest;
+    if (!file.type.startsWith("image/") || file.size > maxLogoBytes) {
+      showMessage("Choose an image file up to 5 MB.");
       return;
     }
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(reader.error || new Error("Image file could not be read."));
-      reader.readAsDataURL(file);
-    });
-    const image = new Image();
-    image.onload = () => {
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      const image = new Image();
+      image.src = dataUrl;
+      await image.decode();
+      if (request !== uploadRequest) return;
       uploadedImage = image;
       uploadedImageName = file.name;
+      uploadZone.classList.add("has-file");
+      document.getElementById("file-name").style.display = "flex";
+      document.getElementById("file-name-text").textContent = file.name;
+      logoThumb.src = dataUrl;
+      logoThumb.style.display = "block";
       generateQR();
-    };
-    image.src = String(dataUrl);
+    } catch {
+      if (request === uploadRequest) showMessage("This image could not be opened. Try a different file.");
+    }
   }
 
-  input.addEventListener("input", debounce(generateQR, 300));
-  displayBySlider.forEach((display, slider) => {
+  const generateAfterTyping = debounce(generateQR, 180);
+  input.addEventListener("input", () => {
+    const length = Array.from(input.value).length;
+    charCount.textContent = `${length} ${length === 1 ? "character" : "characters"}`;
+    currentQr = null;
+    downloadBtn.disabled = true;
+    generateAfterTyping();
+  });
+  sliders.forEach(([slider, displayId, suffix]) => {
+    const display = document.getElementById(displayId);
     slider.addEventListener("input", () => {
-      display.textContent = slider.value;
+      display.textContent = slider.value + suffix;
       generateQR();
     });
   });
-  [fgColor, eyeColor, bgColor, borderColor, logoBorderColor, gradientStartColor, gradientEndColor].forEach(node => node.addEventListener("input", generateQR));
-  gradientToggle.addEventListener("change", generateQR);
+  const colors = [
+    [fgColor, "fg"], [eyeColor, "eye"], [bgColor, "bg"], [borderColor, "border"],
+    [gradientStartColor, "grad-start"], [gradientEndColor, "grad-end"], [logoBorderColor, "logo-border"]
+  ];
+  colors.forEach(([color, name]) => {
+    color.addEventListener("input", () => {
+      document.getElementById(`${name}-preview`).style.background = color.value;
+      document.getElementById(`${name}-hex`).textContent = color.value;
+      generateQR();
+    });
+  });
+  gradientToggle.addEventListener("change", () => {
+    document.getElementById("gradient-card").classList.toggle("active", gradientToggle.checked);
+    generateQR();
+  });
   logoFile.addEventListener("change", () => {
     void loadImage(logoFile.files?.[0] || null);
+  });
+  uploadZone.addEventListener("dragover", event => {
+    event.preventDefault();
+    uploadZone.classList.add("drag-over");
+  });
+  uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("drag-over"));
+  uploadZone.addEventListener("drop", event => {
+    event.preventDefault();
+    uploadZone.classList.remove("drag-over");
+    void loadImage(event.dataTransfer.files[0]);
   });
   document.getElementById("generate-btn").addEventListener("click", () => {
     if (input.value.trim()) {
@@ -229,15 +273,13 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     input.focus();
+    showMessage("Enter text or a URL first.");
   });
   downloadBtn.addEventListener("click", () => {
-    const canvas = preview.querySelector("canvas");
-    if (!canvas) {
-      return;
-    }
+    if (!currentQr) return;
     const link = document.createElement("a");
     link.download = `qrcode_${Date.now()}.png`;
-    link.href = canvas.toDataURL("image/png");
+    link.href = currentQr.canvas.toDataURL("image/png");
     link.click();
   });
 
@@ -246,4 +288,5 @@ document.addEventListener("DOMContentLoaded", () => {
   } else {
     window.__urageToolDescribeCurrentAsset = buildCurrentQrDescriptor;
   }
+  generateQR();
 });

@@ -11,7 +11,8 @@ let state = {
         };
 
         // References
-        let editingRef = { col: null, card: null };
+        const taskDialog = document.getElementById('task-dialog');
+        let editingRef = null;
         
         // Drag State
         let dragType = null; // 'card' or 'column'
@@ -295,12 +296,26 @@ let state = {
             document.getElementById('m-priority').value = data.priority;
             document.getElementById('m-tag').value = data.tag;
             document.getElementById('m-date').value = data.date;
-            document.getElementById('modal-overlay').style.display = 'flex';
+            taskDialog.showModal();
+            taskDialog.querySelector('.task-dialog-fields').scrollTop = 0;
         }
 
-        function closeModal() { document.getElementById('modal-overlay').style.display = 'none'; }
+        function closeModal() {
+            taskDialog.close();
+            editingRef = null;
+        }
+
+        taskDialog.addEventListener('cancel', () => { editingRef = null; });
+        taskDialog.addEventListener('click', event => {
+            if (event.target === taskDialog) closeModal();
+        });
+        document.getElementById('task-form').addEventListener('submit', event => {
+            event.preventDefault();
+            saveTask();
+        });
 
         function saveTask() {
+            if (!editingRef) return;
             const card = state.boards[state.activeBoard].columns[editingRef.col].cards[editingRef.card];
             card.title = document.getElementById('m-title').value;
             card.priority = document.getElementById('m-priority').value;
@@ -311,6 +326,7 @@ let state = {
         }
 
         function deleteTask() {
+            if (!editingRef) return;
             state.boards[state.activeBoard].columns[editingRef.col].cards.splice(editingRef.card, 1);
             closeModal();
             render();
