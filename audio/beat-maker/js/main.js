@@ -14,6 +14,7 @@ const state = {
 };
 
 function initApp() {
+  initStudioPanels();
   buildPresetCards();
   loadLocal();
   updateControls();

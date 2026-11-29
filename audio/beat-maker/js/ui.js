@@ -442,23 +442,62 @@ function togglePattern(name) {
   if (playing) startPlayback();
 }
 
-// The presets as chips: name, style and tempo; the one the pattern came from lit (A and B are on the deck now).
+const studioTabs = [...document.querySelectorAll('[data-studio-tab]')];
+const studioPanels = [...document.querySelectorAll('[data-studio-panel]')];
+
+function showStudioPanel(name, focusTab = false) {
+  for (const tab of studioTabs) {
+    const selected = tab.dataset.studioTab === name;
+    tab.setAttribute('aria-selected', selected);
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected && focusTab) tab.focus();
+  }
+  for (const panel of studioPanels) panel.hidden = panel.dataset.studioPanel !== name;
+}
+
+function initStudioPanels() {
+  studioTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => showStudioPanel(tab.dataset.studioTab));
+    tab.addEventListener('keydown', event => {
+      const moves = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: studioTabs.length - 1 };
+      if (!Object.hasOwn(moves, event.key)) return;
+      event.preventDefault();
+      const target = studioTabs[(moves[event.key] + studioTabs.length) % studioTabs.length];
+      showStudioPanel(target.dataset.studioTab, true);
+    });
+  });
+}
+
+const presetSearchKey = text => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
 function buildPresetCards() {
-  ui.presetGrid.innerHTML = '';
-  Object.entries(PRESETS).forEach(([name, preset]) => {
+  const search = document.getElementById('presetSearch');
+  const count = document.getElementById('presetCount');
+  const cards = Object.entries(PRESETS).map(([name, preset]) => {
     const card = document.createElement('button');
+    card.type = 'button';
     card.className = 'preset-card';
     card.dataset.preset = name;
-    const style = (typeof PRESET_STYLE !== 'undefined' && PRESET_STYLE[name]) || 'Beat';
+    const style = PRESET_STYLE[name] || 'Beat';
     card.innerHTML = '<strong>' + name + '</strong><small><em>' + style + '</em> · ' + preset.bpm + ' BPM</small>';
     card.addEventListener('click', () => {
       applyPreset(name);
-      const bank = card.closest('details');
-      bank.open = false;
-      bank.querySelector('summary').focus();
+      showStudioPanel('sequencer', true);
     });
-    ui.presetGrid.appendChild(card);
+    return { card, searchKey: presetSearchKey(name + ' ' + style + ' ' + preset.bpm + ' bpm') };
   });
+  ui.presetGrid.replaceChildren(...cards.map(({ card }) => card));
+  const filter = () => {
+    const terms = presetSearchKey(search.value).split(' ').filter(Boolean);
+    let visible = 0;
+    for (const { card, searchKey } of cards) {
+      card.hidden = !terms.every(term => searchKey.includes(term) || searchKey.replaceAll(' ', '').includes(term));
+      if (!card.hidden) visible++;
+    }
+    count.textContent = visible === cards.length ? visible + ' presets' : visible + ' of ' + cards.length + ' presets';
+  };
+  search.addEventListener('input', filter);
+  filter();
   markPresets();
 }
 
@@ -1126,12 +1165,8 @@ function attachEventHandlers() {
       return;
     }
     if (e.altKey || e.repeat) return;
-    if (key === 'escape') {
-      const bank = ui.presetGrid.closest('details');
-      if (bank.open) {
-        bank.open = false;
-        bank.querySelector('summary').focus();
-      }
+    if (key === 'escape' && studioTabs.some(tab => tab.dataset.studioTab !== 'sequencer' && tab.getAttribute('aria-selected') === 'true')) {
+      showStudioPanel('sequencer', true);
     }
     if (key === ' ' && !e.target.closest?.('button, a, summary')) { e.preventDefault(); startPlayback(); }
     if (key === 's') stopPlayback();

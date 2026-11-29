@@ -4,21 +4,22 @@ body.beat-maker[data-dashboard-theme] {
   --studio-inset: color-mix(in srgb, var(--studio-bg) 94%, black);
   --studio-raised: color-mix(in srgb, var(--studio-panel) 93%, var(--tool-text));
   --studio-line: color-mix(in srgb, var(--tool-text) 15%, transparent);
-  --studio-radius: 13px;
+  --studio-radius: 7px;
   --studio-accent: var(--tool-accent);
   --studio-contrast: #151115;
   --track-width: 194px;
   --step-min: 27px;
-  --step-gap: 5px;
-  --step-height: 49px;
+  --step-gap: 4px;
+  --step-height: 43px;
   --mono-font: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
 
   margin: 0;
-  min-height: 100vh;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-height: 0;
   max-height: none !important;
-  height: auto !important;
-  overflow: visible !important;
-  background: radial-gradient(ellipse at 70% 0, color-mix(in srgb, var(--studio-accent) 10%, transparent), transparent 44%), var(--studio-bg) !important;
+  overflow: hidden !important;
+  background: var(--studio-bg) !important;
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 

@@ -6,11 +6,11 @@
 
   <script src="../../shared/dashboard-theme.js"></script>
   <link rel="stylesheet" href="../../shared/libs/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/layout.css">
-  <link rel="stylesheet" href="css/components.css">
-  <link rel="stylesheet" href="css/sidebar.css">
-  <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/base.css?v=studio">
+  <link rel="stylesheet" href="css/layout.css?v=studio">
+  <link rel="stylesheet" href="css/components.css?v=studio">
+  <link rel="stylesheet" href="css/sidebar.css?v=studio">
+  <link rel="stylesheet" href="css/responsive.css?v=studio">
 <title>Beat Maker | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/audio/beat-maker/">
 <meta name="description" content="Offline browser sequencer for sketching simple beats and musical loops inside the dashboard tools workspace.">
@@ -81,17 +81,18 @@
         </div>
       </div>
 
-      <div class="groove-controls" role="group" aria-label="Groove controls">
-        <label class="groove-field"><span>Tempo <b id="bpmValue">112</b></span><input id="bpm" type="range" min="70" max="180" value="112" /></label>
-        <label class="groove-field"><span>Swing <strong><b id="swingValue">12</b>%</strong></span><input id="swing" type="range" min="0" max="45" value="12" /></label>
-        <label class="groove-field"><span>Master <strong><b id="volumeValue">80</b>%</strong></span><input id="volume" type="range" min="0" max="100" value="80" /></label>
-        <label class="groove-field"><span>Steps <b id="stepsValue">16</b></span><input id="steps" type="range" min="8" max="32" value="16" step="1" /></label>
-        <label class="groove-field kit-field"><span>Sound kit</span><select id="kitSelect" aria-label="Sound kit"></select></label>
-        <label class="groove-field" title="Vary the loudness, pitch and brightness of each hit"><span>Variation <b id="variationValue">0%</b></span><input id="variation" type="range" min="0" max="100" value="0" /></label>
-      </div>
     </section>
 
-    <section class="studio-card sequencer" aria-labelledby="sequencerTitle">
+    <div class="studio-tabs" role="tablist" aria-label="Beat Maker panels">
+      <button type="button" role="tab" id="studioTab-sequencer" aria-controls="studioPanel-sequencer" aria-selected="true" data-studio-tab="sequencer"><i class="fas fa-th" aria-hidden="true"></i> Sequencer</button>
+      <button type="button" role="tab" id="studioTab-presets" aria-controls="studioPanel-presets" aria-selected="false" tabindex="-1" data-studio-tab="presets"><i class="fas fa-layer-group" aria-hidden="true"></i> Presets</button>
+      <button type="button" role="tab" id="studioTab-groove" aria-controls="studioPanel-groove" aria-selected="false" tabindex="-1" data-studio-tab="groove"><i class="fas fa-sliders-h" aria-hidden="true"></i> Groove</button>
+      <button type="button" role="tab" id="studioTab-automation" aria-controls="studioPanel-automation" aria-selected="false" aria-label="Auto random" tabindex="-1" data-studio-tab="automation"><i class="fas fa-sync-alt" aria-hidden="true"></i> Auto<span class="tab-extra"> random</span></button>
+      <button type="button" role="tab" id="studioTab-memory" aria-controls="studioPanel-memory" aria-selected="false" tabindex="-1" data-studio-tab="memory"><i class="fas fa-memory" aria-hidden="true"></i> Memories</button>
+      <button type="button" role="tab" id="studioTab-project" aria-controls="studioPanel-project" aria-selected="false" tabindex="-1" data-studio-tab="project"><i class="fas fa-folder" aria-hidden="true"></i> Project</button>
+    </div>
+
+    <section class="studio-card studio-panel sequencer" id="studioPanel-sequencer" data-studio-panel="sequencer" role="tabpanel" aria-labelledby="studioTab-sequencer">
       <div class="sequencer-header">
         <div class="sequencer-title">
           <h2 id="sequencerTitle">Step sequencer</h2>
@@ -107,12 +108,8 @@
           <button class="control-btn square-btn" id="redoBtn" type="button" aria-label="Redo (Ctrl or Command + Shift + Z)" title="Redo (Ctrl or Command + Shift + Z)" disabled><i class="fas fa-redo" aria-hidden="true"></i></button>
           <button class="control-btn" id="clearBtn" type="button" title="Clear every step (C)"><i class="fas fa-eraser" aria-hidden="true"></i> Clear</button>
           <button class="control-btn" id="randomBtn" type="button" title="Generate a new pattern (R)"><i class="fas fa-dice" aria-hidden="true"></i> Random</button>
-          <button class="control-btn" id="duplicateBtn" type="button" title="Copy pattern A into B"><i class="fas fa-copy" aria-hidden="true"></i> Copy A → B</button>
-          <button class="control-btn" id="chainBtn" type="button" title="Play A and B in sequence" aria-pressed="false"><i class="fas fa-link" aria-hidden="true"></i> Chain A + B</button>
-          <details class="preset-bank">
-            <summary class="control-btn"><i class="fas fa-layer-group" aria-hidden="true"></i> Presets</summary>
-            <div class="preset-grid" id="presetGrid"></div>
-          </details>
+          <button class="control-btn" id="duplicateBtn" type="button" title="Copy pattern A into B" aria-label="Copy A to B"><i class="fas fa-copy" aria-hidden="true"></i> Copy<span class="action-extra">A → B</span></button>
+          <button class="control-btn" id="chainBtn" type="button" title="Play A and B in sequence" aria-label="Chain A and B" aria-pressed="false"><i class="fas fa-link" aria-hidden="true"></i> Chain<span class="action-extra">A + B</span></button>
         </div>
       </div>
       <div class="sequence-grid" role="region" aria-label="Sequencer steps, scroll horizontally for more" tabindex="0">
@@ -128,14 +125,41 @@
       </div>
     </section>
 
-    <div class="utility-area">
-      <!-- AUTO RANDOM -->
-      <details class="studio-card side-block" id="autoRandomPanel">
-        <summary class="side-head">
-          <span class="summary-title"><i class="fas fa-sync-alt" aria-hidden="true"></i> Auto random</span>
+    <section class="studio-card studio-panel" id="studioPanel-presets" data-studio-panel="presets" role="tabpanel" aria-labelledby="studioTab-presets" hidden>
+      <header class="panel-head preset-head">
+        <h2>Preset library</h2>
+        <div class="preset-tools">
+          <span id="presetCount" role="status"></span>
+          <input id="presetSearch" type="search" aria-label="Search presets by name or style" placeholder="Search name or style">
+        </div>
+      </header>
+      <div class="panel-scroll">
+        <div class="preset-grid" id="presetGrid"></div>
+      </div>
+    </section>
+
+    <section class="studio-card studio-panel" id="studioPanel-groove" data-studio-panel="groove" role="tabpanel" aria-labelledby="studioTab-groove" hidden>
+      <header class="panel-head"><h2>Groove settings</h2></header>
+      <div class="panel-scroll">
+        <div class="groove-controls" role="group" aria-label="Groove controls">
+          <label class="groove-field"><span>Tempo <b id="bpmValue">112</b></span><input id="bpm" type="range" min="70" max="180" value="112" /></label>
+          <label class="groove-field"><span>Swing <strong><b id="swingValue">12</b>%</strong></span><input id="swing" type="range" min="0" max="45" value="12" /></label>
+          <label class="groove-field"><span>Master <strong><b id="volumeValue">80</b>%</strong></span><input id="volume" type="range" min="0" max="100" value="80" /></label>
+          <label class="groove-field"><span>Steps <b id="stepsValue">16</b></span><input id="steps" type="range" min="8" max="32" value="16" step="1" /></label>
+          <label class="groove-field kit-field"><span>Sound kit</span><select id="kitSelect" aria-label="Sound kit"></select></label>
+          <label class="groove-field" title="Vary the loudness, pitch and brightness of each hit"><span>Variation <b id="variationValue">0%</b></span><input id="variation" type="range" min="0" max="100" value="0" /></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="studio-card studio-panel" id="studioPanel-automation" data-studio-panel="automation" role="tabpanel" aria-labelledby="studioTab-automation" hidden>
+      <div id="autoRandomPanel" class="automation-panel">
+        <header class="panel-head">
+          <h2>Auto random</h2>
           <span class="status-pill" id="autoRandomStatus">Off</span>
-        </summary>
-        <div class="side-content">
+        </header>
+        <div class="panel-scroll automation-layout">
+          <div class="automation-overview">
           <div class="side-intro">
             <p>Evolve the pattern while it plays.</p>
             <button class="control-btn" id="autoRandomBtn" type="button" aria-pressed="false"><i class="fas fa-sync-alt" aria-hidden="true"></i><span>Auto random</span></button>
@@ -172,7 +196,9 @@
             <span><i class="fas fa-history" aria-hidden="true"></i><b id="arLastChanged">—</b></span>
             <span class="ar-modes"><i class="fas fa-layer-group" aria-hidden="true"></i><b id="arActiveModes">None</b></span>
           </div>
+          </div>
 
+          <div class="automation-options">
           <details class="ar-group">
             <summary><i class="fas fa-clock" aria-hidden="true"></i>Scheduling</summary>
             <div class="stat-grid">
@@ -345,20 +371,22 @@
               </label>
             </div>
           </details>
+          </div>
         </div>
-      </details>
+      </div>
+    </section>
 
-      <details class="studio-card side-block">
-        <summary class="side-head"><span class="summary-title"><i class="fas fa-memory" aria-hidden="true"></i>Pattern memories</span></summary>
-        <div class="side-content">
+    <section class="studio-card studio-panel" id="studioPanel-memory" data-studio-panel="memory" role="tabpanel" aria-labelledby="studioTab-memory" hidden>
+        <header class="panel-head"><h2>Pattern memories</h2></header>
+        <div class="panel-scroll">
           <p class="side-hint"><kbd>1</kbd>–<kbd>4</kbd> load a slot, <kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>4</kbd> saves to it.</p>
           <div class="memory-grid" id="memoryGrid"></div>
         </div>
-      </details>
+    </section>
 
-      <details class="studio-card side-block">
-        <summary class="side-head"><span class="summary-title"><i class="fas fa-folder" aria-hidden="true"></i>Project files</span></summary>
-        <div class="side-content">
+    <section class="studio-card studio-panel" id="studioPanel-project" data-studio-panel="project" role="tabpanel" aria-labelledby="studioTab-project" hidden>
+        <header class="panel-head"><h2>Project files</h2></header>
+        <div class="panel-scroll project-controls">
           <div class="io-grid">
             <button class="control-btn" id="downloadProjectBtn" type="button"><i class="fas fa-download" aria-hidden="true"></i> Download project</button>
             <button class="control-btn" id="openProjectBtn" type="button"><i class="fas fa-folder-open" aria-hidden="true"></i> Open project</button>
@@ -377,8 +405,7 @@
             </div>
           </details>
         </div>
-      </details>
-    </div>
+    </section>
   </main>
 
   <script src="js/beat-engine.js"></script>
@@ -389,9 +416,9 @@
   <script src="js/wav-export.js"></script>
   <script src="js/audio-engine.js"></script>
   <script src="js/sequencer.js"></script>
-  <script src="js/ui.js"></script>
+  <script src="js/ui.js?v=studio"></script>
   <script src="js/deck.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/main.js?v=studio"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 
 </body>

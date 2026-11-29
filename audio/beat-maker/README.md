@@ -4,7 +4,9 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 
 ## Features
 
+- Compact studio with persistent transport and separate views for the sequencer, preset library, groove, automation, memories, and project files.
 - Eight-track step sequencer with 8–32 steps per pattern, mouse drag painting, and keyboard navigation.
+- Sixteen factory presets searchable by name, style, or tempo.
 - Two patterns with optional A/B chain playback, tap tempo, and undo/redo.
 - Drum and instrument lanes for quick loop construction.
 - Four sounds per lane (pick one in the lane's name block), and kits that set all eight at once:
@@ -28,9 +30,9 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 ## Workflow
 
 1. Open the tool from the dashboard tools view.
-2. Pick a preset or clear the pattern and toggle steps in the sequencer grid. Drag with a mouse to paint multiple steps, or use the arrow keys and Space on a focused step.
+2. Pick a style in Presets, or clear the pattern and toggle steps in Sequencer. Drag with a mouse to paint multiple steps, or use the arrow keys and Space on a focused step.
 3. Play the loop and adjust tempo, swing, sounds, and mix. Space plays or pauses when focus is outside a control. Press S to stop, and Ctrl/Cmd+Z to undo an edit.
-4. Export the loop to WAV or open Project files to download or load the editable JSON.
+4. Export the loop to WAV or open Project to download or load the editable JSON.
 
 ## Notes
 
