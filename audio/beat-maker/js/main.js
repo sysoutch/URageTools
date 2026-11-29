@@ -8,23 +8,19 @@ const state = {
   chainMode: false,
   currentStep: 0,
   isPlaying: false,
-  nextNoteTime: 0,
-  timerId: null,
-  lookahead: 25,
-  scheduleAheadTime: 0.12,
   audio: null,
   masterGain: null,
   memory: Array.from({ length: 4 }, () => null)
 };
 
 function initApp() {
-  applyDashboardTheme(readStoredDashboardTheme() || document.body.getAttribute('data-dashboard-theme') || 'fire');
   buildPresetCards();
   loadLocal();
   updateControls();
   renderLanes();
   renderMemoryGrid();
   attachEventHandlers();
+  initProjectControls();
   // The auto-random lane picks and per-lane density were only drawn after the scope changed, so they started empty.
   renderAutoRandomLaneSelector();
   renderLaneIntensitySliders();

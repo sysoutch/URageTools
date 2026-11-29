@@ -1,611 +1,634 @@
-/* =========================================================
-   BUTTONS
-========================================================= */
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
-button {
-  border-radius: 16px;
-  border: 1px solid rgba(255,255,255,0.08);
-  cursor: pointer;
-  color: var(--text);
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255,255,255,0.08),
-      rgba(255,255,255,0.03)
-    );
-  transition:
-    transform .15s ease,
-    border-color .15s ease,
-    opacity .15s ease;
-}
-
-button:hover {
-  transform: translateY(-1px);
-  border-color: rgba(255,255,255,0.18);
-}
-
-button.active {
-  outline: 2px solid rgba(121,168,255,0.28);
-}
-
-.icon-btn {
-  min-width: 118px;
-  padding: 13px 14px;
+body.beat-maker .control-btn,
+body.beat-maker .tiny-btn {
   display: inline-flex;
+  min-width: 0;
+  min-height: 32px;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--studio-line) !important;
+  border-radius: 7px;
+  background: var(--studio-raised) !important;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.icon-btn.primary {
-  background: linear-gradient(135deg, #2e92ff, #7d5cff);
-  border-color: transparent;
+body.beat-maker :where(.control-btn, .tiny-btn):is(:hover, .active, [aria-pressed="true"]) {
+  transform: none;
+  border-color: color-mix(in srgb, var(--studio-accent) 60%, transparent) !important;
+  background: color-mix(in srgb, var(--studio-accent) 13%, var(--studio-panel)) !important;
+  box-shadow: none;
 }
 
-.tiny-btn {
-  padding: 8px 10px;
-  min-width: 44px;
+body.beat-maker .control-btn.export-btn {
+  min-height: 34px;
+  border-color: transparent !important;
+  background: var(--studio-accent) !important;
+  color: var(--studio-contrast) !important;
+  font-weight: 750;
 }
 
-/* =========================================================
-   STATS
-========================================================= */
-
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
-  gap: 14px;
+body.beat-maker .export-btn:hover,
+body.beat-maker .deck-play:hover {
+  filter: brightness(1.12);
 }
 
-.stat,
-.memory-slot {
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--panel-2);
+body.beat-maker .square-btn {
+  width: 32px;
+  padding: 0;
 }
 
-.stat label,
-.memory-slot label {
-  display: block;
-  margin-bottom: 10px;
-  color: var(--muted);
-  font-size: 13px;
+.deck-transport,
+.deck-pattern,
+.deck-timing,
+.deck-bpm,
+.deck-arrangement-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.stat strong {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 24px;
+body.beat-maker .deck-play,
+body.beat-maker .deck-stop {
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  transform: none;
 }
 
-input[type="range"] {
-  width: 100%;
-  accent-color: var(--accent);
+body.beat-maker .deck-play {
+  width: 51px;
+  min-height: 51px;
+  border-color: transparent !important;
+  background: var(--studio-accent) !important;
+  color: var(--studio-contrast) !important;
+  font-size: 17px;
 }
 
-/* =========================================================
-   PRESETS
-========================================================= */
-
-.preset-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
-  gap: 10px;
-  margin-top: 6px;
-}
-
-.preset-card {
-  min-height: 76px;
-  padding: 12px;
-  border-radius: 16px;
-  text-align: left;
-}
-
-.preset-card strong {
-  display: block;
-  font-size: 14px;
-}
-
-.preset-card small {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted);
+body.beat-maker .deck-stop {
+  border-color: var(--studio-line) !important;
+  background: var(--studio-inset) !important;
   font-size: 11px;
 }
 
-/* =========================================================
-   MEMORY
-========================================================= */
-
-.memory-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
-  gap: 12px;
-  margin-top: 12px;
+body.beat-maker .deck-stop:hover {
+  border-color: var(--studio-accent) !important;
 }
 
-/* =========================================================
-   SEQUENCER PANEL
-========================================================= */
-
-.panel.sequencer {
-  min-height: 0;
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.panel.sequencer .section-title {
-  flex: 0 0 auto;
-  margin-bottom: 18px;
-}
-
-/* =========================================================
-   LANES CONTAINER
-========================================================= */
-
-#lanes {
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 10px;
-  padding-right: 6px;
-}
-
-#lanes::-webkit-scrollbar {
-  width: 8px;
-}
-
-/* =========================================================
-   LANE ROW
-========================================================= */
-
-.lane {
-  display: grid;
-  grid-template-columns: 190px repeat(16, 1fr);
-  gap: 10px;
-  align-items: stretch;
-  flex: 0 0 auto;
-  height: 72px;
-  min-height: 72px;
-  max-width: 100%;
-  overflow: hidden;
-}
-
-/* =========================================================
-   LANE INFO
-========================================================= */
-
-.lane-info {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 14px;
-  border: 1px solid rgba(255,255,255,.08);
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255,255,255,.08),
-      rgba(255,255,255,.03)
-    );
+.deck-info {
   min-width: 0;
-  overflow: hidden;
 }
 
-.lane-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.emoji {
-  width: 28px;
-  min-width: 28px;
-  max-width: 28px;
-  font-size: 20px;
-  text-align: center;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.lane-name {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  gap: 0;
-}
-
-.lane-name strong {
+.deck-info > strong {
   display: block;
-  white-space: nowrap;
   overflow: hidden;
+  margin-bottom: 4px;
+  font-size: 17px;
   text-overflow: ellipsis;
-  line-height: 1.1;
-  font-size: 13px;
+  white-space: nowrap;
 }
 
-.lane-name span {
-  color: var(--muted);
-  font-size: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.1;
+.deck-pattern {
+  color: var(--tool-muted);
+  font-size: 11px;
 }
 
-.lane-tools {
+.deck-ab {
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
+  padding: 2px;
+  border: 1px solid var(--studio-line);
+  border-radius: 7px;
+  background: var(--studio-inset);
 }
 
-.lane-tools input[type="range"] {
-  width: 50px;
-  height: 4px;
+body.beat-maker .deck-ab button,
+body.beat-maker .deck-bpm button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 5px;
+  box-shadow: none;
+  transform: none;
 }
 
-.tiny-btn {
-  padding: 3px 6px;
-  min-width: 24px;
-  font-size: 10px;
-  border-radius: 6px;
+body.beat-maker .deck-ab button {
+  border-color: transparent !important;
+  background: transparent !important;
+  font: 700 12px var(--mono-font);
 }
 
-/* =========================================================
-   STEP CELLS
-========================================================= */
+body.beat-maker .deck-ab button.on {
+  background: var(--studio-accent) !important;
+  color: var(--studio-contrast) !important;
+}
 
-.step {
-  height: 72px;
-  min-height: 72px;
-  width: 100%;
-  border-radius: 10px;
-  background: var(--step-off);
-  border: 1px solid rgba(255,255,255,.06);
+body.beat-maker .deck-bpm button {
+  border-color: var(--studio-line) !important;
+  background: var(--studio-inset) !important;
+  font-size: 16px;
+}
+
+body.beat-maker .deck-bpm button:hover {
+  border-color: var(--studio-accent) !important;
+}
+
+body.beat-maker .deck-bpm > span {
+  color: var(--tool-text) !important;
+  white-space: nowrap;
+}
+
+.deck-bpm b {
+  font: 700 19px var(--mono-font);
+}
+
+.deck-bpm small {
+  font: 10px var(--mono-font);
+}
+
+.deck-arrangement {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 14px;
+  border-left: 1px solid var(--studio-line);
+}
+
+.deck-arrangement-meta {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+body.beat-maker .party-btn.on {
+  border-color: color-mix(in srgb, var(--studio-accent) 40%, transparent) !important;
+  background: color-mix(in srgb, var(--studio-accent) 12%, var(--studio-panel)) !important;
+}
+
+body.beat-maker :where(.deck-section, .deck-bar) {
+  padding: 2px 5px;
+  font: 11px var(--mono-font);
+  white-space: nowrap;
+}
+
+body.beat-maker .deck-section {
+  border-radius: 4px;
+  background: var(--studio-inset) !important;
+}
+
+body.beat-maker .deck-section:not(.loop) {
+  color: var(--studio-accent) !important;
+}
+
+.beat-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--studio-line);
+}
+
+.beat-pulse.beat,
+.beat-pulse.downbeat {
+  animation: beat-pulse .24s ease-out;
+}
+
+@keyframes beat-pulse {
+  from { background: var(--studio-accent); transform: scale(1.35); }
+  to { background: var(--studio-line); transform: scale(1); }
+}
+
+.phrase {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.phrase.off {
+  opacity: .4;
+}
+
+.phrase-bar {
+  height: 7px;
+  border-radius: 2px;
+  background: var(--studio-line);
+}
+
+.beat-maker .phrase .phrase-bar.drop { background: #ed6882 !important; }
+.phrase-bar.breakdown { background: #7a8be0; }
+.phrase-bar.build-up { background: #e4ac62; }
+
+.beat-maker .phrase .phrase-bar.now {
+  outline: 1px solid var(--tool-text);
+  outline-offset: 1px;
+  background: var(--tool-text) !important;
+}
+
+.sequencer {
   position: relative;
 }
 
-.step.current {
-  outline: 2px solid rgba(255,255,255,.2);
-  background: var(--step-current);
+.sequencer-header,
+.sequencer-title,
+.seq-actions,
+.sequencer-footer,
+.transport-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 
-.step.bar {
-  box-shadow: inset 2px 0 0 rgba(255,255,255,.08);
+.sequencer-header,
+.sequencer-footer {
+  justify-content: space-between;
+  padding: 9px 12px;
 }
 
-.step.on.kick {
-  background:
-    color-mix(
-      in srgb,
-      var(--kick) 70%,
-      rgba(255,255,255,.08)
-    );
+.sequencer-title h2 {
+  margin: 0 5px 0 0;
+  font-size: 17px;
 }
 
-.step.on.snare {
-  background:
-    color-mix(
-      in srgb,
-      var(--snare) 70%,
-      rgba(255,255,255,.08)
-    );
+.transport-status {
+  gap: 6px;
+  padding: 2px 6px;
+  border: 1px solid var(--studio-line);
+  border-radius: 4px;
+  font: 11px var(--mono-font);
 }
 
-.step.on.hats {
-  background:
-    color-mix(
-      in srgb,
-      var(--hat) 75%,
-      rgba(255,255,255,.08)
-    );
+.transport-status b {
+  color: var(--tool-text);
 }
-
-.step.on.clap {
-  background:
-    color-mix(
-      in srgb,
-      var(--clap) 72%,
-      rgba(255,255,255,.08)
-    );
-}
-
-.step.on.bass {
-  background:
-    color-mix(
-      in srgb,
-      var(--bass) 72%,
-      rgba(255,255,255,.08)
-    );
-}
-
-.step.on.chord {
-  background:
-    color-mix(
-      in srgb,
-      var(--chord) 72%,
-      rgba(255,255,255,.08)
-    );
-}
-
-.step.on.perc {
-  background:
-    color-mix(
-      in srgb,
-      var(--perc) 72%,
-      rgba(255,255,255,.08)
-    );
-}
-
-.step.on.fx {
-  background:
-    color-mix(
-      in srgb,
-      var(--fx) 72%,
-      rgba(255,255,255,.08)
-    );
-}
-
-/* =========================================================
-   TEXTAREA
-========================================================= */
-
-textarea.export-box {
-  width: 100%;
-  min-height: 120px;
-  resize: vertical;
-  padding: 12px;
-  border-radius: 16px;
-  border: 1px solid rgba(255,255,255,.08);
-  background: var(--panel-2);
-  color: var(--text);
-}
-
-/* =========================================================
-   BADGES
-========================================================= */
-
-.badge {
-  padding: 8px 12px;
-  border-radius: 999px;
-  background: rgba(255,255,255,.06);
-  border: 1px solid rgba(255,255,255,.08);
-  color: #d9e3ff;
-  font-size: 13px;
-}
-
-/* =========================================================
-   LED
-========================================================= */
 
 .transport-led {
-  width: 10px;
-  height: 10px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #2c3d58;
-  box-shadow: 0 0 0 rgba(74,255,130,0);
+  background: var(--studio-line);
 }
 
 .transport-led.on {
-  background: #4aff82;
-  box-shadow: 0 0 18px rgba(74,255,130,0.7);
+  background: #69cc86;
+  box-shadow: 0 0 5px #69cc86a0;
 }
 
-/* =========================================================
-   AUTO RANDOM PANEL
-   ========================================================= */
-
-#autoRandomPanel .section-title {
-  margin-bottom: 14px;
+body.beat-maker .preset-bank {
+  display: inline-block;
+  border-radius: 7px;
+  background: none !important;
 }
 
-#autoRandomStatus {
-  font-size: 12px;
-  color: var(--muted);
+.preset-bank > summary {
+  list-style: none;
 }
 
-#autoRandomControls {
-  gap: 10px;
+.preset-bank > summary::-webkit-details-marker,
+.side-head::-webkit-details-marker,
+.ar-group > summary::-webkit-details-marker {
+  display: none;
 }
 
-/* Lane intensity sliders */
-#laneIntensitySliders {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.preset-bank > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-left: 1px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
 }
 
-.lane-intensity-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border-radius: 10px;
-  background: rgba(255,255,255,0.03);
+.preset-bank[open] > summary::after {
+  transform: translateY(1px) rotate(225deg);
 }
 
-.lane-intensity-row .li-label {
-  font-size: 12px;
-  min-width: 64px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.lane-intensity-row .li-value {
-  font-size: 13px;
-  font-weight: bold;
-  min-width: 32px;
-  text-align: right;
-}
-
-.lane-intensity-row input[type="range"] {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--accent);
-}
-
-/* Lane lock/selection buttons */
-#arLaneSelector .tiny-btn.active {
-  outline: 2px solid rgba(121,168,255,0.4);
-  background: linear-gradient(135deg, #2e92ff, #7d5cff);
-}
-
-/* Auto random active state */
-#autoRandomBtn.active {
-  outline: 2px solid rgba(121,168,255,0.4);
-  background: linear-gradient(135deg, #2e92ff, #7d5cff);
-}
-
-/* Auto random panel glow when active */
-#autoRandomPanel.active {
-  border-color: rgba(121,168,255,0.25);
-  box-shadow: 0 0 20px rgba(121,168,255,0.08);
-}
-
-/* Cycle counter highlight */
-#arLoopCount {
-  color: var(--accent);
-}
-
-/* Last changed indicator */
-#arLastChanged {
-  font-family: monospace;
-  font-size: 13px;
-}
-
-/* =========================================================
-   DECK (js/deck.js): play, what's on, party mode's phrase
-========================================================= */
-
-.deck {
+.preset-grid {
+  position: absolute;
+  z-index: 4;
+  inset-inline: 12px;
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+  gap: 6px;
+  max-height: 45vh;
+  overflow: auto;
+  margin-top: 7px;
+  padding: 8px;
+  border: 1px solid var(--studio-line);
+  border-radius: 8px;
+  background: var(--studio-panel);
+  box-shadow: 0 15px 24px #0005;
 }
 
-.deck-play {
-  width: 76px;
-  height: 76px;
-  border-radius: 50%;
-  font-size: 28px;
-  background: var(--accent);
-  color: #120a08;
-  border: 0;
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
-  transition: transform .12s ease, box-shadow .3s ease;
+body.beat-maker .preset-card {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 7px 8px;
+  border-color: var(--studio-line) !important;
+  border-radius: 6px;
+  background: var(--studio-inset) !important;
+  box-shadow: none;
+  text-align: left;
+  transform: none;
 }
-.deck-play:hover { transform: scale(1.05); }
-.deck-play.playing { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 22%, transparent); }
 
-.deck-info { min-width: 0; display: grid; gap: 8px; }
-.deck-title { display: flex; align-items: center; gap: 12px; }
-.deck-title strong { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.deck-ab { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.deck-ab button { padding: 4px 12px; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-weight: 700; }
-.deck-ab button.on { background: var(--accent); color: #120a08; }
+body.beat-maker .preset-card:is(:hover, .active) {
+  border-color: var(--studio-accent) !important;
+}
 
-.deck-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; color: var(--muted); font-size: 13px; }
-.deck-bpm { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
-.deck-bpm b { font-size: 18px; min-width: 34px; text-align: center; }
-.deck-bpm button { width: 24px; height: 24px; padding: 0; border-radius: 8px; line-height: 1; }
-
-.deck-section {
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-weight: 700;
+.preset-card strong,
+.preset-card small {
+  display: block;
   font-size: 12px;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  background: rgba(255,255,255,.08);
-  color: var(--text);
-}
-.deck-section.breakdown { background: #2e5fa8; }
-.deck-section.build-up { background: #c9761f; animation: deck-throb .5s ease-in-out infinite alternate; }
-.deck-section.drop { background: #d93a6a; }
-.deck-section.lift { background: #7a43c8; }
-
-.beat-pulse { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.12); }
-.beat-pulse.beat { animation: deck-pulse .22s ease-out; }
-.beat-pulse.downbeat { animation: deck-pulse-big .3s ease-out; }
-
-.phrase { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px; }
-.phrase.off { opacity: .35; }
-.phrase-bar { height: 12px; border-radius: 4px; background: rgba(255,255,255,.1); transition: transform .15s ease, box-shadow .15s ease; }
-.phrase-bar.drop { background: #d93a6a; }
-.phrase-bar.breakdown { background: #2e5fa8; }
-.phrase-bar.build-up { background: #c9761f; }
-.phrase-bar.now { background: #fff; transform: scaleY(1.7); box-shadow: 0 0 10px 2px rgba(255,255,255,.55); outline: 2px solid #fff; }
-
-.party-btn { padding: 12px 16px; border-radius: 14px; font-weight: 700; white-space: nowrap; }
-.party-btn.on { background: linear-gradient(135deg, #ff4fa0, #ff9a3d); color: #160a10; border-color: transparent; }
-
-@keyframes deck-pulse { from { background: var(--accent); transform: scale(1.5); } to { background: rgba(255,255,255,.12); transform: scale(1); } }
-@keyframes deck-pulse-big { from { background: #fff; transform: scale(2); } to { background: rgba(255,255,255,.12); transform: scale(1); } }
-@keyframes deck-throb { from { filter: brightness(1); } to { filter: brightness(1.35); } }
-
-/* Presets as chips: more of them in view, the active one lit. */
-.preset-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.preset-card { min-height: 0; padding: 9px 12px; border-radius: 12px; }
-.preset-card small em { font-style: normal; color: var(--accent); }
-.preset-card.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--panel-2)); box-shadow: 0 0 0 1px var(--accent) inset; }
-
-/* The step numbers over the grid, and a bright playhead. */
-.step-ruler { display: grid; gap: 10px; margin-bottom: 4px; font-size: 11px; color: var(--muted); text-align: center; }
-.step-ruler .beat { color: var(--text); font-weight: 700; }
-.step-ruler .bar { color: var(--accent); }
-.lane.long, .step-ruler.long { gap: 4px; }
-.step.current { outline: 2px solid rgba(255,255,255,.55); box-shadow: 0 0 12px rgba(255,255,255,.25); }
-
-@media (max-width: 900px) {
-  .deck { grid-template-columns: 60px minmax(0, 1fr); }
-  .deck-play { width: 60px; height: 60px; font-size: 22px; }
-  .party-btn { grid-column: span 2; }
 }
 
-/* The dashboard's shared button style (tools/shared/css/components/tool-components.css) paints every button the same
-   dark grey with !important: that hid every hit in the grid and flattened the deck. The tool's own colours win back. */
-body[data-dashboard-theme] .step { background: var(--step-off) !important; border-color: rgba(255,255,255,.06) !important; min-height: 72px; padding: 0; }
-body[data-dashboard-theme] .step.on.kick { background: color-mix(in srgb, var(--kick) 72%, rgba(255,255,255,.08)) !important; }
-body[data-dashboard-theme] .step.on.snare { background: color-mix(in srgb, var(--snare) 72%, rgba(255,255,255,.08)) !important; }
-body[data-dashboard-theme] .step.on.hats { background: color-mix(in srgb, var(--hat) 75%, rgba(255,255,255,.08)) !important; }
-body[data-dashboard-theme] .step.on.clap { background: color-mix(in srgb, var(--clap) 72%, rgba(255,255,255,.08)) !important; }
-body[data-dashboard-theme] .step.on.bass { background: color-mix(in srgb, var(--bass) 72%, rgba(255,255,255,.08)) !important; }
-body[data-dashboard-theme] .step.on.chord { background: color-mix(in srgb, var(--chord) 72%, rgba(255,255,255,.08)) !important; }
-body[data-dashboard-theme] .step.on.perc { background: color-mix(in srgb, var(--perc) 72%, rgba(255,255,255,.08)) !important; }
-body[data-dashboard-theme] .step.on.fx { background: color-mix(in srgb, var(--fx) 72%, rgba(255,255,255,.08)) !important; }
-body[data-dashboard-theme] .step.current:not(.on) { background: var(--step-current) !important; }
-body[data-dashboard-theme] .step.current { border-color: rgba(255,255,255,.7) !important; }
-body[data-dashboard-theme] .step:hover:not(.on) { background: rgba(255,255,255,.12) !important; }
-
-body[data-dashboard-theme] .deck .deck-play {
-  width: 76px; height: 76px; min-height: 0; padding: 0; border-radius: 50%; font-size: 26px;
-  background: var(--accent) !important; color: #120a08 !important; border-color: transparent !important;
+.preset-card small {
+  margin-top: 2px;
+  font-size: 11px;
 }
-body[data-dashboard-theme] .deck .deck-ab button { min-height: 0; padding: 4px 12px; border-radius: 0; border: 0 !important; background: transparent !important; }
-body[data-dashboard-theme] .deck .deck-ab button.on { background: var(--accent) !important; color: #120a08 !important; }
-body[data-dashboard-theme] .deck .deck-bpm button { min-height: 0; width: 26px; height: 26px; padding: 0; border-radius: 8px; }
-body[data-dashboard-theme] .deck .party-btn.on { background: linear-gradient(135deg, #ff4fa0, #ff9a3d) !important; color: #160a10 !important; border-color: transparent !important; }
 
-body[data-dashboard-theme] .preset-card { display: block; min-height: 0; padding: 9px 12px; text-align: left; }
-.preset-card strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body[data-dashboard-theme] .preset-card.active { border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 24%, var(--panel-2)) !important; }
+.preset-card em {
+  font-style: normal;
+}
+
+.sequence-grid {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: color-mix(in srgb, var(--tool-text) 30%, transparent) var(--studio-inset);
+  scrollbar-width: thin;
+  border-block: 1px solid var(--studio-line);
+  background: var(--studio-inset);
+}
+
+#lanes {
+  display: grid;
+  gap: var(--step-gap);
+  padding: 0 8px 7px;
+}
+
+.lane,
+.step-ruler {
+  min-width: max-content;
+  display: grid;
+  gap: var(--step-gap);
+  padding-right: 1px;
+}
+
+.step-ruler {
+  padding: 5px 9px 4px 8px;
+  text-align: center;
+  font: 10px/1.6 var(--mono-font);
+}
+
+.step-ruler span {
+  display: grid;
+  place-items: center;
+}
+
+body.beat-maker .step-ruler .beat {
+  border-radius: 3px;
+  background: var(--studio-raised);
+  color: var(--tool-text) !important;
+  font-weight: 700;
+}
+
+body.beat-maker .step-ruler .bar {
+  color: var(--studio-accent) !important;
+}
+
+.lane-info,
+.step-ruler .ruler-pad {
+  position: sticky;
+  z-index: 2;
+  left: 8px;
+  background: var(--studio-inset);
+}
+
+.ruler-pad::before {
+  content: "TRACK / SOUND";
+  justify-self: start;
+  padding-left: 8px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.lane-info {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: var(--step-height);
+  padding: 3px 8px 3px 6px;
+  border: 1px solid var(--studio-line);
+  border-left: 2px solid var(--lane-color, var(--studio-line));
+  border-radius: 5px;
+  background: var(--studio-panel);
+  box-shadow: -9px 0 0 var(--studio-inset), 4px 0 5px var(--studio-inset);
+}
+
+.lane-head,
+.lane-name,
+.lane-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.lane-name {
+  flex: 1;
+  justify-content: space-between;
+  gap: 7px;
+}
+
+.lane-name strong {
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+
+.lane-icon,
+body.beat-maker .lane .preview-btn {
+  display: grid;
+  width: 25px;
+  min-width: 25px;
+  height: 22px;
+  min-height: 22px;
+  place-items: center;
+  padding: 0;
+  border-color: var(--studio-line) !important;
+  border-radius: 5px;
+  background: var(--studio-inset) !important;
+  color: var(--lane-color, var(--tool-text)) !important;
+  box-shadow: none;
+  font-size: 11px;
+  transform: none;
+}
+
+body.beat-maker .preview-btn:hover {
+  border-color: var(--lane-color) !important;
+}
+
+body.beat-maker .lane-sound {
+  flex: 1;
+  min-height: 22px;
+  padding: 1px 17px 1px 5px;
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) calc(100% - 9px) 50% / 4px 4px no-repeat,
+    linear-gradient(135deg, currentColor 50%, transparent 50%) calc(100% - 5px) 50% / 4px 4px no-repeat,
+    var(--studio-inset) !important;
+  font-size: 11px;
+}
+
+body.beat-maker .lane-tools .tiny-btn {
+  min-width: 23px;
+  min-height: 19px;
+  padding: 0 3px;
+  font: 700 10px var(--mono-font);
+}
+
+body.beat-maker .lane-tools input[type="range"] {
+  width: min(100%, 110px);
+  min-height: 15px;
+  height: 15px;
+}
+
+.beat-maker :is(.kick, [data-lane="kick"]) { --lane-color: #f9868b; }
+.beat-maker :is(.snare, [data-lane="snare"]) { --lane-color: #7eafe8; }
+.beat-maker :is(.hats, [data-lane="hats"]) { --lane-color: #e7bf71; }
+.beat-maker :is(.clap, [data-lane="clap"]) { --lane-color: #c293f4; }
+.beat-maker :is(.bass, [data-lane="bass"]) { --lane-color: #65c8a2; }
+.beat-maker :is(.chord, [data-lane="chord"]) { --lane-color: #a3a6fa; }
+.beat-maker :is(.perc, [data-lane="perc"]) { --lane-color: #e7a37c; }
+.beat-maker :is(.fx, [data-lane="fx"]) { --lane-color: #7ecad5; }
+
+body.beat-maker .step {
+  position: relative;
+  min-height: var(--step-height);
+  width: 100%;
+  padding: 0;
+  scroll-margin-inline: calc(var(--track-width) + var(--step-gap)) 10px;
+  border: 1px solid var(--studio-line) !important;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--studio-panel) 82%, transparent) !important;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+  transform: none;
+}
+
+body.beat-maker .step:nth-child(8n + 6),
+body.beat-maker .step:nth-child(8n + 7),
+body.beat-maker .step:nth-child(8n + 8),
+body.beat-maker .step:nth-child(8n + 9) {
+  background: color-mix(in srgb, var(--studio-raised) 75%, transparent) !important;
+}
+
+body.beat-maker .step.bar {
+  border-left-width: 2px !important;
+  border-left-color: color-mix(in srgb, var(--tool-text) 25%, transparent) !important;
+}
+
+body.beat-maker .step.measure {
+  border-left-color: color-mix(in srgb, var(--studio-accent) 55%, transparent) !important;
+}
+
+body.beat-maker .step:hover {
+  border-color: var(--lane-color) !important;
+  background: color-mix(in srgb, var(--lane-color) 23%, var(--studio-panel)) !important;
+}
+
+body.beat-maker .step.on {
+  border-color: var(--lane-color) !important;
+  background: color-mix(in srgb, var(--lane-color) 85%, #27252c) !important;
+  box-shadow: inset 0 2px 0 #fffa, inset 0 -4px 0 #0002;
+}
+
+.step.on::after {
+  content: "";
+  position: absolute;
+  right: 22%;
+  bottom: 24%;
+  left: 22%;
+  height: 3px;
+  border-radius: 10px;
+  background: #161318aa;
+}
+
+body.beat-maker .step.on.silenced {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--lane-color) 40%, var(--studio-panel)) 0 4px, var(--studio-panel) 4px 8px) !important;
+  box-shadow: none;
+}
+
+body.beat-maker .step.extra {
+  border: 1px dashed var(--lane-color) !important;
+  background: color-mix(in srgb, var(--lane-color) 22%, var(--studio-panel)) !important;
+}
+
+body.beat-maker .step.current {
+  border-color: var(--tool-text) !important;
+  box-shadow: inset 0 0 0 1px var(--tool-text);
+}
+
+body.beat-maker .step.current:not(.on, .extra) {
+  background: color-mix(in srgb, var(--tool-text) 24%, var(--studio-inset)) !important;
+}
+
+.lane.muted .step:not(:focus-visible, :hover, .current) {
+  opacity: .45;
+}
+
+.lane.soloed .lane-info {
+  border-color: var(--lane-color);
+}
+
+body.beat-maker .step:focus-visible {
+  outline-offset: -3px;
+  outline-color: var(--tool-text);
+}
+
+.grid-legend,
+.keyboard-hint {
+  font-size: 11px;
+}
+
+.scroll-hint {
+  display: none;
+  font-size: 11px;
+}
+
+.grid-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.grid-legend .swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.grid-legend .swatch.silenced {
+  background: repeating-linear-gradient(135deg, var(--tool-muted) 0 2px, transparent 2px 4px);
+}
+
+.grid-legend .swatch.extra {
+  border: 1px dashed var(--studio-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beat-maker *,
+  .beat-maker *::before,
+  .beat-maker *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

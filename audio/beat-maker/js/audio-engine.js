@@ -6,7 +6,7 @@ function ensureAudio() {
   if (state.audio) return;
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const master = ctx.createGain();
-  master.gain.value = currentPattern().volume / 100;
+  // BeatEngine applies the current pattern's volume to each voice.
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -18;
   comp.knee.value = 8;
@@ -17,9 +17,4 @@ function ensureAudio() {
   comp.connect(ctx.destination);
   state.audio = ctx;
   state.masterGain = master;
-}
-
-// The sounds themselves are in beat-engine.js, the same file Bottlefield's Party Yacht DJ plays.
-function playStep(step, time) {
-  BeatEngine.playStep(state.audio, state.masterGain, currentPattern(), step, time);
 }

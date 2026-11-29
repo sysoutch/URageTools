@@ -1,156 +1,97 @@
-:root {
-  --bg: #07111f;
-  --panel: rgba(10, 20, 36, 0.84);
-  --panel-2: rgba(16, 28, 48, 0.92);
-  --line: rgba(255,255,255,0.08);
-  --text: #e8eefc;
-  --muted: #90a0c0;
-  --accent: #79a8ff;
-  --step-off: rgba(255,255,255,0.05);
-  --step-current: rgba(255,255,255,0.12);
-  --kick: #ff6b7a;
-  --snare: #45b6ff;
-  --hat: #ffd84a;
-  --clap: #b06cff;
-  --bass: #36d399;
-  --chord: #7c8cff;
-  --perc: #ff9f43;
-  --fx: #6ee7ff;
+body.beat-maker[data-dashboard-theme] {
+  --studio-bg: color-mix(in srgb, var(--tool-bg) 32%, #101216);
+  --studio-panel: color-mix(in srgb, var(--studio-bg) 92%, var(--tool-text));
+  --studio-inset: color-mix(in srgb, var(--studio-bg) 94%, black);
+  --studio-raised: color-mix(in srgb, var(--studio-panel) 93%, var(--tool-text));
+  --studio-line: color-mix(in srgb, var(--tool-text) 15%, transparent);
+  --studio-radius: 13px;
+  --studio-accent: var(--tool-accent);
+  --studio-contrast: #151115;
+  --track-width: 194px;
+  --step-min: 27px;
+  --step-gap: 5px;
+  --step-height: 49px;
+  --mono-font: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+
+  margin: 0;
+  min-height: 100vh;
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+  background: radial-gradient(ellipse at 70% 0, color-mix(in srgb, var(--studio-accent) 10%, transparent), transparent 44%), var(--studio-bg) !important;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-/* =========================================================
-   THEMES
-========================================================= */
-
-body[data-dashboard-theme="fire"] {
-  --bg: #120806;
-  --panel: rgba(27, 15, 13, 0.92);
-  --panel-2: rgba(38, 22, 18, 0.96);
-  --text: #f8f2ee;
-  --muted: #c3b1a8;
-  --accent: #ff7b42;
+body.beat-maker:is([data-dashboard-theme="light"], [data-dashboard-theme="modern-light"]) {
+  --studio-bg: #eff1f6;
+  --studio-panel: #fff;
+  --studio-inset: #e8ecf3;
+  --studio-raised: #f5f7fb;
+  --studio-accent: #3a639f;
+  --studio-contrast: #fff;
+  color-scheme: light;
 }
 
-body[data-dashboard-theme="water"] {
-  --bg: #07111f;
-  --panel: rgba(10, 20, 36, 0.92);
-  --panel-2: rgba(16, 28, 48, 0.96);
-  --text: #e8eefc;
-  --muted: #90a0c0;
-  --accent: #79a8ff;
-}
-
-body[data-dashboard-theme="nature"] {
-  --bg: #0a140d;
-  --panel: rgba(18, 29, 20, 0.92);
-  --panel-2: rgba(24, 37, 27, 0.96);
-  --text: #eff8ee;
-  --muted: #a9c0a2;
-  --accent: #8fd36b;
-}
-
-body[data-dashboard-theme="rock"] {
-  --bg: #14100d;
-  --panel: rgba(29, 24, 20, 0.92);
-  --panel-2: rgba(38, 31, 25, 0.96);
-  --text: #f4efe8;
-  --muted: #bcae9e;
-  --accent: #d1c2ad;
-}
-
-/* =========================================================
-   RESET
-========================================================= */
-
-* {
+.beat-maker *,
+.beat-maker *::before,
+.beat-maker *::after {
   box-sizing: border-box;
-  min-width: 0;
 }
 
-html,
-body {
+.beat-maker [hidden] {
+  display: none !important;
+}
+
+body.beat-maker :focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 2px;
+}
+
+.beat-maker :where(button, input, select, textarea) {
+  font: inherit;
+}
+
+body.beat-maker input[type="range"] {
   width: 100%;
-  height: 100%;
+  min-width: 0;
+  min-height: 18px;
+  height: 18px;
+  margin: 0;
+  background: transparent !important;
+  box-shadow: none;
+  accent-color: var(--studio-accent);
+  cursor: pointer;
 }
 
-body {
-  margin: 0;
-  overflow: hidden;
-  font-family:
-    Inter,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-  color: var(--text);
+.beat-maker input:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+body.beat-maker select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 29px 4px 9px;
+  border: 1px solid var(--studio-line) !important;
+  border-radius: 6px;
   background:
-    radial-gradient(
-      circle at top left,
-      color-mix(in srgb, var(--accent) 26%, transparent),
-      transparent 30%
-    ),
-    radial-gradient(
-      circle at top right,
-      color-mix(in srgb, var(--accent) 14%, transparent),
-      transparent 24%
-    ),
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--bg) 86%, black),
-      var(--bg) 48%,
-      color-mix(in srgb, var(--bg) 82%, var(--accent))
-    );
+    linear-gradient(45deg, transparent 50%, currentColor 50%) calc(100% - 13px) 50% / 5px 5px no-repeat,
+    linear-gradient(135deg, currentColor 50%, transparent 50%) calc(100% - 8px) 50% / 5px 5px no-repeat,
+    var(--studio-inset) !important;
+  font-size: 12px;
 }
 
-/* =========================================================
-   SCROLLBARS
-========================================================= */
-
-.sidebar::-webkit-scrollbar,
-.content::-webkit-scrollbar,
-#lanes::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+.beat-maker :where(b, output) {
+  font-variant-numeric: tabular-nums;
 }
 
-.sidebar::-webkit-scrollbar-track,
-.content::-webkit-scrollbar-track,
-#lanes::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar::-webkit-scrollbar-thumb,
-.content::-webkit-scrollbar-thumb,
-#lanes::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,.14);
-  border-radius: 999px;
-}
-
-.sidebar::-webkit-scrollbar-thumb:hover,
-.content::-webkit-scrollbar-thumb:hover,
-#lanes::-webkit-scrollbar-thumb:hover {
-  background: rgba(255,255,255,.24);
-}
-
-/* =========================================================
-   HERO (unused but kept for compatibility)
-========================================================= */
-
-.hero {
-  padding-bottom: 20px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-.hero h1 {
-  margin: 0;
-  font-size: clamp(30px, 4vw, 46px);
-  letter-spacing: -.03em;
-}
-
-.hero p {
-  margin: 10px 0 0;
-  color: var(--muted);
-  line-height: 1.6;
+.beat-maker kbd {
+  display: inline-block;
+  padding: 1px 4px;
+  border: 1px solid var(--studio-line);
+  border-radius: 4px;
+  color: var(--tool-text);
+  background: var(--studio-inset);
+  font: 11px/1.3 var(--mono-font);
 }

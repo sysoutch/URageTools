@@ -37,9 +37,6 @@ const ui = {
   arBuildupEvery: document.getElementById('arBuildupEvery'), arBuildupEveryValue: document.getElementById('arBuildupEveryValue'),
   arBpmDriftStep: document.getElementById('arBpmDriftStep'), arBpmDriftStepValue: document.getElementById('arBpmDriftStepValue'),
   // NEW: Variety & mode controls
-  arVarietyMode: document.getElementById('arVarietyMode'),
-  arIntensity: document.getElementById('arIntensity'), arIntensityValue: document.getElementById('arIntensityValue'),
-  arScope: document.getElementById('arScope'),
   arFillChance: document.getElementById('arFillChance'), arFillChanceValue: document.getElementById('arFillChanceValue'),
   // NEW: Breakdown & buildup controls
   arBreakdownMode: document.getElementById('arBreakdownMode'), arBreakdownRate: document.getElementById('arBreakdownRate'), arBreakdownRateValue: document.getElementById('arBreakdownRateValue'), arBreakdownMin: document.getElementById('arBreakdownMin'), arBreakdownMinValue: document.getElementById('arBreakdownMinValue'),
@@ -57,7 +54,7 @@ function updateControls() {
   ui.bpmValue.textContent = p.bpm; ui.swingValue.textContent = p.swing; ui.volumeValue.textContent = p.volume; ui.stepsValue.textContent = p.steps;
   ui.patternLabel.textContent = state.activePattern; ui.lengthLabel.textContent = p.steps;
   ui.chainBtn.classList.toggle('active', state.chainMode);
-  if (state.masterGain) state.masterGain.gain.value = p.volume / 100;
+  ui.chainBtn.setAttribute('aria-pressed', state.chainMode);
   markPresets();
   updateSoundControls();
   if (typeof updateDeck === 'function') updateDeck();
@@ -72,14 +69,42 @@ function presetPattern(name) {
 }
 
 function applyPreset(name) {
+  rememberEdit();
   state.patterns[state.activePattern] = presetPattern(name);
   updateControls(); renderLanes(); persistLocal();
 }
 
 function clearPattern() {
   const p = currentPattern();
+  if (!laneMeta.some(lane => p.lanes[lane.key].steps.some(Boolean))) return;
+  rememberEdit();
   laneMeta.forEach(l => p.lanes[l.key].steps = makeSteps([], MAX_STEPS));
   renderLanes(); persistLocal();
+  projectStatus('Pattern ' + state.activePattern + ' cleared');
+}
+
+function setTempo(value, group) {
+  const p = currentPattern();
+  const bpm = bounded(Math.round(value), TEMPO_MIN, TEMPO_MAX);
+  if (p.bpm === bpm) return;
+  rememberEdit(group);
+  p.bpm = bpm;
+  updateControls(); persistLocal();
+}
+
+const tempoTaps = [];
+function tapTempo() {
+  const now = performance.now();
+  if (now - tempoTaps.at(-1) > 2000) tempoTaps.length = 0;
+  tempoTaps.push(now);
+  if (tempoTaps.length > 5) tempoTaps.shift();
+  if (tempoTaps.length < 2) {
+    finishEdit();
+    projectStatus('Keep tapping to set tempo');
+    return;
+  }
+  setTempo(60000 * (tempoTaps.length - 1) / (now - tempoTaps[0]), 'tap-tempo');
+  projectStatus('Tempo set to ' + currentPattern().bpm + ' BPM');
 }
 
 // =========================================================
@@ -106,20 +131,24 @@ function isLaneLocked(laneKey) {
 }
 
 // Full random: re-roll every step based on intensity
-function fullRandomize() {
-  const p = currentPattern();
+function stepProbability(step) {
+  if (autoRandomState.probMode === 'beat') return step % 4 === 0 ? 1.35 : 0.9;
+  if (autoRandomState.probMode === 'syncopate') return step % 4 === 0 ? 0.65 : 1.15;
+  return 1;
+}
+
+function fullRandomize(p) {
   const baseIntensity = autoRandomState.intensity / 100;
   laneMeta.forEach((lane) => {
     if (!shouldRandomizeLane(lane.key)) return;
     if (isLaneLocked(lane.key)) return;
     const density = getLaneIntensity(lane.key) * (baseIntensity / 0.5); // normalize around 50%
-    p.lanes[lane.key].steps = Array.from({ length: MAX_STEPS }, (_, i) => i < p.steps && Math.random() < density);
+    p.lanes[lane.key].steps = p.lanes[lane.key].steps.map((active, i) => i < p.steps ? Math.random() < density * stepProbability(i) : active);
   });
 }
 
 // Evolution: mutate a percentage of existing steps
-function evolvePattern(mutationRate) {
-  const p = currentPattern();
+function evolvePattern(p, mutationRate) {
   laneMeta.forEach((lane) => {
     if (!shouldRandomizeLane(lane.key)) return;
     if (isLaneLocked(lane.key)) return;
@@ -128,7 +157,7 @@ function evolvePattern(mutationRate) {
       if (i >= p.steps) return;
       // 30-60% chance to mutate this step
       if (Math.random() < mutationRate) {
-        p.lanes[lane.key].steps[i] = Math.random() < density;
+        p.lanes[lane.key].steps[i] = Math.random() < density * stepProbability(i);
       }
     });
     // Also add new random steps at low probability
@@ -142,8 +171,7 @@ function evolvePattern(mutationRate) {
 }
 
 // Drift: shift only 1-2 steps per loop for subtle changes
-function driftPattern() {
-  const p = currentPattern();
+function driftPattern(p) {
   laneMeta.forEach((lane) => {
     if (!shouldRandomizeLane(lane.key)) return;
     if (isLaneLocked(lane.key)) return;
@@ -160,74 +188,25 @@ function driftPattern() {
 // AUTO RANDOM - Breakdown / Buildup / Fill helpers
 // =========================================================
 
-function applyBreakdown() {
-  const p = currentPattern();
-  const rate = autoRandomState.breakdownRate || 50; // steps to clear per cycle (1-100)
-  const minDensity = (autoRandomState.breakdownMin || 20) / 100; // minimum remaining density
-  
-  laneMeta.forEach((lane) => {
-    if (!shouldRandomizeLane(lane.key)) return;
-    if (isLaneLocked(lane.key)) return;
-    
-    const steps = p.lanes[lane.key].steps;
-    let cleared = 0;
-    const toClear = Math.ceil(steps.length * (rate / 100));
-    
-    // Randomly clear steps until we reach target
-    const indices = Array.from({length: steps.length}, (_, i) => i);
-    shuffle(indices);
-    
-    for (const idx of indices) {
-      if (cleared >= toClear) break;
-      if (steps[idx]) {
-        // Check if this would drop below minimum density
-        const activeCount = steps.filter(Boolean).length;
-        if (activeCount - 1 < steps.length * minDensity) break;
-        steps[idx] = false;
-        cleared++;
-      }
+function shiftDensity(p, add) {
+  const { buildupRate, breakdownRate, buildupMaxDensity, breakdownMinDensity } = autoRandomState;
+  for (const { key } of laneMeta) {
+    if (!shouldRandomizeLane(key) || isLaneLocked(key)) continue;
+    const steps = p.lanes[key].steps;
+    const candidates = [];
+    let activeCount = 0;
+    for (let step = 0; step < p.steps; step++) {
+      if (steps[step]) activeCount++;
+      if (steps[step] !== add) candidates.push(step);
     }
-  });
-  
-  autoRandomState.currentMode = 'breakdown';
+    const available = add ? Math.floor(p.steps * buildupMaxDensity) - activeCount : activeCount - Math.ceil(p.steps * breakdownMinDensity);
+    const count = Math.max(0, Math.min(add ? buildupRate : breakdownRate, available));
+    shuffle(candidates);
+    for (const step of candidates.slice(0, count)) steps[step] = add;
+  }
 }
 
-function applyBuildup() {
-  const p = currentPattern();
-  const rate = autoRandomState.buildupRate || 50; // steps to add per cycle (1-100)
-  const maxDensity = (autoRandomState.buildupMax || 80) / 100; // maximum density cap
-  
-  laneMeta.forEach((lane) => {
-    if (!shouldRandomizeLane(lane.key)) return;
-    if (isLaneLocked(lane.key)) return;
-    
-    const steps = p.lanes[lane.key].steps;
-    const density = getLaneIntensity(lane.key);
-    let added = 0;
-    const toAdd = Math.ceil(steps.length * (rate / 100));
-    
-    const indices = Array.from({length: steps.length}, (_, i) => i);
-    shuffle(indices);
-    
-    for (const idx of indices) {
-      if (added >= toAdd) break;
-      if (!steps[idx]) {
-        // Check if this would exceed maximum density
-        const activeCount = steps.filter(Boolean).length;
-        if (activeCount + 1 > steps.length * maxDensity) break;
-        if (Math.random() < density) {
-          steps[idx] = true;
-          added++;
-        }
-      }
-    }
-  });
-  
-  autoRandomState.currentMode = 'buildup';
-}
-
-function applyFill() {
-  const p = currentPattern();
+function applyFill(p) {
   const fillChance = (autoRandomState.fillChance || 30) / 100;
   
   laneMeta.forEach((lane) => {
@@ -238,24 +217,21 @@ function applyFill() {
     const density = getLaneIntensity(lane.key);
     
     steps.forEach((_, i) => {
-      if (!steps[i] && Math.random() < fillChance * density) {
+      if (i < p.steps && i % 16 >= 12 && !steps[i] && Math.random() < fillChance * density) {
         steps[i] = true;
       }
     });
   });
   
-  autoRandomState.currentMode = 'fill';
 }
 
-function applyBpmDrift() {
-  const p = currentPattern();
+function applyBpmDrift(p) {
   const driftRange = autoRandomState.bpmDriftRange || 5; // BPM variation range
   const drift = Math.floor(Math.random() * (driftRange * 2 + 1)) - driftRange;
-  p.bpm = Math.max(60, Math.min(200, p.bpm + drift));
+  p.bpm = bounded(p.bpm + drift, TEMPO_MIN, TEMPO_MAX);
 }
 
-function applyHumanize() {
-  const p = currentPattern();
+function applyHumanize(p) {
   const amount = (autoRandomState.humanizeAmount || 30) / 100;
   
   // Slightly randomize step patterns to add "human feel"
@@ -265,6 +241,7 @@ function applyHumanize() {
     
     const steps = p.lanes[lane.key].steps;
     steps.forEach((active, i) => {
+      if (i >= p.steps) return;
       if (active && Math.random() < amount * 0.1) {
         // Occasionally drop a hit for human feel
         steps[i] = false;
@@ -287,28 +264,23 @@ function shuffle(arr) {
 // AUTO RANDOM - Main randomization with scheduling modes
 // =========================================================
 
-// Main auto-random trigger — called after X loops
-// SAFEGUARD: Never modifies bpm, swing, volume, or steps — only step patterns
-function autoRandomize() {
-  // Preserve core transport settings — random NEVER changes these
-  const p = currentPattern();
-  const preservedTransport = { bpm: p.bpm, swing: p.swing, volume: p.volume, steps: p.steps };
-  
+// Evolve the next pass of the pattern. Tempo and length change only when their variation is enabled.
+function autoRandomize(p) {
   const mode = autoRandomState.varietyMode;
   if (mode === 'full') {
-    fullRandomize();
+    fullRandomize(p);
   } else if (mode === 'evolution') {
     // Mutation rate: 30-60% based on intensity
     const mutationRate = 0.3 + (autoRandomState.intensity / 100) * 0.3;
-    evolvePattern(mutationRate);
+    evolvePattern(p, mutationRate);
   } else if (mode === 'drift') {
-    driftPattern();
+    driftPattern(p);
   }
   
   // NEW: Swing variation — adjust swing slightly each cycle
   if (autoRandomState.swingVariation) {
     const swingDelta = Math.floor(Math.random() * (autoRandomState.swingRange * 2 + 1)) - autoRandomState.swingRange;
-    p.swing = Math.max(0, Math.min(30, p.swing + swingDelta));
+    p.swing = bounded(p.swing + swingDelta, 0, 45);
   }
   
   // NEW: Step variation — slightly adjust step count within bounds
@@ -319,7 +291,7 @@ function autoRandomize() {
   }
   
   // NEW: Bass pulse — sync bass to kick pattern for stronger low-end groove
-  if (autoRandomState.bassPulse) {
+  if (autoRandomState.bassPulse && shouldRandomizeLane('bass') && !isLaneLocked('bass')) {
     const kickSteps = p.lanes.kick.steps;
     const bassSteps = p.lanes.bass.steps;
     for (let i = 0; i < p.steps; i++) {
@@ -334,7 +306,7 @@ function autoRandomize() {
   }
   
   // NEW: Chord stabs — add chord accents on beat boundaries (steps 0, 8, 16, 24)
-  if (autoRandomState.chordStab && p.steps >= 32) {
+  if (autoRandomState.chordStab && shouldRandomizeLane('chord') && !isLaneLocked('chord')) {
     const beatBoundaries = [0, 8, 16, 24];
     beatBoundaries.forEach(step => {
       if (step < p.steps && Math.random() > 0.5) {
@@ -357,32 +329,16 @@ function autoRandomize() {
     });
   }
   
-  // NEW: BPM drift — optionally vary BPM each cycle
-  if (autoRandomState.randomBPM) {
-    applyBpmDrift();
-  }
-  
   // NEW: Humanize — add slight randomization for human feel
   if (autoRandomState.humanize) {
-    applyHumanize();
+    applyHumanize(p);
   }
-  
-  autoRandomState.loopCount++;
   autoRandomState.lastRandomizeTime = Date.now();
-  
-  // Restore preserved transport settings (safety net — guarantees random never changes these)
-  p.bpm = preservedTransport.bpm;
-  p.swing = preservedTransport.swing;
-  p.volume = preservedTransport.volume;
-  p.steps = preservedTransport.steps;
-  
-  renderLanes();
-  persistLocal();
-  updateAutoRandomUI();
 }
 
 // Manual random button — SAFEGUARD: never changes bpm, swing, volume, or steps
 function randomizePattern() {
+  rememberEdit();
   // Preserve core transport settings — random NEVER changes these
   const p = currentPattern();
   const preservedTransport = { bpm: p.bpm, swing: p.swing, volume: p.volume, steps: p.steps };
@@ -406,13 +362,16 @@ function randomizePattern() {
   p.steps = preservedTransport.steps;
   
   renderLanes(); persistLocal();
+  projectStatus('Pattern ' + state.activePattern + ' randomized');
 }
 
 function toggleAutoRandom() {
   autoRandomState.enabled = !autoRandomState.enabled;
   if (autoRandomState.enabled) {
     // Start: do an initial randomization
-    autoRandomize();
+    rememberEdit();
+    autoRandomize(currentPattern());
+    updateControls(); renderLanes(); persistLocal();
     ui.autoRandomBtn.classList.add('active');
     ui.autoRandomStatus.textContent = 'On: evolves every ' + autoRandomState.loopsUntilRandom + ' loops';
     ui.autoRandomPanel.classList.add('is-on');
@@ -423,72 +382,36 @@ function toggleAutoRandom() {
     ui.autoRandomPanel.classList.remove('is-on');
     updateAutoRandomUI();
   }
+  ui.autoRandomBtn.setAttribute('aria-pressed', autoRandomState.enabled);
+  updateAutoRandomUI();
 }
 
-function stopPlayback() {
-  clearTimeout(state.timerId);
-  state.currentStep = 0;
-  setPlayState(false);
-  renderLanes(0);
-  ui.stepLabel.textContent = '1';
-  // If auto-random was active, reset loop count on stop
-  if (autoRandomState.enabled) {
-    autoRandomState.loopCount = 0;
-    updateAutoRandomUI();
+function checkLoopCompletion(pattern) {
+  const s = autoRandomState;
+  if (!s.enabled) return false;
+  s.loopCount++;
+  const due = interval => interval > 0 && s.loopCount % interval === 0;
+  const changes = [
+    [due(s.loopsUntilRandom), autoRandomize], [due(s.fillEveryXLoops), applyFill],
+    [s.breakdownMode && due(s.breakdownInterval), p => shiftDensity(p, false)],
+    [s.buildupMode && due(s.buildupInterval), p => shiftDensity(p, true)],
+    [s.randomBPM && due(s.bpmDriftStep), applyBpmDrift]
+  ].filter(([enabled]) => enabled);
+  if (changes.length) {
+    rememberEdit();
+    changes.forEach(([, apply]) => apply(pattern));
+    s.lastRandomizeTime = Date.now();
+    persistLocal();
   }
-}
-
-// Check if a full loop has completed — called from nextStep() via sequencer
-function checkLoopCompletion() {
-  const p = currentPattern();
-  if (!autoRandomState.enabled || !state.isPlaying) return;
-  
-  // When we wrap back to step 0, that's a full loop
-  if (state.currentStep === 0 && state.nextNoteTime <= state.audio.currentTime + 0.01) {
-    autoRandomState.loopCount++;
-    
-    const loopsUntil = autoRandomState.loopsUntilRandom;
-    
-    // Check if we should do the main randomization cycle
-    if (autoRandomState.loopCount % loopsUntil === 0) {
-      autoRandomize();
-    }
-    
-    // NEW: Fill every X loops — add extra hits for energy buildup effect
-    const fillEvery = autoRandomState.fillEvery || 0;
-    if (fillEvery > 0 && autoRandomState.loopCount % fillEvery === 0) {
-      applyFill();
-    }
-    
-    // NEW: Breakdown every X loops — strip pattern for tension release
-    const breakdownEvery = autoRandomState.breakdownEvery || 0;
-    if (breakdownEvery > 0 && autoRandomState.loopCount % breakdownEvery === 0) {
-      applyBreakdown();
-    }
-    
-    // NEW: Buildup every X loops — gradually add density for energy rise
-    const buildupEvery = autoRandomState.buildupEvery || 0;
-    if (buildupEvery > 0 && autoRandomState.loopCount % buildupEvery === 0) {
-      applyBuildup();
-    }
-    
-    // NEW: BPM drift every X loops — slowly shift tempo for organic feel
-    const bpmDriftStep = autoRandomState.bpmDriftStep || 0;
-    if (bpmDriftStep > 0 && autoRandomState.loopCount % bpmDriftStep === 0) {
-      applyBpmDrift();
-    }
-    
-    // Check auto-stop
-    const stopAfter = autoRandomState.autoStopAfterLoops;
-    if (stopAfter > 0 && autoRandomState.loopCount >= stopAfter) {
-      autoRandomState.enabled = false;
-      ui.autoRandomBtn.classList.remove('active');
-      ui.autoRandomStatus.textContent = 'Stopped after ' + stopAfter + ' loops';
-      ui.autoRandomPanel.classList.remove('is-on');
-    }
-    
-    updateAutoRandomUI();
+  if (s.autoStopAfterLoops > 0 && s.loopCount >= s.autoStopAfterLoops) {
+    s.enabled = false;
+    ui.autoRandomBtn.classList.remove('active');
+    ui.autoRandomBtn.setAttribute('aria-pressed', 'false');
+    ui.autoRandomStatus.textContent = 'Stopped after ' + s.loopCount + (s.loopCount === 1 ? ' loop' : ' loops');
+    ui.autoRandomPanel.classList.remove('is-on');
   }
+  updateAutoRandomUI();
+  return changes.length > 0;
 }
 
 function updateAutoRandomUI() {
@@ -502,8 +425,22 @@ function updateAutoRandomUI() {
   ui.arStopValue.textContent = s.autoStopAfterLoops === 0 ? '∞' : String(s.autoStopAfterLoops);
 }
 
-function duplicateAtoB() { state.patterns.B = clone(state.patterns.A); if (state.activePattern === 'B') updateControls(); renderLanes(); persistLocal(); }
-function togglePattern(name) { state.activePattern = name; updateControls(); renderLanes(); persistLocal(); }
+function duplicateAtoB() {
+  rememberEdit();
+  state.patterns.B = clone(state.patterns.A);
+  if (state.activePattern === 'B') { updateControls(); renderLanes(); }
+  persistLocal();
+  projectStatus('Pattern A copied to B');
+}
+
+function togglePattern(name) {
+  if (state.activePattern === name) return;
+  const playing = state.isPlaying;
+  stopPlayback({ randomize: false });
+  state.activePattern = name;
+  updateControls(); renderLanes(); persistLocal();
+  if (playing) startPlayback();
+}
 
 // The presets as chips: name, style and tempo; the one the pattern came from lit (A and B are on the deck now).
 function buildPresetCards() {
@@ -514,7 +451,12 @@ function buildPresetCards() {
     card.dataset.preset = name;
     const style = (typeof PRESET_STYLE !== 'undefined' && PRESET_STYLE[name]) || 'Beat';
     card.innerHTML = '<strong>' + name + '</strong><small><em>' + style + '</em> · ' + preset.bpm + ' BPM</small>';
-    card.addEventListener('click', () => applyPreset(name));
+    card.addEventListener('click', () => {
+      applyPreset(name);
+      const bank = card.closest('details');
+      bank.open = false;
+      bank.querySelector('summary').focus();
+    });
     ui.presetGrid.appendChild(card);
   });
   markPresets();
@@ -522,7 +464,11 @@ function buildPresetCards() {
 
 function markPresets() {
   const name = currentPattern().name;
-  ui.presetGrid.querySelectorAll('.preset-card').forEach((card) => card.classList.toggle('active', card.dataset.preset === name));
+  ui.presetGrid.querySelectorAll('.preset-card').forEach(card => {
+    const selected = card.dataset.preset === name;
+    card.classList.toggle('active', selected);
+    card.setAttribute('aria-pressed', selected);
+  });
 }
 
 // =========================================================
@@ -530,11 +476,14 @@ function markPresets() {
 // =========================================================
 
 function renderAutoRandomLaneSelector() {
+  const focus = ui.arLaneSelector.contains(document.activeElement) ? document.activeElement.dataset.lane : null;
   ui.arLaneSelector.innerHTML = '';
   
   laneMeta.forEach((lane) => {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'tiny-btn lane-chip';
+    btn.dataset.lane = lane.key;
     btn.setAttribute('aria-label', lane.label);
     
     if (autoRandomState.scope === 'all') {
@@ -543,6 +492,7 @@ function renderAutoRandomLaneSelector() {
       btn.innerHTML = icon(lane.icon) + icon(isLocked ? 'fa-lock' : 'fa-lock-open');
       btn.title = isLocked ? 'Unlock ' + lane.label + ' from auto-random' : 'Lock ' + lane.label + ' out of auto-random';
       if (isLocked) btn.classList.add('active');
+      btn.setAttribute('aria-pressed', isLocked);
       btn.addEventListener('click', () => {
         if (isLocked) {
           autoRandomState.lockedLanes = autoRandomState.lockedLanes.filter(k => k !== lane.key);
@@ -557,6 +507,7 @@ function renderAutoRandomLaneSelector() {
       btn.innerHTML = icon(lane.icon) + icon(isSelected ? 'fa-check' : 'fa-plus');
       btn.title = isSelected ? 'Deselect ' + lane.label : 'Select ' + lane.label;
       if (isSelected) btn.classList.add('active');
+      btn.setAttribute('aria-pressed', isSelected);
       btn.addEventListener('click', () => {
         if (isSelected) {
           autoRandomState.selectedLanes = autoRandomState.selectedLanes.filter(k => k !== lane.key);
@@ -569,8 +520,9 @@ function renderAutoRandomLaneSelector() {
       // Single lane selector
       const isSelected = autoRandomState.singleLane === lane.key;
       btn.innerHTML = icon(lane.icon) + icon(isSelected ? 'fa-dot-circle' : 'fa-circle');
-      btn.title = isSelected ? 'Deselect ' + lane.label : 'Select ' + lane.label + ' for single-lane mode';
+      btn.title = 'Select ' + lane.label + ' for single-lane mode';
       if (isSelected) btn.classList.add('active');
+      btn.setAttribute('aria-pressed', isSelected);
       btn.addEventListener('click', () => {
         autoRandomState.singleLane = lane.key;
         renderAutoRandomLaneSelector();
@@ -578,6 +530,7 @@ function renderAutoRandomLaneSelector() {
     }
     
     ui.arLaneSelector.appendChild(btn);
+    if (focus === lane.key) btn.focus({ preventScroll: true });
   });
 }
 
@@ -615,6 +568,7 @@ function renderLaneIntensitySliders() {
       const val = Number(e.target.value) / 100;
       laneIntensityOverrides[lane.key] = val;
       valLabel.textContent = Math.round(val * 100) + '%';
+      resetBtn.disabled = false;
       persistLocal();
     });
     
@@ -641,13 +595,6 @@ function renderLaneIntensitySliders() {
   });
 }
 
-function updateAutoRandomPanelVisibility() {
-  // Show panel always, but dim controls when disabled
-  const isDisabled = !autoRandomState.enabled;
-  ui.autoRandomControls.style.opacity = isDisabled ? '0.5' : '1';
-  ui.arLaneSelector.style.opacity = isDisabled ? '0.5' : '1';
-}
-
 function renderMemoryGrid() {
   ui.memoryGrid.innerHTML = '';
   state.memory.forEach((slot, index) => {
@@ -655,11 +602,49 @@ function renderMemoryGrid() {
     wrap.className = 'memory-slot';
     const name = slot && slot.label ? slot.label : 'Slot ' + (index + 1);
     const details = slot ? (slot.pattern.bpm + ' BPM · ' + slot.pattern.steps + ' steps') : 'Empty';
-    wrap.innerHTML = '<label>' + name + '</label><div class="mini-row"><button class="tiny-btn">Load</button><button class="tiny-btn">Save</button></div><div class="footer-note">' + details + '</div>';
+    wrap.innerHTML = '<strong></strong><div class="mini-row"><button class="tiny-btn">Load</button><button class="tiny-btn">Save</button></div><div class="footer-note"></div>';
+    wrap.querySelector('strong').textContent = name;
+    wrap.querySelector('.footer-note').textContent = details;
     const buttons = wrap.querySelectorAll('button');
-    buttons[0].addEventListener('click', () => { if (slot) { state.patterns[state.activePattern] = clone(slot.pattern); updateControls(); renderLanes(); persistLocal(); } });
-    buttons[1].addEventListener('click', () => { state.memory[index] = { label: 'Slot ' + (index + 1), pattern: clone(currentPattern()) }; persistMemory(); renderMemoryGrid(); });
+    buttons[0].disabled = !slot;
+    buttons[0].setAttribute('aria-label', 'Load ' + name);
+    buttons[1].setAttribute('aria-label', 'Save to ' + name);
+    buttons[0].addEventListener('click', () => recallMemory(index));
+    buttons[1].addEventListener('click', () => { storeMemory(index); ui.memoryGrid.children[index].querySelectorAll('button')[1].focus(); });
     ui.memoryGrid.appendChild(wrap);
+  });
+}
+
+function recallMemory(index) {
+  if (!state.memory[index]) return;
+  rememberEdit();
+  state.patterns[state.activePattern] = clone(state.memory[index].pattern);
+  updateControls(); renderLanes(); persistLocal();
+  projectStatus('Loaded slot ' + (index + 1) + ' into pattern ' + state.activePattern);
+}
+
+function storeMemory(index) {
+  rememberEdit();
+  state.memory[index] = { label: 'Slot ' + (index + 1), pattern: clone(currentPattern()) };
+  const saved = persistMemory();
+  renderMemoryGrid();
+  projectStatus('Pattern saved to slot ' + (index + 1) + (saved ? '' : ' · browser storage unavailable'));
+}
+
+const stepColumns = count => 'var(--track-width) repeat(' + count + ', minmax(var(--step-min), 1fr))';
+
+function updateMixerStates() {
+  const p = currentPattern();
+  const soloed = laneMeta.some(lane => p.lanes[lane.key].solo);
+  ui.lanes.querySelectorAll('.lane').forEach(row => {
+    const laneState = p.lanes[row.dataset.lane];
+    row.classList.toggle('muted', laneState.mute || (soloed && !laneState.solo));
+    row.classList.toggle('soloed', laneState.solo);
+    for (const key of ['mute', 'solo']) {
+      const button = row.querySelector('[data-action="' + key + '"]');
+      button.classList.toggle('active', laneState[key]);
+      button.setAttribute('aria-pressed', laneState[key]);
+    }
   });
 }
 
@@ -668,38 +653,58 @@ function renderMemoryGrid() {
 function renderLanes(highlightStep) {
   const p = currentPattern();
   const activeHighlight = typeof highlightStep === 'number' ? highlightStep : state.currentStep;
-  ui.lanes.innerHTML = '';
+  const restoreFocus = ui.lanes.contains(document.activeElement) && document.activeElement.matches('.step');
+  const focus = ui.focusedStep || { lane: 0, step: 0 };
+  focus.step = Math.min(focus.step, p.steps - 1);
+  ui.lanes.replaceChildren();
   ui.columns = Array.from({ length: p.steps }, () => []);
   ui.playhead = state.isPlaying ? activeHighlight : -1;
   if (typeof renderRuler === 'function') renderRuler();
-  laneMeta.forEach((lane) => {
+  laneMeta.forEach((lane, laneIndex) => {
     const row = document.createElement('div');
-    row.className = 'lane';
-    // As many columns as the pattern has steps: a fixed 16 hid the second bar of every 32-step pattern.
-    row.style.gridTemplateColumns = '190px repeat(' + p.steps + ', minmax(0, 1fr))';
+    row.className = 'lane ' + lane.colorClass;
+    row.dataset.lane = lane.key;
+    row.style.gridTemplateColumns = stepColumns(p.steps);
     row.classList.toggle('long', p.steps > 16);
     const laneState = p.lanes[lane.key];
     const info = document.createElement('div');
     info.className = 'lane-info';
-    info.innerHTML = '<div class="lane-head"><div class="emoji lane-icon">' + icon(lane.icon) + '</div><div class="lane-name"><strong>' + lane.label + '</strong>' + soundPicker(lane, p) + '</div></div><div class="lane-tools"><button class="tiny-btn ' + (laneState.mute ? 'active' : '') + '" data-action="mute">M</button><button class="tiny-btn ' + (laneState.solo ? 'active' : '') + '" data-action="solo">S</button><input type="range" min="0" max="1" step="0.01" value="' + laneState.volume + '" data-action="vol" /></div>';
-    info.querySelector('[data-action="mute"]').addEventListener('click', () => { laneState.mute = !laneState.mute; if (laneState.mute) laneState.solo = false; renderLanes(); persistLocal(); });
-    info.querySelector('[data-action="solo"]').addEventListener('click', () => { laneState.solo = !laneState.solo; if (laneState.solo) laneState.mute = false; renderLanes(); persistLocal(); });
-    info.querySelector('[data-action="vol"]').addEventListener('input', (e) => { laneState.volume = Number(e.target.value); persistLocal(); });
+    info.innerHTML = '<div class="lane-head"><button type="button" class="emoji lane-icon preview-btn" aria-label="Preview ' + lane.label + '" title="Preview ' + lane.label + '">' + icon(lane.icon) + '</button><div class="lane-name"><strong>' + lane.label + '</strong>' + soundPicker(lane, p) + '</div></div><div class="lane-tools"><button type="button" class="tiny-btn" data-action="mute" aria-label="Mute ' + lane.label + '" title="Mute ' + lane.label + '">M</button><button type="button" class="tiny-btn" data-action="solo" aria-label="Solo ' + lane.label + '" title="Solo ' + lane.label + '">S</button><input type="range" min="0" max="1" step="0.01" value="' + laneState.volume + '" data-action="vol" aria-label="' + lane.label + ' volume" /></div>';
+    info.querySelector('.preview-btn').addEventListener('click', () => previewLane(lane.key));
+    for (const key of ['mute', 'solo']) {
+      info.querySelector('[data-action="' + key + '"]').addEventListener('click', () => {
+        rememberEdit();
+        laneState[key] = !laneState[key];
+        if (laneState[key]) laneState[key === 'mute' ? 'solo' : 'mute'] = false;
+        updateMixerStates(); persistLocal();
+      });
+    }
+    const volume = info.querySelector('[data-action="vol"]');
+    volume.addEventListener('input', (e) => {
+      rememberEdit('volume-' + state.activePattern + '-' + lane.key);
+      laneState.volume = Number(e.target.value);
+      persistLocal();
+    });
+    volume.addEventListener('change', finishEdit);
     info.querySelector('[data-action="sound"]').addEventListener('change', (e) => { setLaneSound(lane.key, e.target.value); });
     row.appendChild(info);
     for (let step = 0; step < p.steps; step++) {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'step ' + lane.colorClass + (laneState.steps[step] ? ' on' : '') + ((activeHighlight === step && state.isPlaying) ? ' current' : '') + (step % 4 === 0 ? ' bar' : '');
+      btn.classList.toggle('measure', step % 16 === 0);
+      btn.dataset.step = step;
+      btn.dataset.laneIndex = laneIndex;
+      btn.tabIndex = focus.lane === laneIndex && focus.step === step ? 0 : -1;
       btn.setAttribute('aria-label', lane.label + ' step ' + (step + 1));
+      btn.setAttribute('aria-pressed', laneState.steps[step]);
       ui.columns[step].push(btn);
-      btn.addEventListener('click', () => {
-        laneState.steps[step] = !laneState.steps[step];
-        renderLanes(activeHighlight); persistLocal();
-      });
       row.appendChild(btn);
     }
     ui.lanes.appendChild(row);
   });
+  updateMixerStates();
+  if (restoreFocus) ui.columns[focus.step][focus.lane].focus({ preventScroll: true });
   ui.arrangedBar = null;
   if (state.isPlaying) showArrangement(activeHighlight - (activeHighlight % 16));
 }
@@ -711,7 +716,7 @@ function showArrangement(fromStep) {
   if (!ui.columns) return;
   const p = currentPattern();
   const party = state.isPlaying && fromStep !== null && p.party !== false;
-  const bar = party ? BeatEngine.barAt(p, fromStep) : null;
+  const bar = party ? transport.renderedBar : null;
   const key = party ? state.activePattern + ':' + bar + ':' + fromStep : null;
   if (key === ui.arrangedBar) return;
   ui.arrangedBar = key;
@@ -734,12 +739,79 @@ function markPlayhead(step) {
   ui.playhead = step;
 }
 
+function writeStep(button, value) {
+  const { step, laneIndex } = button.dataset;
+  const lane = currentPattern().lanes[laneMeta[laneIndex].key];
+  lane.steps[step] = value;
+  button.classList.toggle('on', value);
+  button.setAttribute('aria-pressed', value);
+  if (state.isPlaying) {
+    ui.arrangedBar = null;
+    showArrangement(state.currentStep - state.currentStep % 16);
+  }
+}
+
+function initGridEditing() {
+  let gesture = null;
+  let suppressClick = false;
+  ui.lanes.addEventListener('pointerdown', event => {
+    const button = event.target.closest('.step');
+    suppressClick = false;
+    if (button && event.pointerType === 'mouse' && event.button === 0) {
+      gesture = { button, pattern: currentPattern(), value: button.getAttribute('aria-pressed') !== 'true', painted: false };
+    }
+  });
+  ui.lanes.addEventListener('pointerover', event => {
+    const button = event.target.closest('.step');
+    if (!gesture || !button || !(event.buttons & 1) || !gesture.button.isConnected
+        || gesture.pattern !== currentPattern() || gesture.button === button) return;
+    if (!gesture.painted) {
+      rememberEdit();
+      writeStep(gesture.button, gesture.value);
+      gesture.painted = true;
+    }
+    writeStep(button, gesture.value);
+  });
+  const endGesture = () => {
+    suppressClick = gesture?.painted === true;
+    if (suppressClick) persistLocal();
+    gesture = null;
+  };
+  window.addEventListener('pointerup', endGesture);
+  window.addEventListener('pointercancel', endGesture);
+  window.addEventListener('blur', endGesture);
+
+  ui.lanes.addEventListener('click', event => {
+    const button = event.target.closest('.step');
+    if (!button || (suppressClick && event.detail)) return;
+    rememberEdit();
+    writeStep(button, button.getAttribute('aria-pressed') !== 'true');
+    persistLocal();
+  });
+  ui.lanes.addEventListener('focusin', event => {
+    if (!event.target.matches('.step')) return;
+    ui.lanes.querySelector('.step[tabindex="0"]')?.setAttribute('tabindex', '-1');
+    event.target.tabIndex = 0;
+    ui.focusedStep = { lane: Number(event.target.dataset.laneIndex), step: Number(event.target.dataset.step) };
+  });
+  ui.lanes.addEventListener('keydown', event => {
+    if (!event.target.matches('.step')) return;
+    const moves = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+    if (!Object.hasOwn(moves, event.key)) return;
+    event.preventDefault();
+    const [horizontal, vertical] = moves[event.key];
+    const { step, lane } = ui.focusedStep;
+    ui.columns[bounded(step + horizontal, 0, ui.columns.length - 1)][bounded(lane + vertical, 0, laneMeta.length - 1)].focus();
+  });
+}
+
 function exportJSON() {
-  ui.ioBox.value = JSON.stringify({ patterns: state.patterns, activePattern: state.activePattern, chainMode: state.chainMode, memory: state.memory }, null, 2);
+  ui.ioBox.value = projectText();
+  projectStatus('Project JSON ready to copy');
 }
 
 function describeCurrentAssets() {
-  const text = JSON.stringify({ patterns: state.patterns, activePattern: state.activePattern, chainMode: state.chainMode, memory: state.memory }, null, 2);
+  const text = projectText();
   return [{
     kind: 'text',
     title: 'Beat Maker Pattern JSON',
@@ -754,52 +826,75 @@ function describeCurrentAssets() {
 }
 
 function importJSON() {
+  applyProjectText(ui.ioBox.value);
+}
+
+function writeLocal(key, value) {
   try {
-    const data = JSON.parse(ui.ioBox.value);
-    if (data.patterns) state.patterns = data.patterns;
-    if (data.activePattern) state.activePattern = data.activePattern;
-    if (typeof data.chainMode === 'boolean') state.chainMode = data.chainMode;
-    if (Array.isArray(data.memory)) state.memory = data.memory;
-    updateControls(); renderLanes(); renderMemoryGrid(); saveAllLocal();
-  } catch (e) {
-    alert('That JSON could not be imported.');
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    return false;
   }
 }
 
 function persistLocal() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ patterns: state.patterns, activePattern: state.activePattern, chainMode: state.chainMode }));
+  return writeLocal(STORAGE_KEY, { patterns: state.patterns, activePattern: state.activePattern, chainMode: state.chainMode });
 }
 
-function persistMemory() { localStorage.setItem(MEMORY_KEY, JSON.stringify(state.memory)); }
-function saveAllLocal() { persistLocal(); persistMemory(); }
+function persistMemory() { return writeLocal(MEMORY_KEY, state.memory); }
+function saveAllLocal() {
+  const projectSaved = persistLocal();
+  return persistMemory() && projectSaved;
+}
 
-function loadLocal() {
+function loadLocal(manual = false) {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     const mem = JSON.parse(localStorage.getItem(MEMORY_KEY) || 'null');
-    if (saved && saved.patterns) {
-      state.patterns = saved.patterns;
-      state.activePattern = saved.activePattern || 'A';
-      state.chainMode = !!saved.chainMode;
+    if (!saved && !mem) {
+      if (manual) projectStatus('No project saved in this browser yet');
+      return;
     }
-    if (Array.isArray(mem)) state.memory = mem;
-  } catch (e) {}
-  updateControls(); renderLanes(); renderMemoryGrid();
+    const project = normalizeProject({ ...(saved || projectSnapshot()), memory: mem || state.memory });
+    if (manual) {
+      rememberEdit();
+      restoreProject(project);
+      projectStatus('Browser project loaded');
+    } else {
+      Object.assign(state, project);
+    }
+  } catch (error) {
+    projectStatus(manual ? 'Could not load the browser project' : 'Saved project unavailable · opened the starter beat');
+  }
 }
 
 function attachEventHandlers() {
   initSoundControls();
+  initGridEditing();
   ui.playBtn.addEventListener('click', startPlayback);
   ui.stopBtn.addEventListener('click', stopPlayback);
   ui.clearBtn.addEventListener('click', clearPattern);
   ui.randomBtn.addEventListener('click', randomizePattern);
   ui.autoRandomBtn.addEventListener('click', toggleAutoRandom);
   ui.duplicateBtn.addEventListener('click', duplicateAtoB);
-  ui.chainBtn.addEventListener('click', () => { state.chainMode = !state.chainMode; updateControls(); persistLocal(); });
-  ui.bpm.addEventListener('input', (e) => { currentPattern().bpm = Number(e.target.value); updateControls(); persistLocal(); });
-  ui.swing.addEventListener('input', (e) => { currentPattern().swing = Number(e.target.value); updateControls(); persistLocal(); });
-  ui.volume.addEventListener('input', (e) => { currentPattern().volume = Number(e.target.value); updateControls(); persistLocal(); });
-  ui.steps.addEventListener('input', (e) => { currentPattern().steps = Number(e.target.value); updateControls(); renderLanes(); persistLocal(); });
+  ui.chainBtn.addEventListener('click', () => {
+    rememberEdit();
+    state.chainMode = !state.chainMode;
+    updateControls(); persistLocal();
+  });
+  ui.bpm.addEventListener('input', () => setTempo(Number(ui.bpm.value), 'bpm'));
+  ui.bpm.addEventListener('change', finishEdit);
+  for (const key of ['swing', 'volume', 'steps']) {
+    ui[key].addEventListener('input', () => {
+      rememberEdit(key);
+      currentPattern()[key] = Number(ui[key].value);
+      updateControls();
+      if (key === 'steps') renderLanes();
+      persistLocal();
+    });
+    ui[key].addEventListener('change', finishEdit);
+  }
 
   // Auto Random controls
   ui.arLoops.addEventListener('input', (e) => {
@@ -809,17 +904,17 @@ function attachEventHandlers() {
   });
   // NEW: After X loops scheduling controls
   ui.arFillEvery?.addEventListener('input', (e) => {
-    autoRandomState.fillEvery = Number(e.target.value);
+    autoRandomState.fillEveryXLoops = Number(e.target.value);
     ui.arFillEveryValue.textContent = e.target.value;
     persistLocal();
   });
   ui.arBreakdownEvery?.addEventListener('input', (e) => {
-    autoRandomState.breakdownEvery = Number(e.target.value);
+    autoRandomState.breakdownInterval = Number(e.target.value);
     ui.arBreakdownEveryValue.textContent = e.target.value;
     persistLocal();
   });
   ui.arBuildupEvery?.addEventListener('input', (e) => {
-    autoRandomState.buildupEvery = Number(e.target.value);
+    autoRandomState.buildupInterval = Number(e.target.value);
     ui.arBuildupEveryValue.textContent = e.target.value;
     persistLocal();
   });
@@ -841,11 +936,6 @@ function attachEventHandlers() {
   });
   ui.arScope?.addEventListener('change', () => {
     autoRandomState.scope = ui.arScope.value;
-    if (autoRandomState.scope === 'single') {
-      autoRandomState.selectedLanes = [];
-    } else if (autoRandomState.scope === 'selected' || autoRandomState.scope === 'all') {
-      autoRandomState.singleLane = null;
-    }
     renderAutoRandomLaneSelector();
     persistLocal();
   });
@@ -868,7 +958,7 @@ function attachEventHandlers() {
     persistLocal();
   });
   ui.arBreakdownMin?.addEventListener('input', (e) => {
-    autoRandomState.breakdownMin = Number(e.target.value);
+    autoRandomState.breakdownMinDensity = Number(e.target.value) / 100;
     ui.arBreakdownMinValue.textContent = e.target.value + '%';
     persistLocal();
   });
@@ -884,7 +974,7 @@ function attachEventHandlers() {
     persistLocal();
   });
   ui.arBuildupMax?.addEventListener('input', (e) => {
-    autoRandomState.buildupMax = Number(e.target.value);
+    autoRandomState.buildupMaxDensity = Number(e.target.value) / 100;
     ui.arBuildupMaxValue.textContent = e.target.value + '%';
     persistLocal();
   });
@@ -907,24 +997,9 @@ function attachEventHandlers() {
     ui.arBpmDriftRangeValue.textContent = e.target.value + ' BPM';
     persistLocal();
   });
-  ui.arIntensity.addEventListener('input', (e) => {
-    autoRandomState.intensity = Number(e.target.value);
-    ui.arIntensityValue.textContent = e.target.value + '%';
-    persistLocal();
-  });
   ui.arStop.addEventListener('input', (e) => {
     autoRandomState.autoStopAfterLoops = Number(e.target.value);
     ui.arStopValue.textContent = Number(e.target.value) === 0 ? '∞' : e.target.value;
-    persistLocal();
-  });
-  ui.arScope.addEventListener('change', () => {
-    autoRandomState.scope = ui.arScope.value;
-    if (autoRandomState.scope === 'single') {
-      autoRandomState.selectedLanes = [];
-    } else if (autoRandomState.scope === 'selected' || autoRandomState.scope === 'all') {
-      autoRandomState.singleLane = null;
-    }
-    renderAutoRandomLaneSelector();
     persistLocal();
   });
 
@@ -1037,35 +1112,41 @@ function attachEventHandlers() {
 
   ui.exportBtn.addEventListener('click', exportJSON);
   ui.importBtn.addEventListener('click', importJSON);
-  ui.saveLocalBtn.addEventListener('click', saveAllLocal);
-  ui.loadLocalBtn.addEventListener('click', loadLocal);
+  ui.saveLocalBtn.addEventListener('click', () => projectStatus(saveAllLocal() ? 'Project saved in this browser' : 'Browser storage unavailable'));
+  ui.loadLocalBtn.addEventListener('click', () => loadLocal(true));
 
   document.addEventListener('keydown', (e) => {
-    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+    if (e.defaultPrevented || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     const key = e.key.toLowerCase();
-    if (key === ' ') { e.preventDefault(); startPlayback(); }
+    if (e.ctrlKey || e.metaKey) {
+      if (key === 'z' || key === 'y') {
+        e.preventDefault();
+        timeTravel(key === 'y' || e.shiftKey ? 'redo' : 'undo');
+      }
+      return;
+    }
+    if (e.altKey || e.repeat) return;
+    if (key === 'escape') {
+      const bank = ui.presetGrid.closest('details');
+      if (bank.open) {
+        bank.open = false;
+        bank.querySelector('summary').focus();
+      }
+    }
+    if (key === ' ' && !e.target.closest?.('button, a, summary')) { e.preventDefault(); startPlayback(); }
     if (key === 's') stopPlayback();
     if (key === 'r') randomizePattern();
     if (key === 'c') clearPattern();
     if (key === 'a') togglePattern('A');
     if (key === 'b') togglePattern('B');
-    if (/^[1-4]$/.test(key)) {
-      const idx = Number(key) - 1;
-      if (e.shiftKey) {
-        state.memory[idx] = { label: 'Slot ' + (idx + 1), pattern: clone(currentPattern()) };
-        persistMemory(); renderMemoryGrid();
-      } else if (state.memory[idx]) {
-        state.patterns[state.activePattern] = clone(state.memory[idx].pattern);
-        updateControls(); renderLanes(); persistLocal();
-      }
+    const slot = /^(?:Digit|Numpad)?([1-4])$/.exec(e.code || key);
+    if (slot) {
+      const index = Number(slot[1]) - 1;
+      if (e.shiftKey) storeMemory(index);
+      else recallMemory(index);
     }
   });
 
-  window.addEventListener('message', (event) => {
-    const message = event?.data || null;
-    if (!message || message.source !== 'urage-dashboard') return;
-    if (message.type === 'tool:theme') applyDashboardTheme(message.payload?.theme);
-  });
 }
 
 window.__urageToolDescribeCurrentAssets = describeCurrentAssets;
@@ -1085,6 +1166,7 @@ function soundPicker(lane, pattern) {
 
 function setLaneSound(key, id) {
   const p = currentPattern();
+  rememberEdit();
   p.sounds = Object.assign({}, p.sounds, { [key]: id });
   updateSoundControls();
   persistLocal();
@@ -1092,10 +1174,14 @@ function setLaneSound(key, id) {
 }
 
 // One hit of a lane, so a new sound can be heard straight away while stopped.
-function previewLane(key) {
-  if (state.isPlaying) return;
-  ensureAudio();
-  state.audio.resume();
+async function previewLane(key) {
+  try {
+    ensureAudio();
+    await state.audio.resume();
+  } catch (error) {
+    projectStatus('Audio could not start in this browser');
+    return;
+  }
   const p = currentPattern();
   const solo = clone(p);
   solo.party = false;
@@ -1111,14 +1197,17 @@ function initSoundControls() {
   if (!ui.kitSelect || !window.BeatSounds) return;
   ui.kitSelect.innerHTML = Object.keys(BeatSounds.KITS).map((name) => '<option value="' + name + '">' + name + '</option>').join('') + '<option value="" disabled>Custom mix</option>';
   ui.kitSelect.addEventListener('change', () => {
+    rememberEdit();
     BeatSounds.applyKit(currentPattern(), ui.kitSelect.value);
     updateControls(); renderLanes(); persistLocal();
   });
   ui.variation.addEventListener('input', (e) => {
+    rememberEdit('variation');
     currentPattern().variation = Number(e.target.value);
     ui.variationValue.textContent = e.target.value + '%';
     persistLocal();
   });
+  ui.variation.addEventListener('change', finishEdit);
   updateSoundControls();
 }
 

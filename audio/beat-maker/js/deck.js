@@ -37,35 +37,46 @@ function initDeck() {
   deck.a.addEventListener('click', () => togglePattern('A'));
   deck.b.addEventListener('click', () => togglePattern('B'));
   const nudge = (by) => {
-    const p = currentPattern();
-    p.bpm = Math.max(70, Math.min(180, p.bpm + by));
-    updateControls(); persistLocal();
+    setTempo(currentPattern().bpm + by);
   };
   deck.bpmDown.addEventListener('click', () => nudge(-1));
   deck.bpmUp.addEventListener('click', () => nudge(1));
+  document.getElementById('tapTempoBtn').addEventListener('click', tapTempo);
   deck.party.addEventListener('click', () => {
+    rememberEdit();
     const p = currentPattern();
     p.party = p.party === false;
-    updateDeck(); persistLocal();
+    updateDeck();
+    showArrangement(state.isPlaying ? state.currentStep - state.currentStep % 16 : null);
+    persistLocal();
   });
   updateDeck();
 }
 
 // The deck as the pattern and the playing stand now.
-function updateDeck(step = state.currentStep) {
+function updateDeck() {
   if (!deck.play) return;
   const p = currentPattern(), playing = state.isPlaying;
-  deck.play.innerHTML = icon(playing ? 'fa-pause' : 'fa-play');
+  if (deck.play.getAttribute('aria-label') !== (playing ? 'Pause' : 'Play')) {
+    deck.play.innerHTML = icon(playing ? 'fa-pause' : 'fa-play');
+    deck.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  }
   deck.play.classList.toggle('playing', playing);
   deck.preset.textContent = p.name || 'Custom beat';
   deck.a.classList.toggle('on', state.activePattern === 'A');
   deck.b.classList.toggle('on', state.activePattern === 'B');
+  deck.a.setAttribute('aria-pressed', state.activePattern === 'A');
+  deck.b.setAttribute('aria-pressed', state.activePattern === 'B');
   deck.bpm.textContent = p.bpm;
   const party = p.party !== false;
   deck.party.classList.toggle('on', party);
-  deck.party.innerHTML = party ? icon('fa-glass-cheers') + ' Party mode' : icon('fa-redo') + ' Plain loop';
+  if (deck.party.getAttribute('aria-pressed') !== String(party)) {
+    deck.party.setAttribute('aria-pressed', party);
+    deck.party.innerHTML = party ? icon('fa-glass-cheers') + ' Party mode' : icon('fa-redo') + ' Plain loop';
+  }
   deck.phrase.classList.toggle('off', !party);
-  const where = BeatEngine.section(p, step || 0), bar = playing && party ? where.bar % 16 : -1, kind = playing ? where.section : party ? 'groove' : 'loop';
+  const bar = playing && party ? transport.renderedBar % 16 : -1;
+  const kind = playing && party ? BeatEngine.arrangement(p, transport.renderedBar, state.currentStep).section : party ? 'groove' : 'loop';
   if (bar !== deck.lastBar) {
     deck.cells.forEach((cell, i) => cell.classList.toggle('now', i === bar));
     deck.lastBar = bar;
@@ -86,7 +97,7 @@ function deckStep(step) {
     void deck.pulse.offsetWidth;
     deck.pulse.classList.add(step % 16 === 0 ? 'downbeat' : 'beat');
   }
-  updateDeck(step);
+  updateDeck();
 }
 
 // The step numbers over the grid, in beats of four.
@@ -95,7 +106,7 @@ function renderRuler() {
   const p = currentPattern();
   if (deck.ruler.dataset.steps === String(p.steps)) return;
   deck.ruler.dataset.steps = String(p.steps);
-  deck.ruler.style.gridTemplateColumns = '190px repeat(' + p.steps + ', minmax(0, 1fr))';
+  deck.ruler.style.gridTemplateColumns = stepColumns(p.steps);
   deck.ruler.classList.toggle('long', p.steps > 16);
   deck.ruler.innerHTML = '<span class="ruler-pad"></span>' + Array.from({ length: p.steps }, (_, i) => '<span class="' + (i % 4 === 0 ? 'beat' : '') + (i % 16 === 0 ? ' bar' : '') + '">' + (i % 4 === 0 ? i / 4 + 1 : '·') + '</span>').join('');
 }

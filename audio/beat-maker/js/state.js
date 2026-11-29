@@ -69,18 +69,3 @@ const autoRandomState = {
 const laneIntensityOverrides = Object.fromEntries(laneMeta.map(l => [l.key, null]));
 
 function currentPattern() { return state.patterns[state.activePattern]; }
-
-// Theme management
-function applyDashboardTheme(theme) {
-  const allowed = new Set(['fire', 'water', 'nature', 'rock']);
-  const nextTheme = allowed.has(String(theme || '').trim()) ? String(theme).trim() : 'fire';
-  document.body.setAttribute('data-dashboard-theme', nextTheme);
-}
-
-function readStoredDashboardTheme() {
-  try {
-    return localStorage.getItem('urage-dashboard-theme') || '';
-  } catch (e) {
-    return '';
-  }
-}
