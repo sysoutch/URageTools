@@ -31,3 +31,10 @@
         button { background: var(--accent); color: white; border: none; padding: 10px 18px; border-radius: 10px; cursor: pointer; font-weight: bold; }
         button:disabled { background: rgba(255,255,255,0.12); cursor: not-allowed; }
         h3 { font-size: 11px; color: var(--muted); text-transform: uppercase; margin-top: 15px; margin-bottom: 8px; letter-spacing: 0.5px; }
+@media (max-width: 740px) {
+  body.scss-converter[data-dashboard-theme] { height: auto !important; overflow-y: auto !important; }
+  .scss-converter header { flex-wrap: wrap; gap: 6px; padding: 8px; }
+  .scss-converter .main { display: block; overflow: visible; }
+  .scss-converter :is(#input-col, #explorer-col, #preview-col) { width: 100%; box-sizing: border-box; padding: 9px; }
+  .scss-converter textarea { min-height: 12rem; }
+}

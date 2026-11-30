@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 
 
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <title>Flowchart Builder | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/plan/flowchart-builder/">
 <meta name="description" content="Create and export interactive architecture diagrams and flowcharts.">
@@ -35,10 +35,15 @@
   <button class="btn primary" id="exportBtn">Export ▾</button>
   <button class="btn icon" id="themeBtn" title="Sync dashboard theme"></button>
 </header>
-<div class="workspace">
-<aside class="sidebar left"><div class="scroll">
+<div class="mobile-panels" aria-label="Workspace panels">
+  <button class="btn" type="button" data-panel-button="canvas" aria-controls="canvasPanel" aria-pressed="true">Canvas</button>
+  <button class="btn" type="button" data-panel-button="components" aria-controls="componentsPanel" aria-pressed="false">Components</button>
+  <button class="btn" type="button" data-panel-button="inspector" aria-controls="inspectorPanel" aria-pressed="false">Inspector</button>
+</div>
+<div class="workspace" data-panel="canvas">
+<aside class="sidebar left" id="componentsPanel"><div class="scroll">
   <div class="section">
-    <div class="section-title">Components <span class="muted">drag</span></div>
+    <div class="section-title">Components</div>
     <div class="palette" id="palette"></div>
   </div>
   <div class="section">
@@ -70,7 +75,7 @@
     <div class="shortcut"><span>Fit diagram</span><kbd>F</kbd></div>
   </div>
 </div></aside>
-<main class="canvas-wrap">
+<main class="canvas-wrap" id="canvasPanel">
   <div class="floating">
     <div class="seg" id="modeSeg"><button data-mode="select" class="active" title="Select">↖</button><button data-mode="pan" title="Pan">✋</button><button data-mode="connect" title="Connect">⤴</button></div>
     <div class="sepv"></div>
@@ -97,7 +102,7 @@
   <div class="status" id="status">Select mode · 0 nodes</div>
   <div class="minimap"><svg id="miniSvg" viewBox="0 0 3200 2200" preserveAspectRatio="xMidYMid meet"></svg></div>
 </main>
-<aside class="sidebar right"><div class="scroll">
+<aside class="sidebar right" id="inspectorPanel"><div class="scroll">
   <div class="section-title">Inspector</div>
   <div id="emptyInspector" class="empty">Select a node, connection, or group to edit it.<br><br>Everything updates immediately, because apparently functioning controls are a desirable feature.</div>
   <div id="nodeInspector" class="hidden">
@@ -131,7 +136,7 @@
 <div id="exportMenu" class="context"><button data-exp="json">Export JSON</button><button data-exp="svg">Export SVG</button><button data-exp="png">Export PNG</button><button data-exp="copy">Copy JSON</button></div>
 <div id="modalback" class="modalback"><div class="modal"><h3>Import diagram JSON</h3><p>Paste a Flowcraft JSON export below. The current canvas will be replaced.</p><textarea id="importText" spellcheck="false"></textarea><div class="modal-actions"><button class="btn" id="cancelImport">Cancel</button><button class="btn primary" id="doImport">Import diagram</button></div></div></div>
 <div id="toast" class="toast"></div>
-<script src="script.js"></script>
+<script src="script.js?v=2"></script>
 
 <script src="../../shared/dashboard-tool-bridge.js"></script>
 <script src="../../shared/dashboard-current-output-autodescribe.js"></script>

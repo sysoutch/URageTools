@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=workspace">
 <title>Roadmap Builder | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/plan/roadmap-builder/">
 <meta name="description" content="This tool helps you create and visualize project roadmaps. It&#39;s useful for planning software development, game projects, or any multi-phase initiative.">
@@ -21,12 +21,12 @@
 <meta name="twitter:description" content="This tool helps you create and visualize project roadmaps. It&#39;s useful for planning software development, game projects, or any multi-phase initiative.">
 <meta name="twitter:image" content="https://urage.net/tools/plan/roadmap-builder/thumbnail.png">
 </head>
-<body data-dashboard-theme="fire">
+<body class="roadmap-editor" data-dashboard-theme="fire">
     <header class="header" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Roadmap Controls">
         <div style="display: flex; align-items: center; gap: 15px;">
             <h2 style="margin:0; color: var(--primary)">Roadmap Studio</h2>
             <div class="btn-group">
-                <button onclick="toggleLayout()">⇄ Switch View</button>
+                <button id="layoutButton" type="button" onclick="toggleLayout()" aria-pressed="false">⇄ Switch View</button>
             </div>
         </div>
         <div class="btn-group">
@@ -35,11 +35,11 @@
         </div>
     </header>
 
-    <div class="canvas">
+    <main class="roadmap-canvas" aria-label="Roadmap" tabindex="0">
         <div id="roadmap" class="roadmap vertical"></div>
-    </div>
+    </main>
 
-    <script src="script.js"></script>
+    <script src="script.js?v=workspace"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 
 </body>

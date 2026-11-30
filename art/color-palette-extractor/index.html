@@ -8,9 +8,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/tools/shared/css/sidebar-scrollview.css">
-    <link rel="stylesheet" href="/tools/shared/css/components/upload-card.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="../../shared/css/sidebar-scrollview.css">
+    <link rel="stylesheet" href="../../shared/css/components/upload-card.css">
+    <link rel="stylesheet" href="style.css?v=2">
 <title>Color Palette Extractor | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/color-palette-extractor/">
 <meta name="description" content="A powerful tool for extracting color palettes from images with accessibility analysis and WCAG compliance checking.">
@@ -26,9 +26,9 @@
 <meta name="twitter:description" content="A powerful tool for extracting color palettes from images with accessibility analysis and WCAG compliance checking.">
 <meta name="twitter:image" content="https://urage.net/tools/art/color-palette-extractor/thumbnail.png">
 </head>
-<body data-dashboard-theme="fire">
+<body class="palette-extractor" data-dashboard-theme="fire">
 
-<header class="app-header">
+<header class="palette-header">
     <h1>COLOR PALETTE EXTRACTOR</h1>
     <p>Professional Extraction, WCAG Analysis & Production Asset Generation</p>
 </header>
@@ -51,14 +51,14 @@
                 <input type="range" id="c-count" min="4" max="64" value="16">
             </div>
             <div class="field">
-                <label>Sort By</label>
+                <label for="sort">Sort By</label>
                 <select id="sort">
                     <option value="freq">Popularity</option>
                     <option value="lum">Luminance</option>
                 </select>
             </div>
             <div class="field">
-                <label>View</label>
+                <label for="layout">View</label>
                 <select id="layout">
                     <option value="grid">Grid</option>
                     <option value="strip">Strip</option>
@@ -90,7 +90,7 @@
 
 <canvas id="main-canvas"></canvas>
 <input type="color" id="hidden-picker" class="hidden-picker">
-    <script src="script.js"></script>
+    <script src="script.js?v=2"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 
 </body>

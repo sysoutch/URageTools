@@ -5,7 +5,8 @@
 .app-layout {
   display: flex;
   height: 100vh;
-  width: 100vw;
+  height: 100dvh;
+  width: 100%;
   overflow: hidden;
 }
 
@@ -18,8 +19,9 @@ body[data-dashboard-sidebar-externalized="true"] .sidebar {
 ========================================================= */
 
 .sidebar {
-  width: 260px;
-  min-width: 260px;
+  width: 230px;
+  min-width: 230px;
+  box-sizing: border-box;
   height: 100%;
   overflow-y: auto;
   background: var(--ui-panel);
@@ -91,9 +93,10 @@ body[data-dashboard-sidebar-externalized="true"] .sidebar {
 ========================================================= */
 
 .main-content {
-  flex-grow: 1;
+  flex: 1;
   display: flex;
   flex-direction: column;
+  min-height: 0;
   min-width: 0;
   overflow: hidden;
   padding: 20px;
@@ -176,96 +179,6 @@ select:focus {
 input[type="range"] {
   accent-color: var(--accent);
   cursor: pointer;
-}
-
-/* =========================================================
-   CUSTOM DROPDOWNS
-========================================================= */
-
-.custom-select-wrapper {
-  position: relative;
-  width: 100%;
-  user-select: none;
-}
-
-.custom-select-selected {
-  background: var(--ui-panel);
-  color: var(--accent);
-  border: 1px solid var(--ui-border);
-  padding: 8px 32px 8px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 12px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-  position: relative;
-  z-index: 1000;
-}
-
-.custom-select-selected::after {
-  content: '';
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 0;
-  height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-top: 6px solid var(--accent);
-}
-
-.custom-select-selected:hover {
-  border-color: var(--accent);
-}
-
-.custom-select-options {
-  display: none;
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  background: var(--ui-panel);
-  border: 1px solid var(--ui-border);
-  border-radius: 6px;
-  z-index: 1001;
-  max-height: 200px;
-  overflow-y: auto;
-  margin-top: 2px;
-}
-
-.custom-select-options.open {
-  display: block;
-}
-
-.custom-select-option {
-  padding: 8px 12px;
-  color: var(--ui-text);
-  font-size: 12px;
-  cursor: pointer;
-  transition: background 0.15s ease;
-  user-select: none;
-}
-
-.custom-select-option:hover {
-  background: rgba(255,255,255,0.08);
-}
-
-.custom-select-option.active {
-  color: var(--accent);
-  font-weight: bold;
-}
-
-.custom-select-options::-webkit-scrollbar {
-  width: 6px;
-}
-
-.custom-select-options::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-select-options::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.14);
-  border-radius: 999px;
 }
 
 /* =========================================================
@@ -430,19 +343,37 @@ input[type="range"] {
   word-break: break-all;
 }
 
-.progress-bar {
+body.music-visualizer .progress-bar {
   width: 100%;
-  height: 4px;
-  background: #333;
-  border: 1px solid #555;
-  cursor: pointer;
-  position: relative;
+  height: 20px;
+  min-height: 20px;
+  margin: 0;
   flex-shrink: 0;
 }
 
-.progress-fill {
-  height: 100%;
-  background: var(--accent);
-  width: 0%;
-  transition: width 0.1s linear;
+#visualizerCanvas.pixelated { image-rendering: pixelated; }
+
+@media (max-width: 700px) {
+  .app-layout { flex-direction: column; }
+  body.music-visualizer .app-layout > .sidebar {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    flex: 0 0 auto;
+    gap: 8px;
+    padding: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ui-border);
+  }
+
+  .sidebar-section h3 { display: none; }
+  .sidebar-footer { margin: 0; }
+  .visual-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .visual-settings select { width: 100%; min-width: 0; padding-inline: 4px; }
+  .main-content { gap: 7px; padding: 8px; }
+  #visualizer-container { padding: 3px; }
+  .playback-controls-main { flex-wrap: wrap; gap: 6px; padding: 5px 0; }
+  .time-display-main { min-width: 70px; }
+  body.music-visualizer :is(.control-btn, .volume-toggle-btn) { padding-inline: 8px; }
 }

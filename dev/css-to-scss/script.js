@@ -3,78 +3,100 @@ let processedFiles = {};
 let activeFile = '';
 let currentVars = []; // Array of { id: '$name', val: 'value', type: 'color|size' }
 
-function processCSS() {
-    let css = document.getElementById('cssInput').value;
-    if (!css.trim()) return;
-
-    currentVars = [];
-    const varMap = new Map();
-
-    // 1. Extract Colors
-    const colors = [...new Set(css.match(/#(?:[0-9a-f]{3}){1,2}|rgba?\([^\)]+\)|hsla?\([^\)]+\)/gi))];
-    colors.forEach((c, i) => {
-        const id = `$color-${i + 1}`;
-        currentVars.push({ id, val: c, type: 'color' });
-    });
-
-    // 2. Extract Spacing
-    if (document.getElementById('autoVarToggle').checked) {
-        const spacingRegex = /(?<=:\s?)(?!(?:0|1px|100%)\b)(\d+(?:\.\d+)?(?:px|rem|em|vh|vw))/g;
-        const spacing = [...new Set(css.match(spacingRegex))];
-        spacing.forEach((s, i) => {
-            const id = `$size-${i + 1}`;
-            currentVars.push({ id, val: s, type: 'size' });
-        });
+function cssChunks(css, visit) {
+    const tokens = /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|[()[\]{};]/g;
+    let parens = 0;
+    let brackets = 0;
+    for (const match of css.matchAll(tokens)) {
+        const token = match[0];
+        if (token === '(') parens++;
+        if (token === ')') parens--;
+        if (token === '[') brackets++;
+        if (token === ']') brackets--;
+        if (parens === 0 && brackets === 0 && (token === '{' || token === '}' || token === ';')) {
+            visit(token, match.index);
+        }
     }
+}
 
+function cssRules(css) {
+    const rules = [];
+    let start = 0, depth = 0;
+    cssChunks(css, (token, index) => {
+        if (token === '{') depth++;
+        if (token === '}') depth--;
+        if (depth === 0 && token !== '{') {
+            rules.push(css.slice(start, index + 1));
+            start = index + 1;
+        }
+    });
+    if (css.slice(start).trim()) rules.push(css.slice(start));
+    return rules;
+}
+
+function rewriteDeclarations(css, rewrite) {
+    const edits = [];
+    let start = 0, depth = 0;
+    cssChunks(css, (token, index) => {
+        if (token !== '{' && depth > 0) {
+            const chunk = css.slice(start, index);
+            const match = /^(?:(?:\s|\/\*[\s\S]*?\*\/)*)([a-z][\w-]*|-[a-z][\w-]*)\s*:/i.exec(chunk);
+            if (match) edits.push([start + match[0].length, index, rewrite(chunk.slice(match[0].length))]);
+        }
+        if (token === '{') depth++;
+        if (token === '}') depth--;
+        start = index + 1;
+    });
+    for (const [from, to, value] of edits.reverse()) css = css.slice(0, from) + value + css.slice(to);
+    return css;
+}
+
+const valueTokens = /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\burl\([^)]*\)|(?<color>#[0-9a-f]{3,8}(?![\w-])|\b(?:rgba?|hsla?)\([^()]*\))|(?<size>(?<![\w.-])(?:\d*\.)?\d+(?:px|rem|em|vh|vw)(?![\w-]))/gi;
+
+function processCSS() {
+    const css = document.getElementById('cssInput').value;
+    if (!css.trim()) return;
+    currentVars = [];
+    const seen = new Set();
+    const counters = { color: 0, size: 0 };
+    const useSizes = document.getElementById('autoVarToggle').checked;
+    rewriteDeclarations(css, value => value.replace(valueTokens, (token, color, size) => {
+        if ((color && color.startsWith('#') && ![4, 5, 7, 9].includes(color.length))
+            || (!color && (!size || !useSizes || /^(?:0\D|1px$)/.test(size))) || seen.has(token)) return token;
+        const type = color ? 'color' : 'size';
+        seen.add(token);
+        currentVars.push({ id: '$' + type + '-' + ++counters[type], val: token, type });
+        return token;
+    }));
     applyRefactor();
 }
 
 function applyRefactor() {
     const css = document.getElementById('cssInput').value;
-    processedFiles = {
-        '_variables.scss': "// Variables\n",
-        '_reset.scss': "// Base\n",
-        '_typography.scss': "// Typography\n",
-        '_layout.scss': "// Layout\n",
-        '_components.scss': "// Components\n",
-        'main.scss': ""
-    };
-
-    // Update _variables.scss and create local map
-    currentVars.forEach(v => {
-        processedFiles['_variables.scss'] += `${v.id}: ${v.val};\n`;
-    });
-
-    const blocks = css.split('}');
-    blocks.forEach(block => {
-        if (!block.trim()) return;
-        let content = block.trim() + "}";
-        
-        // Use the variable list to replace raw values
-        currentVars.forEach(v => {
-            content = content.split(v.val).join(v.id);
-        });
-
-        const selector = content.split('{')[0].trim();
-        if (selector.match(/^(html|body|\*|audio|video)/)) processedFiles['_reset.scss'] += content + "\n\n";
-        else if (selector.match(/^(h[1-6]|p|a|span|blockquote|li|ul|ol)/)) processedFiles['_typography.scss'] += content + "\n\n";
-        else if (selector.match(/(\.container|\.grid|\.row|\.col|header|footer|nav)/)) processedFiles['_layout.scss'] += content + "\n\n";
-        else processedFiles['_components.scss'] += content + "\n\n";
-    });
-
-    let imports = "/** Manifest **/\n\n";
-    Object.keys(processedFiles).forEach(f => {
-        if (f !== 'main.scss' && processedFiles[f].split('\n').length > 2) {
-            imports += `@import '${f.replace('.scss', '').replace('_', '')}';\n`;
+    const variables = new Map(currentVars.map(({id, val}) => [val, id]));
+    processedFiles = {};
+    if (variables.size) {
+        processedFiles['_variables.scss'] = currentVars.map(({id, val}) => id + ': ' + val + ';').join('\n') + '\n';
+    }
+    const runs = {};
+    let previous = '', destination = '';
+    for (const rule of cssRules(css)) {
+        const selector = rule.trim().replace(/^(?:\/\*[\s\S]*?\*\/\s*)+/, '');
+        const category = /^(?:html\b|body\b|\*)/.test(selector) ? 'reset'
+            : /^(?:h[1-6]|p|a|span|blockquote|li|ul|ol)(?![\w-])/.test(selector) ? 'typography'
+            : /^(?:\.(?:container|grid|row|col)|header\b|footer\b|nav\b)/.test(selector) ? 'layout' : 'components';
+        // A separate partial for each run preserves the original cascade order.
+        if (category !== previous) {
+            const run = runs[category] = (runs[category] || 0) + 1;
+            destination = '_' + category + (run > 1 ? '-' + run : '') + '.scss';
+            processedFiles[destination] = '';
+            previous = category;
         }
-    });
-    processedFiles['main.scss'] = imports;
-
-    renderUI();
+        processedFiles[destination] += rewriteDeclarations(rule.trim(), value => value.replace(valueTokens, token => variables.get(token) || token)) + '\n\n';
+    }
+    processedFiles['main.scss'] = Object.keys(processedFiles).map(name => "@import '" + name.slice(1, -5) + "';").join('\n') + '\n';
     document.getElementById('dlBtn').disabled = false;
-    if (!activeFile) activeFile = 'main.scss';
-    selectFile(activeFile);
+    selectFile(activeFile in processedFiles ? activeFile : 'main.scss');
 }
 
 function renderUI() {
@@ -84,10 +106,15 @@ function renderUI() {
     currentVars.forEach((v, index) => {
         const row = document.createElement('div');
         row.className = "var-edit-row";
-        row.innerHTML = `
-            <input type="text" value="${v.id}" onchange="renameVar(${index}, this.value)">
-            <div class="var-val">${v.val}</div>
-        `;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = v.id;
+        input.setAttribute('aria-label', 'Rename ' + v.id);
+        input.addEventListener('change', () => renameVar(index, input.value));
+        const value = document.createElement('div');
+        value.className = 'var-val';
+        value.textContent = v.val;
+        row.append(input, value);
         varExplorer.appendChild(row);
     });
 
@@ -95,7 +122,7 @@ function renderUI() {
     const explorer = document.getElementById('fileExplorer');
     explorer.innerHTML = "";
     Object.keys(processedFiles).forEach(name => {
-        if (processedFiles[name].split('\n').length <= 2 && name !== 'main.scss') return;
+
         const div = document.createElement('div');
         div.className = `file-tab ${activeFile === name ? 'active' : ''}`;
         div.innerText = name;
@@ -106,8 +133,8 @@ function renderUI() {
 }
 
 function renameVar(index, newName) {
-    if (!newName.startsWith('$')) newName = '$' + newName;
-    currentVars[index].id = newName;
+    newName = '$' + newName.trim().replace(/^\$/, '');
+    if (/^\$[a-z_][\w-]*$/i.test(newName) && !currentVars.some((variable, i) => i !== index && variable.id.replaceAll('_', '-') === newName.replaceAll('_', '-'))) currentVars[index].id = newName;
     applyRefactor(); // Re-run categorization with new names
 }
 
@@ -130,17 +157,16 @@ function generateScript() {
     document.getElementById('scriptOutput').innerText = scripts[lang] || "";
 }
 
-async function downloadZip() {
-    const zip = new JSZip();
-    const folder = zip.folder("scss");
-    for (const [name, content] of Object.entries(processedFiles)) {
-        if (content.split('\n').length > 1) folder.file(name, content);
-    }
-    const blob = await zip.generateAsync({type:"blob"});
+function downloadZip() {
+    const zip = new ZipWriter();
+    const encode = new TextEncoder();
+    for (const [name, content] of Object.entries(processedFiles)) zip.add('scss/' + name, encode.encode(content));
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = "refactored-scss.zip";
+    const url = URL.createObjectURL(zip.finish());
+    link.href = url;
+    link.download = 'refactored-scss.zip';
     link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function describeCurrentAssets() {

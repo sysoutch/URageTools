@@ -1,4 +1,4 @@
-let milestones = JSON.parse(localStorage.getItem('myRoadmap')) || [
+const defaultMilestones = [
             { title: "Project Kickoff", desc: "Aligning stakeholders and defining high-level goals." },
             { title: "UX Research", desc: "User interviews and competitive analysis." },
             { title: "Visual Design", desc: "Design system and high-fidelity mockups." },
@@ -7,31 +7,71 @@ let milestones = JSON.parse(localStorage.getItem('myRoadmap')) || [
             { title: "Global Scale", desc: "Expanding server infrastructure globally." }
         ];
 
+        function readMilestones() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('myRoadmap'));
+                if (Array.isArray(saved) && saved.every(m => typeof m?.title === 'string' && typeof m.desc === 'string')) {
+                    return saved;
+                }
+            } catch {
+                // Keep the editor usable when the stored roadmap cannot be read.
+            }
+            return defaultMilestones.slice();
+        }
+
+        let milestones = readMilestones();
         const container = document.getElementById('roadmap');
 
         function save() {
             localStorage.setItem('myRoadmap', JSON.stringify(milestones));
         }
 
+        function editableText(tag, value, label, onEdit) {
+            const field = document.createElement(tag);
+            field.contentEditable = 'plaintext-only';
+            field.setAttribute('aria-label', label);
+            field.textContent = value;
+            field.addEventListener('input', () => onEdit(field.innerText));
+            return field;
+        }
+
+        function actionButton(text, label, action, disabled = false) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn-icon';
+            button.title = label;
+            button.setAttribute('aria-label', label);
+            button.textContent = text;
+            button.disabled = disabled;
+            button.addEventListener('click', action);
+            return button;
+        }
+
         function render() {
-            container.innerHTML = '';
-            milestones.forEach((m, i) => {
+            const items = milestones.map((m, i) => {
                 const item = document.createElement('div');
                 item.className = 'item';
-                item.innerHTML = `
-                    <div class="dot"></div>
-                    <div class="card">
-                        <h3 contenteditable="true" onblur="update(${i}, 'title', this.innerText)">${m.title}</h3>
-                        <p contenteditable="true" onblur="update(${i}, 'desc', this.innerText)">${m.desc}</p>
-                        <div class="actions">
-                            <button class="btn-icon" onclick="move(${i}, -1)" title="Move Up/Left">←</button>
-                            <button class="btn-icon" onclick="move(${i}, 1)" title="Move Down/Right">→</button>
-                            <button class="btn-icon" onclick="remove(${i})" title="Delete">🗑</button>
-                        </div>
-                    </div>
-                `;
-                container.appendChild(item);
+                const dot = document.createElement('div');
+                dot.className = 'dot';
+                dot.setAttribute('aria-hidden', 'true');
+                const card = document.createElement('div');
+                card.className = 'card';
+                const actions = document.createElement('div');
+                actions.className = 'actions';
+                actions.append(
+                    actionButton('←', 'Move milestone earlier', () => move(i, -1), i === 0),
+                    actionButton('→', 'Move milestone later', () => move(i, 1), i === milestones.length - 1),
+                    actionButton('🗑', 'Delete milestone', () => remove(i))
+                );
+                card.append(
+                    editableText('h3', m.title, 'Milestone title', value => update(i, 'title', value)),
+                    editableText('p', m.desc, 'Milestone description', value => update(i, 'desc', value)),
+                    actions
+                );
+                item.append(dot, card);
+                return item;
             });
+            container.replaceChildren(...items);
         }
 
         function update(i, field, val) {
@@ -43,6 +83,7 @@ let milestones = JSON.parse(localStorage.getItem('myRoadmap')) || [
             milestones.push({ title: "New Milestone", desc: "Briefly describe the objective." });
             save();
             render();
+            container.lastElementChild.querySelector('h3').focus();
         }
 
         function remove(i) {
@@ -57,12 +98,14 @@ let milestones = JSON.parse(localStorage.getItem('myRoadmap')) || [
                 [milestones[i], milestones[target]] = [milestones[target], milestones[i]];
                 save();
                 render();
+                container.children[target].querySelector('h3').focus();
             }
         }
 
         function toggleLayout() {
             container.classList.toggle('vertical');
-            container.classList.toggle('horizontal');
+            const horizontal = container.classList.toggle('horizontal');
+            document.getElementById('layoutButton').setAttribute('aria-pressed', String(horizontal));
         }
 
         function clearAll() {

@@ -321,20 +321,30 @@ window.downloadSingle = (id, name) => {
 
 dlAllBtn.onclick = async () => {
     const specs = modeSelect.value === 'custom' ? customList : presets[modeSelect.value];
-    if (typeof JSZip === 'undefined') {
-        specs.forEach(spec => downloadSingle(spec.id, spec.name));
-        return;
+    const canvases = specs.map(spec => ({spec, canvas: document.getElementById('canvas-' + spec.id)}));
+    dlAllBtn.disabled = true;
+    try {
+        const zip = new ZipWriter();
+        const usedNames = new Set();
+        for (const {spec, canvas} of canvases) {
+            const blob = await new Promise(resolve => canvas.toBlob(resolve));
+            if (!blob) throw new Error('Could not encode ' + spec.name);
+            let name = spec.name + '.png';
+            for (let suffix = 2; usedNames.has(name); suffix++) name = spec.name + '-' + suffix + '.png';
+            usedNames.add(name);
+            zip.add(name, new Uint8Array(await blob.arrayBuffer()));
+        }
+        const url = URL.createObjectURL(zip.finish());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'assets.zip';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        dlAllBtn.disabled = false;
     }
-    const zip = new JSZip();
-    for (const spec of specs) {
-        const blob = await new Promise(resolve => document.getElementById(`canvas-${spec.id}`).toBlob(resolve));
-        zip.file(`${spec.name}.png`, blob);
-    }
-    const content = await zip.generateAsync({ type: 'blob' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(content);
-    link.download = 'assets.zip';
-    link.click();
 };
 
 function describeCurrentAssets() {

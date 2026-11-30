@@ -20,7 +20,7 @@ function postToolError(error, requestId) {
 }
 
 function readCanvasImageDataUrl() {
-    if (!mCanvas.width || !mCanvas.height) throw new Error('Load an image first.');
+    if (!currentImgBase64 || !mCanvas.width || !mCanvas.height) throw new Error('Load an image first.');
     return mCanvas.toDataURL('image/png');
 }
 
@@ -30,14 +30,14 @@ function buildPaletteTextureDataUrl() {
     tex.width = colors.length;
     tex.height = 1;
     const ctx = tex.getContext('2d');
-    colors.forEach((color, index) => {
+    orderedColors().forEach((color, index) => {
         ctx.fillStyle = color;
         ctx.fillRect(index, 0, 1, 1);
     });
     return tex.toDataURL('image/png');
 }
 
-function loadImageSource(source, fileName) {
+function loadImageSource(source, fileName, savedColors) {
     return new Promise((resolve, reject) => {
         const normalizedSource = String(source || '').trim();
         if (!normalizedSource) {
@@ -53,7 +53,12 @@ function loadImageSource(source, fileName) {
             currentImgBase64 = normalizedSource;
             imgPreview.src = normalizedSource;
             imgPreview.style.display = 'block';
-            process();
+            if (savedColors) {
+                colors = savedColors;
+                render();
+            } else {
+                process();
+            }
             resolve({
                 width: img.width,
                 height: img.height,
@@ -90,16 +95,20 @@ function clearHistory() {
 }
 
 function saveToHistory(imgData, palette) {
-    const history = JSON.parse(localStorage.getItem('arch_history') || '[]');
+    const history = readHistory();
     if (history.length > 0 && history[0].img === imgData) return;
     history.unshift({ img: imgData, colors: palette, time: new Date().getTime() });
     if (history.length > 12) history.pop();
-    localStorage.setItem('arch_history', JSON.stringify(history));
+    try { localStorage.setItem('arch_history', JSON.stringify(history)); } catch { /* The current palette remains available. */ }
     renderHistory();
 }
 
+function readHistory() {
+    try { return JSON.parse(localStorage.getItem('arch_history') || '[]'); } catch { return []; }
+}
+
 function renderHistory() {
-    const history = JSON.parse(localStorage.getItem('arch_history') || '[]');
+    const history = readHistory();
     if (history.length === 0) {
         historyList.innerHTML = '<p style="font-size: 11px; color: var(--text-dim); text-align: center; padding: 20px;">No history records found.</p>';
         return;
@@ -116,11 +125,7 @@ function renderHistory() {
 }
 
 function restoreHistory(item) {
-    colors = item.colors;
-    currentImgBase64 = item.img;
-    imgPreview.src = item.img;
-    imgPreview.style.display = 'block';
-    render();
+    loadImageSource(item.img, undefined, item.colors).catch(() => render());
 }
 
 fInput.onchange = e => loadImageFile(e.target.files[0]);
@@ -128,11 +133,13 @@ fInput.onchange = e => loadImageFile(e.target.files[0]);
 function process() {
     const count = parseInt(document.getElementById('c-count').value, 10);
     document.getElementById('c-val').innerText = count;
+    if (!currentImgBase64) return;
     const data = mCtx.getImageData(0, 0, mCanvas.width, mCanvas.height).data;
 
     const map = {};
-    const step = data.length > 1000000 ? 240 : 120;
+    const step = Math.max(1, Math.ceil(data.length / 4 / 250000)) * 4;
     for (let i = 0; i < data.length; i += step) {
+        if (data[i + 3] === 0) continue;
         const r = data[i];
         const g = data[i + 1];
         const b = data[i + 2];
@@ -165,16 +172,20 @@ function getLum(hex) {
     const r = (value >> 16) & 255;
     const g = (value >> 8) & 255;
     const b = value & 255;
-    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    const linear = value => value <= 10 ? value / 3294.6 : ((value / 255 + 0.055) / 1.055) ** 2.4;
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+function orderedColors() {
+    return document.getElementById('sort').value === 'lum'
+        ? [...colors].sort((a, b) => getLum(b) - getLum(a)) : colors;
 }
 
 function render() {
-    output.innerHTML = '';
-    contrastList.innerHTML = '';
-    const sort = document.getElementById('sort').value;
-    if (sort === 'lum') colors.sort((a, b) => getLum(b) - getLum(a));
-
-    colors.forEach((color, index) => {
+    output.replaceChildren();
+    contrastList.replaceChildren();
+    output.className = document.getElementById('layout').value + '-view';
+    orderedColors().forEach((color, index) => {
         const swatch = document.createElement('div');
         swatch.className = 'swatch';
         swatch.style.backgroundColor = color;
@@ -185,8 +196,8 @@ function render() {
         if (index < 8) {
             const ratio = 1.05 / (lum + 0.05);
             const item = document.createElement('div');
-            item.className = `contrast-item ${ratio > 3 ? 'pass' : 'fail'}`;
-            item.innerHTML = `<div style="color:${color}; font-weight:900; font-size:22px; font-family:'Inter'">Aa</div><div style="text-align:right"><div style="font-weight:700; font-size:13px">${ratio.toFixed(2)}:1</div><div style="font-size:9px; opacity:0.7">${ratio > 4.5 ? 'AAA' : ratio > 3 ? 'AA' : 'FAIL'}</div></div>`;
+            item.className = `contrast-item ${ratio >= 4.5 ? 'pass' : 'fail'}`;
+            item.innerHTML = `<div style="color:${color}; font-weight:900; font-size:22px; font-family:'Inter'">Aa</div><div style="text-align:right"><div style="font-weight:700; font-size:13px">${ratio.toFixed(2)}:1</div><div style="font-size:9px; opacity:0.7">${ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'FAIL'}</div></div>`;
             contrastList.appendChild(item);
         }
     });
@@ -203,7 +214,7 @@ function downloadTexture() {
 function buildCurrentAssetDescriptors() {
     const descriptors = [];
     if (colors.length > 0) {
-        const paletteText = JSON.stringify({ colors }, null, 2);
+        const paletteText = JSON.stringify({ colors: orderedColors() }, null, 2);
         const paletteDataUrl = buildPaletteTextureDataUrl();
         descriptors.push({
             kind: 'image',
@@ -230,7 +241,7 @@ function buildCurrentAssetDescriptors() {
             metadata: { sourceTool: 'color-palette-extractor', resourceFormat: 'palette-json' }
         });
     }
-    if (mCanvas.width && mCanvas.height) {
+    if (currentImgBase64) {
         const sourceDataUrl = readCanvasImageDataUrl();
         descriptors.push({
             kind: 'image',
@@ -291,3 +302,6 @@ window.onload = () => {
         render();
     }
 };
+
+for (const id of ['sort', 'layout']) document.getElementById(id).addEventListener('change', render);
+document.getElementById('c-count').addEventListener('input', process);

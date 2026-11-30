@@ -10,41 +10,26 @@ const ctx = canvas.getContext('2d', { willReadFrequently: true });
 ctx.imageSmoothingEnabled = true;
 
 function initCanvas() {
-  const size = parseInt(document.getElementById('pixelSize').value);
-  
-  // Set internal resolution to match the actual displayed size of the canvas element
-  // This prevents blurry stretching - each CSS pixel maps to one canvas pixel
-  const rect = canvas.getBoundingClientRect();
-  canvas.width = Math.round(rect.width) || 800;
-  canvas.height = Math.round(rect.height) || 450;
-  peaks = new Array(canvas.width).fill(0);
-
-  if (size > 16) {
-    canvas.classList.add('pixelated');
-  } else {
-    canvas.classList.remove('pixelated');
-  }
+  canvas.classList.toggle('pixelated', Number(document.getElementById('pixelSize').value) > 16);
+  ensureCanvasSize();
 }
 
 // Ensure canvas is sized after layout settles
 function ensureCanvasSize() {
   const rect = canvas.getBoundingClientRect();
   if (rect.width > 0 && rect.height > 0) {
-    const newWidth = Math.round(rect.width);
-    const newHeight = Math.round(rect.height);
+    const scale = 16 / Number(document.getElementById('pixelSize').value);
+    const newWidth = Math.max(1, Math.round(rect.width * scale));
+    const newHeight = Math.max(1, Math.round(rect.height * scale));
     if (newWidth !== canvas.width || newHeight !== canvas.height) {
       canvas.width = newWidth;
       canvas.height = newHeight;
-      peaks = new Array(canvas.width).fill(0);
+      peaks = new Array(128).fill(0);
     }
   }
 }
 
-// Call on resize and after a short delay to catch the initial layout
 window.addEventListener('resize', ensureCanvasSize);
-setTimeout(ensureCanvasSize, 50);
-setTimeout(ensureCanvasSize, 200);
-setTimeout(ensureCanvasSize, 1000);
 
 function changeView() {
   currentView = document.getElementById('viewType').value;
@@ -79,7 +64,8 @@ function drawBars() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const bufferLength = analyser.frequencyBinCount;
-  const barWidth = canvas.width / (bufferLength / 2);
+  const barWidth = canvas.width / bufferLength;
+  const fillWidth = Math.max(barWidth - 1, barWidth / 2);
   let x = 0;
 
   for (let i = 0; i < bufferLength; i++) {
@@ -88,16 +74,16 @@ function drawBars() {
     
     ctx.fillStyle = getColor(i, bufferLength, intensity);
     const gridY = Math.floor(canvas.height - barHeight);
-    ctx.fillRect(x, gridY, barWidth - 1, barHeight);
+    ctx.fillRect(x, gridY, fillWidth, barHeight);
 
     if (barHeight > peaks[i]) {
       peaks[i] = barHeight;
     } else {
-      peaks[i] -= 0.5;
+      peaks[i] = Math.max(0, peaks[i] - 0.5);
     }
 
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x, canvas.height - peaks[i] - 2, barWidth - 1, 2);
+    ctx.fillRect(x, canvas.height - peaks[i] - 2, fillWidth, 2);
     x += barWidth;
   }
   
@@ -166,30 +152,18 @@ function drawWaveform() {
   ctx.fillStyle = 'rgba(5, 5, 5, 0.4)';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  const bufferLength = analyser.frequencyBinCount;
+  analyser.getByteTimeDomainData(timeData);
   const centerY = canvas.height / 2;
-  const pointSpacing = canvas.width / bufferLength;
-
-  // Top half
+  const pointSpacing = canvas.width / (timeData.length - 1);
   ctx.beginPath();
-  for (let i = 0; i < bufferLength; i++) {
-    const barHeight = (dataArray[i] / 255) * centerY;
+  for (let i = 0; i < timeData.length; i++) {
+    const y = timeData[i] / 128 * centerY;
     const x = i * pointSpacing;
-    if (i === 0) ctx.moveTo(x, centerY - barHeight); else ctx.lineTo(x, centerY - barHeight);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
-  ctx.strokeStyle = getColor(0, bufferLength, 0.8);
+  ctx.strokeStyle = getColor(0, timeData.length, 0.8);
   ctx.lineWidth = 2;
   ctx.stroke();
-
-  // Bottom mirror
-  ctx.beginPath();
-  for (let i = bufferLength - 1; i >= 0; i--) {
-    const barHeight = (dataArray[i] / 255) * centerY;
-    const x = i * pointSpacing;
-    if (i === bufferLength - 1) ctx.moveTo(x, centerY + barHeight); else ctx.lineTo(x, centerY + barHeight);
-  }
-  ctx.fillStyle = getColor(0, bufferLength, 0.4);
-  ctx.fill();
 
   // Center line
   ctx.strokeStyle = 'rgba(0, 255, 65, 0.2)';
@@ -269,16 +243,20 @@ function drawOrbs() {
   }
 }
 
-function draw() {
-  requestAnimationFrame(draw);
-  
-  // Keep canvas resolution synced with displayed size (handles window resize while playing)
-  ensureCanvasSize();
-  
-  if (!analyser) return;
+let animationFrame = null;
 
-  const bufferLength = analyser.frequencyBinCount;
-  dataArray = new Uint8Array(bufferLength);
+function startDrawing() {
+  if (animationFrame === null) animationFrame = requestAnimationFrame(draw);
+}
+
+function stopDrawing() {
+  if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+  animationFrame = null;
+}
+
+function draw() {
+  animationFrame = null;
+  if (!isPlaying) return;
   analyser.getByteFrequencyData(dataArray);
 
   updateProgress();
@@ -291,4 +269,5 @@ function draw() {
     case 'orbs': drawOrbs(); break;
     default: drawBars();
   }
+  startDrawing();
 }
