@@ -1,255 +1,242 @@
+﻿'use strict';
+
+const textExtensions = new Set('js mjs cjs ts html css scss txt md json jsonl py php c cpp h hpp cs java kt jsx tsx vue rb go rs sql sh ps1 yaml yml toml xml svg glsl'.split(' '));
+const ignoredFolders = new Set(['node_modules', 'dist']);
+const maxTextBytes = 5_000_000;
+const chartLimit = 4;
+const byPath = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+const lookup = id => document.getElementById(id);
+const folderInput = lookup('folderInput');
+const status = lookup('statStatus');
+const progress = lookup('scanProgress');
+const resultsBody = lookup('resultsBody');
+const chart = lookup('typeChart');
+const search = lookup('searchInput');
+const grouping = lookup('groupBySelect');
+const exportButton = lookup('exportBtn');
+const sortButtons = [...document.querySelectorAll('[data-sort]')];
 let allData = [];
-        let typeChartInstance = null;
-        let currentSort = { column: 'lines', direction: 'desc' };
-        
-        const els = {
-            scanBtn: document.getElementById('scanBtn'),
-            folderInput: document.getElementById('folderInput'),
-            resultsBody: document.getElementById('resultsBody'),
-            statStatus: document.getElementById('statStatus'),
-            progressBar: document.getElementById('progressBar'),
-            searchInput: document.getElementById('searchInput'),
-            groupBySelect: document.getElementById('groupBySelect'),
-            sortHeaders: document.querySelectorAll('.sortable')
-        };
+let scanned = false;
+let scanVersion = 0;
+let currentSort = { column: 'lines', direction: 'desc' };
 
-        els.scanBtn.addEventListener('click', () => els.folderInput.click());
-        els.searchInput.addEventListener('input', renderView);
-        els.groupBySelect.addEventListener('change', renderView);
-        
-        els.sortHeaders.forEach(header => {
-            header.addEventListener('click', () => {
-                const column = header.dataset.sort;
-                if (currentSort.column === column) {
-                    currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
-                } else {
-                    currentSort.column = column;
-                    currentSort.direction = 'desc';
-                }
-                
-                els.sortHeaders.forEach(h => h.classList.remove('sorted-asc', 'sorted-desc'));
-                header.classList.add(`sorted-${currentSort.direction}`);
-                
-                renderView();
-            });
-        });
+lookup('scanBtn').addEventListener('click', () => folderInput.click());
+folderInput.addEventListener('change', () => {
+  const files = [...folderInput.files];
+  folderInput.value = '';
+  if (files.length) scan(files);
+});
+search.addEventListener('input', renderView);
+grouping.addEventListener('change', renderView);
+exportButton.addEventListener('click', exportCsv);
 
-        els.folderInput.addEventListener('change', async (e) => {
-            const files = Array.from(e.target.files);
-            if (!files.length) return;
+sortButtons.forEach(button => {
+  button.addEventListener('click', () => {
+    const column = button.dataset.sort;
+    const direction = currentSort.column === column && currentSort.direction === 'asc' ? 'desc' : 'asc';
+    currentSort = { column, direction };
+    renderView();
+  });
+});
 
-            allData = [];
-            els.statStatus.innerText = 'Reading files...';
-            els.statStatus.className = 'text-sm font-bold mt-2 text-blue-500 animate-pulse';
-            els.resultsBody.innerHTML = '';
-            
-            const totalFiles = files.length;
-            let processed = 0;
+function countLines(text) {
+  if (!text) return 0;
+  let lines = 0;
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (character === '\n' || (character === '\r' && text[index + 1] !== '\n')) lines++;
+  }
+  return lines + Number(!/[\r\n]$/.test(text));
+}
 
-            const textExtensions = ['js', 'ts', 'html', 'css', 'txt', 'md', 'json', 'py', 'php', 'c', 'cpp', 'java', 'jsx', 'tsx', 'vue', 'rb', 'go', 'sql'];
+async function scan(files) {
+  const version = ++scanVersion;
+  const rows = [];
+  let skippedText = 0;
+  status.textContent = 'Scanning ' + files.length.toLocaleString() + ' files…';
+  progress.value = 0;
+  progress.hidden = false;
+  exportButton.disabled = true;
+  resultsBody.setAttribute('aria-busy', 'true');
 
-            for (const file of files) {
-                if (processed % 50 === 0) {
-                    els.progressBar.style.width = `${(processed / totalFiles) * 100}%`;
-                    els.statStatus.innerText = `Processing ${processed} / ${totalFiles}`;
-                    await new Promise(r => setTimeout(r, 0)); 
-                }
+  for (const [index, file] of files.entries()) {
+    if (index % 50 === 0) {
+      progress.value = index / files.length * 100;
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (version !== scanVersion) return;
+    }
+    const path = file.webkitRelativePath || file.name;
+    const parts = path.split('/');
+    if (parts.slice(1).some(part => part.startsWith('.')) || parts.slice(1, -1).some(part => ignoredFolders.has(part))) continue;
+    const dot = file.name.lastIndexOf('.');
+    const ext = dot > 0 && dot < file.name.length - 1 ? file.name.slice(dot + 1).toLowerCase() : 'unknown';
+    let lines = 0;
+    if (textExtensions.has(ext)) {
+      try {
+        if (file.size >= maxTextBytes) skippedText++;
+        else lines = countLines(await file.text());
+      } catch {
+        skippedText++;
+      }
+      if (version !== scanVersion) return;
+    }
+    rows.push({ name: file.name, path, folder: parts.length > 2 ? parts[1] : 'Root', ext, lines, size: file.size });
+  }
 
-                if (file.webkitRelativePath.includes('/.') || file.webkitRelativePath.includes('node_modules/') || file.webkitRelativePath.includes('dist/')) {
-                    processed++;
-                    continue;
-                }
+  allData = rows;
+  scanned = true;
+  progress.hidden = true;
+  resultsBody.removeAttribute('aria-busy');
+  status.textContent = rows.length.toLocaleString() + ' files scanned' +
+    (skippedText ? ' · ' + skippedText.toLocaleString() + ' text files skipped for line counting' : '');
+  updateSummary();
+  renderView();
+}
 
-                const ext = file.name.split('.').pop().toLowerCase();
-                const isText = textExtensions.includes(ext);
-                
-                let lines = 0;
-                if (isText && file.size < 5000000) { 
-                    try {
-                        const text = await file.text();
-                        for (let i = 0; i < text.length; i++) {
-                            if (text[i] === '\n') lines++;
-                        }
-                        if (text.length > 0) lines++; 
-                    } catch (err) { lines = 0; }
-                }
+function formatBytes(bytes) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let index = 0;
+  while (bytes >= 1024 && index < units.length - 1) {
+    bytes /= 1024;
+    index++;
+  }
+  return bytes.toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' ' + units[index];
+}
 
-                const pathParts = file.webkitRelativePath.split('/');
-                const topFolder = pathParts.length > 1 ? pathParts[0] : 'Root';
+function updateSummary() {
+  let lines = 0;
+  let size = 0;
+  const byType = new Map();
+  for (const file of allData) {
+    lines += file.lines;
+    size += file.size;
+    if (file.lines) byType.set(file.ext, (byType.get(file.ext) || 0) + file.lines);
+  }
+  lookup('statFiles').textContent = allData.length.toLocaleString();
+  lookup('statLines').textContent = lines.toLocaleString();
+  lookup('statSize').textContent = formatBytes(size);
 
-                allData.push({
-                    name: file.name,
-                    path: file.webkitRelativePath,
-                    folder: topFolder,
-                    ext: ext || 'unknown',
-                    lines: lines,
-                    size: file.size
-                });
+  const types = [...byType].sort((a, b) => b[1] - a[1] || byPath.compare(a[0], b[0])).slice(0, chartLimit);
+  chart.replaceChildren(...types.map(([ext, value]) => {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = ext.toUpperCase();
+    label.title = label.textContent;
+    const meter = document.createElement('meter');
+    meter.max = lines;
+    meter.value = value;
+    meter.setAttribute('aria-hidden', 'true');
+    const count = document.createElement('span');
+    count.textContent = value.toLocaleString();
+    item.append(label, meter, count);
+    return item;
+  }));
+  lookup('emptyChart').hidden = types.length > 0;
+}
 
-                processed++;
-            }
+function getVisibleGroups() {
+  const query = search.value.trim().toLowerCase();
+  const column = currentSort.column === 'name' ? 'path' : currentSort.column;
+  const direction = currentSort.direction === 'asc' ? 1 : -1;
+  const rows = allData.filter(row => !query || row.path.toLowerCase().includes(query) || row.ext.includes(query));
+  rows.sort((a, b) => {
+    const comparison = typeof a[column] === 'number' ? a[column] - b[column] : byPath.compare(a[column], b[column]);
+    return comparison * direction || byPath.compare(a.path, b.path);
+  });
 
-            els.progressBar.style.width = '100%';
-            els.statStatus.innerText = 'Analysis Complete';
-            els.statStatus.className = 'text-sm font-bold mt-2 text-green-600';
-            setTimeout(() => els.progressBar.style.width = '0%', 1000);
-            
-            updateStats(allData);
-            updateChart(allData);
-            renderView();
-        });
+  const key = grouping.value;
+  if (key === 'none') return new Map([['', rows]]);
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row[key])) groups.set(row[key], []);
+    groups.get(row[key]).push(row);
+  }
+  return groups;
+}
 
-        function renderView() {
-            if (!allData.length) return;
+function createFileRow(file) {
+  const row = document.createElement('tr');
+  const nameCell = row.insertCell();
+  const folder = document.createElement('small');
+  folder.textContent = file.path.slice(0, -file.name.length).replace(/\/$/, '');
+  if (folder.textContent) nameCell.append(folder);
+  nameCell.append(file.name);
+  row.insertCell().textContent = file.ext === 'unknown' ? '—' : file.ext;
+  row.insertCell().textContent = file.lines.toLocaleString();
+  row.insertCell().textContent = formatBytes(file.size);
+  return row;
+}
 
-            let processedData = [...allData];
+function renderView() {
+  for (const button of sortButtons) {
+    const sorted = button.dataset.sort === currentSort.column;
+    const ascending = currentSort.direction === 'asc';
+    button.parentElement.setAttribute('aria-sort', sorted ? (ascending ? 'ascending' : 'descending') : 'none');
+    button.querySelector('.sort-direction').textContent = sorted ? (ascending ? '↑' : '↓') : '';
+  }
+  const content = document.createDocumentFragment();
+  let total = 0;
+  for (const [group, files] of getVisibleGroups()) {
+    if (group) {
+      const row = document.createElement('tr');
+      row.className = 'filer-group';
+      const cell = row.insertCell();
+      cell.colSpan = 4;
+      cell.textContent = group + ' · ' + files.length.toLocaleString() + ' files';
+      content.append(row);
+    }
+    for (const file of files) content.append(createFileRow(file));
+    total += files.length;
+  }
+  if (!total) {
+    const row = document.createElement('tr');
+    const cell = row.insertCell();
+    cell.colSpan = 4;
+    cell.className = 'filer-empty';
+    cell.textContent = scanned ? (allData.length ? 'No files match your search.' : 'No files matched the scan.') : 'Choose a folder to see its files.';
+    content.append(row);
+  }
+  resultsBody.replaceChildren(content);
+  exportButton.disabled = !total || resultsBody.hasAttribute('aria-busy');
+}
 
-            const query = els.searchInput.value.toLowerCase();
-            if (query) {
-                processedData = processedData.filter(item => 
-                    item.path.toLowerCase().includes(query) || 
-                    item.ext.toLowerCase().includes(query)
-                );
-            }
+function csvCell(text) {
+  const safeText = /^[\s]*[=+\-@]/.test(text) ? "'" + text : text;
+  return '"' + safeText.replaceAll('"', '""') + '"';
+}
 
-            processedData.sort((a, b) => {
-                let valA = a[currentSort.column];
-                let valB = b[currentSort.column];
-                
-                if (typeof valA === 'string') { valA = valA.toLowerCase(); valB = valB.toLowerCase(); }
-                
-                if (valA < valB) return currentSort.direction === 'asc' ? -1 : 1;
-                if (valA > valB) return currentSort.direction === 'asc' ? 1 : -1;
-                return 0;
-            });
+function exportCsv() {
+  const rows = [...getVisibleGroups().values()].flat();
+  if (!rows.length) return;
+  const csv = [
+    'Path,Type,Lines,Bytes',
+    ...rows.map(file => [csvCell(file.path), csvCell(file.ext), file.lines, file.size].join(','))
+  ].join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff', csv, '\r\n'], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'file-analysis.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
-            const groupBy = els.groupBySelect.value;
-            let html = '';
+function describeCurrentAssets() {
+  if (!scanned || resultsBody.hasAttribute('aria-busy')) return [];
+  const text = JSON.stringify({ files: allData, sort: currentSort }, null, 2);
+  return [{
+    kind: 'text',
+    title: 'File Analysis JSON',
+    fileName: 'file-analysis.json',
+    mimeType: 'application/json',
+    textContent: text,
+    previewKind: 'text',
+    previewText: text,
+    sourceDetail: 'Workspace file analysis data.',
+    metadata: { sourceTool: 'filer', resourceFormat: 'file-analysis-json' }
+  }];
+}
 
-            if (groupBy === 'none') {
-                html = processedData.map(item => createRow(item)).join('');
-            } else {
-                const groups = {};
-                processedData.forEach(item => {
-                    const key = item[groupBy];
-                    if (!groups[key]) groups[key] = { items: [], lines: 0, size: 0 };
-                    groups[key].items.push(item);
-                    groups[key].lines += item.lines;
-                    groups[key].size += item.size;
-                });
-
-                for (const [groupName, groupData] of Object.entries(groups)) {
-                    html += `
-                        <tr class="bg-slate-100 border-t-2 border-slate-200">
-                            <td colspan="4" class="px-6 py-3">
-                                <div class="flex justify-between items-center">
-                                    <span class="font-bold text-slate-700 uppercase tracking-wide text-xs">
-                                        ${groupBy === 'ext' ? 'Extension:' : 'Folder:'} ${groupName} 
-                                        <span class="ml-2 px-2 py-0.5 bg-slate-200 text-slate-600 rounded-full text-[10px]">${groupData.items.length} files</span>
-                                    </span>
-                                    <div class="text-xs text-slate-500 font-semibold space-x-4">
-                                        <span class="text-blue-600">${groupData.lines.toLocaleString()} SLOC</span>
-                                        <span>${formatBytes(groupData.size)}</span>
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                    `;
-                    html += groupData.items.map(item => createRow(item)).join('');
-                }
-            }
-
-            els.resultsBody.innerHTML = html;
-        }
-
-        function createRow(item) {
-            return `
-                <tr class="hover:bg-blue-50/50 transition-colors group">
-                    <td class="px-6 py-3 text-sm font-medium text-slate-800">
-                        <span class="text-[10px] text-slate-400 block font-normal uppercase tracking-wider group-hover:text-blue-400 transition-colors">${item.path.replace('/' + item.name, '')}</span>
-                        ${item.name}
-                    </td>
-                    <td class="px-6 py-3 text-xs font-mono uppercase text-slate-500">${item.ext}</td>
-                    <td class="px-6 py-3 text-sm text-right font-semibold ${item.lines > 1000 ? 'text-amber-600' : 'text-slate-700'}">${item.lines.toLocaleString()}</td>
-                    <td class="px-6 py-3 text-sm text-right text-slate-500">${formatBytes(item.size)}</td>
-                </tr>
-            `;
-        }
-
-        function updateStats(data) {
-            const totals = data.reduce((acc, curr) => {
-                acc.lines += curr.lines;
-                acc.size += curr.size;
-                return acc;
-            }, { lines: 0, size: 0 });
-
-            document.getElementById('statFiles').innerText = data.length.toLocaleString();
-            document.getElementById('statLines').innerText = totals.lines.toLocaleString();
-            document.getElementById('statSize').innerText = formatBytes(totals.size);
-        }
-
-        function formatBytes(bytes) {
-            if (bytes === 0) return '0 B';
-            const k = 1024;
-            const sizes = ['B', 'KB', 'MB', 'GB'];
-            const i = Math.floor(Math.log(bytes) / Math.log(k));
-            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-        }
-
-        function updateChart(data) {
-            const ctx = document.getElementById('typeChart').getContext('2d');
-            const counts = {};
-            data.forEach(i => counts[i.ext] = (counts[i.ext] || 0) + i.lines); 
-
-            const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]).slice(0, 4); 
-            
-            if (typeChartInstance) typeChartInstance.destroy();
-            typeChartInstance = new Chart(ctx, {
-                type: 'doughnut',
-                data: {
-                    labels: sorted.map(i => i[0].toUpperCase()),
-                    datasets: [{
-                        data: sorted.map(i => i[1]),
-                        backgroundColor: ['#2563eb', '#8b5cf6', '#f43f5e', '#10b981'],
-                        borderWidth: 0
-                    }]
-                },
-                options: { 
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { 
-                        legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 }, color: getComputedStyle(document.body).getPropertyValue('--tool-text').trim() || '#f6f1ee' } },
-                        tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw.toLocaleString()} Lines` } }
-                    } 
-                }
-            });
-        }
-
-        function applyDashboardTheme(nextTheme) {
-            document.body.setAttribute('data-dashboard-theme', nextTheme || 'fire');
-            if (allData.length) updateChart(allData);
-        }
-
-        function describeCurrentAssets() {
-            const text = JSON.stringify({ files: allData, sort: currentSort }, null, 2);
-            return [{
-                kind: 'text',
-                title: 'File Analysis JSON',
-                fileName: 'file-analysis.json',
-                mimeType: 'application/json',
-                textContent: text,
-                previewKind: 'text',
-                previewText: text,
-                sourceDetail: 'Workspace file analysis data.',
-                metadata: { sourceTool: 'filer', resourceFormat: 'file-analysis-json' }
-            }];
-        }
-
-        window.__urageToolDescribeCurrentAssets = describeCurrentAssets;
-        window.__urageToolDescribeCurrentAsset = () => describeCurrentAssets()[0] || null;
-
-        window.addEventListener('message', (event) => {
-            const message = event && event.data;
-            if (message && message.type === 'tool:theme') applyDashboardTheme(message.payload?.theme);
-        });
-
-        applyDashboardTheme(document.body.getAttribute('data-dashboard-theme') || 'fire');
+window.__urageToolDescribeCurrentAssets = describeCurrentAssets;
+window.__urageToolDescribeCurrentAsset = () => describeCurrentAssets()[0] || null;
+renderView();

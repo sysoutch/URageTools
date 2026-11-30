@@ -42,7 +42,12 @@ function updateAssetList() {
   assets.forEach(asset => {
     const row = document.createElement("div");
     row.className = "asset-row";
-    row.innerHTML = `<strong>${asset.name}</strong><span class="asset-pill">${asset.role === "tile" ? "blocks" : "objects"}</span>`;
+    const name = document.createElement("strong");
+    name.textContent = asset.name;
+    const role = document.createElement("span");
+    role.className = "asset-pill";
+    role.textContent = asset.role === "tile" ? "blocks" : "objects";
+    row.append(name, role);
     assetListNode.appendChild(row);
   });
 }
@@ -178,7 +183,7 @@ async function describeCurrentAssets() {
       mimeType: "application/zip",
       dataUrl: await blobToDataUrl(zipResult.blob),
       previewKind: "file",
-      sourceDetail: "Complete 3D blockout package with JSON, preview image, settings, and model metadata.",
+      sourceDetail: "3D blockout package with JSON, preview image, settings, and imported model files.",
       metadata: { sourceTool: "map-generator", mode: "3d", resourceFormat: "map-generator-zip" }
     });
   } catch (error) {
@@ -212,7 +217,7 @@ function bindControls() {
     }
     if (button.id === "generateButton") {
       state.spriteLayers = [];
-      refresh({ forceNewSeed: true });
+      refresh();
       return;
     }
     if (button.id === "randomizeSeedButton") {
@@ -254,8 +259,22 @@ function bindControls() {
     if (!files.length) return;
     const role = getControl("modelRoleInput")?.value === "prop" ? "prop" : "tile";
     const scale = Math.max(0.1, Number(getControl("modelScaleInput")?.value) || 1);
-    await importModelFiles(files, { role, scale });
+    const status = getControl("modelImportStatus");
+    const failed = [];
+    status.hidden = true;
     event.target.value = "";
+    for (const file of files) {
+      try {
+        const imported = await importModelFiles([file], { role, scale });
+        if (!imported.length) failed.push(file.name);
+      } catch {
+        failed.push(file.name);
+      }
+    }
+    if (failed.length) {
+      status.textContent = "Could not import " + failed.join(", ") + ". Try a self-contained model file.";
+      status.hidden = false;
+    }
     updateAssetList();
     refresh();
   });

@@ -73,6 +73,7 @@ export async function importModelFiles(files, options) {
       name: file.name,
       role: options.role,
       scale: options.scale,
+      file,
       object: normalizeObject(object, options.scale)
     };
     assets.push(asset);

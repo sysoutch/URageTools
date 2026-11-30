@@ -126,8 +126,5 @@ if (typeof window.registerDashboardThemeSync === "function") {
       setGeneratorMode("topdown");
       setupCanvasDragPan();
 
-      setModeBackgroundSource("topdown", "images/bg.png", generateMapIfReady);
-      setModeBackgroundSource("threequarter", "images/bg.png", generateMapIfReady);
-      setModeBackgroundSource("isometric", "images/bg.png", generateMapIfReady);
-      setModeBackgroundSource("sidescroller", "images/bg.png", generateMapIfReady);
+      generateMapIfReady();
     };

@@ -18,8 +18,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+        "three": "../../../shared/libs/three-0.170.0/build/three.module.min.js",
+        "three/addons/": "../../../shared/libs/three-0.170.0/examples/jsm/"
       }
     }
   </script>
@@ -137,6 +137,7 @@
         <label class="field">
           <span>Import OBJ / GLB / FBX</span>
           <input id="modelFileInput" type="file" accept=".obj,.glb,.gltf,.fbx,model/obj,model/gltf-binary,model/gltf+json" multiple>
+          <p id="modelImportStatus" role="status" hidden></p>
         </label>
         <div class="field-grid">
           <label class="field">
@@ -170,6 +171,7 @@
       <section class="panel action-panel">
         <button id="generateButton" class="primary" type="button">Generate Map</button>
         <button id="exportZipButton" type="button"><i class="fas fa-file-archive"></i> Export ZIP</button>
+        <span id="zipStatus" role="status" hidden></span>
         <div class="action-separator"></div>
         <button id="exportPngButton" type="button">Export PNG</button>
         <button id="exportJsonButton" type="button">Export JSON</button>

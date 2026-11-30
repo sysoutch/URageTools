@@ -1,0 +1,4 @@
+{
+  "description": "Scan a local folder, review its file sizes and text line counts, and export filtered results as CSV.",
+  "workspace": true
+}

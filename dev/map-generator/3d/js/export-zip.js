@@ -6,29 +6,7 @@ import { exportRendererPng, renderMap } from "./renderer.js";
 import { getModelAssets } from "./model-assets.js";
 import { state } from "./state.js";
 
-let jsZipLoaded = false;
-
-function ensureJsZip(callback, errorCallback) {
-  if (typeof JSZip !== "undefined") {
-    callback();
-    return;
-  }
-  const script = document.createElement("script");
-  script.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-  script.onload = () => { jsZipLoaded = true; callback(); };
-  script.onerror = () => {
-    const error = new Error("[MapGenerator] Failed to load JSZip from CDN.");
-    console.error(error.message);
-    if (typeof errorCallback === "function") errorCallback(error);
-  };
-  document.head.appendChild(script);
-}
-
-function ensureJsZipAsync() {
-  return new Promise((resolve, reject) => {
-    ensureJsZip(resolve, reject);
-  });
-}
+import { createZipBlob } from '../../../../shared/libs/zip.js';
 
 let _canvasRef = null;
 
@@ -41,7 +19,6 @@ function getCanvas() {
 }
 
 function buildFileName() {
-  const canvas = getCanvas();
   return `3d-game-map-${state.mode === "topdown-flat" ? "topdown" : state.mode}-${state.seed}`;
 }
 
@@ -64,52 +41,46 @@ export function exportJsonOnly() {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function exportZip() {
-  buildZipBlob().then(result => {
+export async function exportZip() {
+  const button = document.getElementById("exportZipButton");
+  const status = document.getElementById("zipStatus");
+  button.disabled = true;
+  status.hidden = true;
+  try {
+    const { blob, fileName } = await buildZipBlob();
     const link = document.createElement("a");
-    link.download = result.fileName;
-    link.href = URL.createObjectURL(result.blob);
+    link.download = fileName;
+    link.href = URL.createObjectURL(blob);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  }).catch(error => {
-    console.error("[MapGenerator] ZIP export failed.", error);
-  });
+  } catch (error) {
+    status.textContent = error.message;
+    status.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
 }
 
 export async function buildZipBlob() {
-  await ensureJsZipAsync();
-  const canvas = getCanvas();
-  const zip = new JSZip();
   const folderName = buildFileName();
-  const root = zip.folder(folderName);
-
-  // Add PNG render
-  renderMap(canvas, state);
-  const pngDataUrl = exportRendererPng();
-  const pngBase64 = pngDataUrl.split(",")[1] || "";
-  root.file("preview.png", pngBase64, { base64: true });
-
-  // Add JSON map data
-  const jsonPayload = buildMapJsonPayload();
-  root.file("map.json", JSON.stringify(jsonPayload, null, 2));
-
-  // Add uploaded models to a models/ folder
+  renderMap(getCanvas(), state);
+  const preview = exportRendererPng();
   const modelAssets = getModelAssets();
-  if (modelAssets.length > 0) {
-    const modelsFolder = root.folder("models");
-    modelAssets.forEach(asset => {
-      // Store metadata about each model asset
-      modelsFolder.file(`${asset.name}.meta.json`, JSON.stringify({
-        name: asset.name,
-        role: asset.role,
-        scale: asset.scale,
-        id: asset.id
-      }, null, 2));
-    });
+  const entries = {
+    "map.json": JSON.stringify(buildMapJsonPayload(), null, 2)
+  };
+  for (const asset of modelAssets) {
+    const path = "models/" + asset.id + "/" + asset.name;
+    entries[path] = asset.file;
+    entries[path + ".meta.json"] = JSON.stringify({
+      name: asset.name,
+      role: asset.role,
+      scale: asset.scale,
+      id: asset.id,
+      file: path
+    }, null, 2);
   }
-
-  // Add settings summary
-  root.file("settings.json", JSON.stringify({
+  entries["settings.json"] = JSON.stringify({
     tool: "map-generator",
     version: 2,
     mode: state.mode,
@@ -130,10 +101,11 @@ export async function buildZipBlob() {
     mirrorRepeatY: state.mirrorRepeatY,
     propDensity: state.propDensity,
     modelCount: modelAssets.length
-  }, null, 2));
-
-  const blob = await zip.generateAsync({ type: "blob" });
-  return { blob, fileName: `${folderName}.zip`, folderName };
+  }, null, 2);
+  entries["preview.png"] = await (await fetch(preview)).blob();
+  const blob = await createZipBlob(Object.fromEntries(Object.entries(entries)
+    .map(([file, content]) => [folderName + "/" + file, content])));
+  return { blob, fileName: folderName + ".zip", folderName };
 }
 
 function buildMapJsonPayload() {

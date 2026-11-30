@@ -1,20 +1,19 @@
 # Filer
 
-Dashboard-themed project analytics and data browsing tool for reviewing structured project information in sortable tables and charts.
+Scan a local folder to see file sizes, count text lines, and compare the busiest file types. Files are read in the browser.
 
 ## Features
 
-- Tailwind-based dashboard layout with theme overrides.
-- Chart.js visualizations.
-- Sortable table-style data views.
-- Scrollable panels for larger datasets.
+- Sort by path, file type, line count, or size.
+- Search and group by file type or top-level folder.
+- Export the current results to CSV or send the full analysis as JSON through the dashboard.
 
 ## Workflow
 
-1. Open the tool from the dashboard tools workspace.
-2. Review the high-level charts and summary sections.
-3. Sort or scan the data table to inspect project entries.
+1. Select a folder to scan.
+2. Review the totals and lines by type.
+3. Filter or group the results, then use **Export CSV**.
 
 ## Notes
 
-This tool currently loads as a standalone browser view and uses dashboard theme tokens when available.
+The scan skips hidden entries and folders named `node_modules` or `dist`. Text files of 5 MB or larger are included in file and size totals, with their line counts skipped.

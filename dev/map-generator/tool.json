@@ -1,3 +1,4 @@
 {
-  "description": "Build maps with integrated 2D and 3D generators and switch between both workspaces."
+  "description": "Build maps with integrated 2D and 3D generators and switch between both workspaces.",
+  "workspace": true
 }
