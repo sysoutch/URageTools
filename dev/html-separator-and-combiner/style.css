@@ -93,3 +93,5 @@ pre[class*="language-"] { margin: 0 !important; height: 450px; background: var(-
         min-width: 0;
     }
 }
+
+body.html-tool[data-dashboard-theme] { height: auto !important; overflow-y: auto !important; }

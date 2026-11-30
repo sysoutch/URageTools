@@ -27,7 +27,7 @@ A powerful, easy-to-use tool for generating production-ready favicon bundles fro
 
 ## 📁 Generated Files
 
-The tool generates the following files in the ZIP bundle:
+The ZIP contains `site.webmanifest` and an `icons/` folder with the five PNGs. Keep that layout when adding the files to a site.
 
 - `favicon-16x16.png` - 16x16 favicon for browser tabs
 - `favicon-32x32.png` - 32x32 favicon for high-DPI displays
@@ -39,7 +39,7 @@ The tool generates the following files in the ZIP bundle:
 ## 🛠️ Technical Details
 
 - **Built with**: HTML5, CSS3, JavaScript (ES6)
-- **Dependencies**: Uses JSZip library for ZIP file generation
+- **ZIP Export**: Uses the bundled ZIP writer and works offline
 - **Image Processing**: Canvas-based image resizing and scaling with high-quality rendering
 - **File Formats**: All icons are generated as PNG files
 - **Responsive UI**: Adapts to different screen sizes

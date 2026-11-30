@@ -5,8 +5,8 @@
 
     <script src="../../shared/dashboard-theme.js"></script>
     <script src="../../shared/dashboard-tool-bridge.js"></script>
-    <link rel="stylesheet" href="/tools/shared/css/components/upload-card.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="../../shared/css/components/upload-card.css">
+    <link rel="stylesheet" href="style.css?v=2">
 <title>Favicon Creator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/favicon-creator/">
 <meta name="description" content="A powerful, easy-to-use tool for generating production-ready favicon bundles from any image. This tool creates all necessary favicon formats including 16x16, 32x32, 180x180, 192x192, and 512x512 pixel icons, along with a Web App Manifest file for modern web applications.">
@@ -22,12 +22,12 @@
 <meta name="twitter:description" content="A powerful, easy-to-use tool for generating production-ready favicon bundles from any image. This tool creates all necessary favicon formats including 16x16, 32x32, 180x180, 192x192, and 512x512 pixel icons, along with a Web App Manifest file for modern web applications.">
 <meta name="twitter:image" content="https://urage.net/tools/art/favicon-creator/thumbnail.png">
 </head>
-<body data-dashboard-theme="fire">
+<body class="favicon-tool" data-dashboard-theme="fire">
 
 <div class="app-wrapper">
 <div class="card">
     <h2>Favicon Creator</h2>
-    <p>Drop a square image to generate your production-ready bundle.</p>
+    <p>Choose or drop an image to generate your production-ready bundle.</p>
     
      <div id="favicon-upload-wrapper">
          <label class="upload-card" for="fileInput">
@@ -46,20 +46,21 @@
         </div>
         
         <button id="dlBtn" style="display:none;" onclick="downloadBundle()">DOWNLOAD ICON BUNDLE (.ZIP)</button>
-        <div id="status" class="status"></div>
+        <div id="status" class="status" role="status"></div>
         
         <code id="codeSnippet" style="display:none;">&lt;!-- Copy this into your &lt;head&gt; --&gt;
-&lt;link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"&gt;
-&lt;link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"&gt;
-&lt;link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"&gt;
-&lt;link rel="manifest" href="/site.webmanifest"&gt;</code>
+&lt;link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png"&gt;
+&lt;link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png"&gt;
+&lt;link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png"&gt;
+&lt;link rel="manifest" href="site.webmanifest"&gt;</code>
     </div>
 </div>
 </div>
 
 <canvas id="canvas" style="display:none;"></canvas>
 
-<script src="script.js"></script>
+<script src="../../shared/zip-writer.js"></script>
+<script src="script.js?v=2"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 
 

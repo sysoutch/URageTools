@@ -252,3 +252,5 @@ body[data-dashboard-theme="rock"] {
   .preview-grid { grid-template-columns: repeat(3, 64px); gap: 12px; }
   .preview-item img { width: 64px; height: 64px; }
 }
+body.favicon-tool[data-dashboard-theme] { height: auto !important; overflow-y: auto !important; align-items: flex-start; padding: clamp(8px, 3vw, 24px); }
+.favicon-tool #codeSnippet { max-width: 100%; }

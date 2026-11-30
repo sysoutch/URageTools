@@ -456,3 +456,5 @@ canvas {
     flex-direction: column;
   }
 }
+
+body.image-split-tool[data-dashboard-theme] { height: auto !important; overflow-y: auto !important; }

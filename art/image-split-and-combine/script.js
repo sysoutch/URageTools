@@ -139,7 +139,7 @@
         width,
         height,
         repeat: 0,
-        workerScript: '/tools/art/spritesheet-utility/vendor/gif.worker.js',
+        workerScript: '../spritesheet-utility/vendor/gif.worker.js',
         background: '#00000000'
       });
       frames.forEach(frame => {
@@ -158,8 +158,8 @@
 
   function getSplitSettings() {
     return {
-      cols: Math.max(1, Number.parseInt(String(els.splitX.value || '1'), 10) || 1),
-      rows: Math.max(1, Number.parseInt(String(els.splitY.value || '1'), 10) || 1),
+      cols: Math.min(64, Math.max(1, Number.parseInt(els.splitX.value, 10) || 1)),
+      rows: Math.min(64, Math.max(1, Number.parseInt(els.splitY.value, 10) || 1)),
       offsetX: Math.max(0, Number.parseInt(String(els.splitOffsetX.value || '0'), 10) || 0),
       offsetY: Math.max(0, Number.parseInt(String(els.splitOffsetY.value || '0'), 10) || 0),
       padding: Math.max(0, Number.parseInt(String(els.splitPadding.value || '0'), 10) || 0),
@@ -196,67 +196,61 @@
     panelNode.classList.remove('hidden');
   }
 
+  function splitGeometry() {
+    const image = state.splitImage;
+    if (!image) return null;
+    const { cols, rows, offsetX, offsetY, padding, edgeOnly } = getSplitSettings();
+    const gap = edgeOnly ? 0 : padding;
+    const width = Math.floor((image.naturalWidth - offsetX - padding * 2 - (cols - 1) * gap) / cols);
+    const height = Math.floor((image.naturalHeight - offsetY - padding * 2 - (rows - 1) * gap) / rows);
+    if (width < 1 || height < 1) return null;
+    return { cols, rows, width, height, x: offsetX + padding, y: offsetY + padding, gap };
+  }
+
+  function renderSplitPreview(canvas, previewWidth, previewHeight) {
+    const source = state.splitImage;
+    setCanvasSize(canvas, previewWidth, previewHeight);
+    const context = canvas.getContext('2d');
+    context.drawImage(source, 0, 0, previewWidth, previewHeight);
+    const geometry = splitGeometry();
+    if (!geometry) return;
+    const scaleX = previewWidth / source.naturalWidth;
+    const scaleY = previewHeight / source.naturalHeight;
+    const { rows, cols, width, height, x, y, gap } = geometry;
+    context.strokeStyle = 'rgba(255,255,255,0.55)';
+    context.lineWidth = 1;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        context.strokeRect((x + col * (width + gap)) * scaleX, (y + row * (height + gap)) * scaleY, width * scaleX, height * scaleY);
+      }
+    }
+  }
+
+  const splitArchives = new Set();
+
   function drawSplitPreview() {
-    if (!state.splitImage) {
+    const source = state.splitImage;
+    const geometry = splitGeometry();
+    for (const button of [els.downloadSplitsBtn, els.downloadSplitGifBtn, els.previewSplitGifBtn, els.downloadSplitFramesBtn]) {
+      button.disabled = !geometry || splitArchives.has(button);
+    }
+    if (!source) {
       clearCanvas(ctx.split, els.splitCanvas);
       els.splitStatus.textContent = 'Waiting for source image.';
       return;
     }
-
-    const { cols, rows, offsetX, offsetY, padding, edgeOnly } = getSplitSettings();
-    const imageWidth = state.splitImage.naturalWidth;
-    const imageHeight = state.splitImage.naturalHeight;
-    const preview = getPreviewDimensions(imageWidth, imageHeight, splitPreviewMaxSize);
-    const previewOffsetX = offsetX * preview.scale;
-    const previewOffsetY = offsetY * preview.scale;
-    const previewPadding = padding * preview.scale;
-    const totalWidth = Math.max(1, imageWidth - offsetX);
-    const totalHeight = Math.max(1, imageHeight - offsetY);
-    const previewTotalWidth = Math.max(1, preview.width - previewOffsetX);
-    const previewTotalHeight = Math.max(1, preview.height - previewOffsetY);
-    const drawCellWidth = edgeOnly ? previewTotalWidth / cols : (previewTotalWidth - (cols + 1) * previewPadding) / cols;
-    const drawCellHeight = edgeOnly ? previewTotalHeight / rows : (previewTotalHeight - (rows + 1) * previewPadding) / rows;
-
-    setCanvasSize(els.splitCanvas, preview.width, preview.height);
-    clearCanvas(ctx.split, els.splitCanvas);
-    ctx.split.drawImage(state.splitImage, 0, 0, preview.width, preview.height);
-
-    for (let row = 0; row < rows; row += 1) {
-      for (let col = 0; col < cols; col += 1) {
-        const dx = edgeOnly ? previewPadding + col * drawCellWidth : previewPadding + col * (drawCellWidth + previewPadding);
-        const dy = edgeOnly ? previewPadding + row * drawCellHeight : previewPadding + row * (drawCellHeight + previewPadding);
-        ctx.split.strokeStyle = 'rgba(255,255,255,0.24)';
-        ctx.split.lineWidth = 2;
-        ctx.split.strokeRect(dx, dy, drawCellWidth, drawCellHeight);
-      }
-    }
-
-    els.splitStatus.textContent = `${cols * rows} tiles previewed from ${imageWidth} × ${imageHeight}.`;
+    const preview = getPreviewDimensions(source.naturalWidth, source.naturalHeight, splitPreviewMaxSize);
+    renderSplitPreview(els.splitCanvas, preview.width, preview.height);
+    els.splitStatus.textContent = geometry
+      ? geometry.cols * geometry.rows + ' tiles ? ' + geometry.width + ' ? ' + geometry.height + ' px'
+      : 'The grid does not fit. Use fewer tiles, less padding, or a smaller offset.';
   }
 
   function buildSplitPreviewCanvas() {
-    if (!state.splitImage) {
-      return null;
-    }
-    const { cols, rows, offsetX, offsetY, padding, edgeOnly } = getSplitSettings();
-    const imageWidth = state.splitImage.naturalWidth;
-    const imageHeight = state.splitImage.naturalHeight;
-    const totalWidth = Math.max(1, imageWidth - offsetX);
-    const totalHeight = Math.max(1, imageHeight - offsetY);
-    const drawCellWidth = edgeOnly ? totalWidth / cols : (totalWidth - (cols + 1) * padding) / cols;
-    const drawCellHeight = edgeOnly ? totalHeight / rows : (totalHeight - (rows + 1) * padding) / rows;
-    const canvas = createFrameCanvas(imageWidth, imageHeight);
-    const context = canvas.getContext('2d');
-    context.drawImage(state.splitImage, 0, 0, imageWidth, imageHeight);
-    for (let row = 0; row < rows; row += 1) {
-      for (let col = 0; col < cols; col += 1) {
-        const dx = edgeOnly ? padding + col * drawCellWidth : padding + col * (drawCellWidth + padding);
-        const dy = edgeOnly ? padding + row * drawCellHeight : padding + row * (drawCellHeight + padding);
-        context.strokeStyle = 'rgba(255,255,255,0.24)';
-        context.lineWidth = 2;
-        context.strokeRect(dx, dy, drawCellWidth, drawCellHeight);
-      }
-    }
+    const source = state.splitImage;
+    if (!source) return null;
+    const canvas = createFrameCanvas(source.naturalWidth, source.naturalHeight);
+    renderSplitPreview(canvas, canvas.width, canvas.height);
     return canvas;
   }
 
@@ -278,71 +272,56 @@
     drawSplitPreview();
   }
 
-  async function exportSplitImages() {
-    if (!state.splitImage) {
-      alert('Upload a source image first.');
-      return;
-    }
-    const { cols, rows, offsetX, offsetY } = getSplitSettings();
-    const format = String(els.splitOutput.value || 'png');
-    const ext = extensionForFormat(format);
-    const mimeType = mimeTypeForFormat(format);
-    const baseName = getSplitBaseName();
-    const sourceWidth = state.splitImage.naturalWidth;
-    const sourceHeight = state.splitImage.naturalHeight;
-    const tileWidth = Math.max(1, Math.floor((sourceWidth - offsetX) / cols));
-    const tileHeight = Math.max(1, Math.floor((sourceHeight - offsetY) / rows));
-    const exportCanvas = document.createElement('canvas');
-    const exportCtx = exportCanvas.getContext('2d');
-    exportCanvas.width = tileWidth;
-    exportCanvas.height = tileHeight;
+  function paintTile(context, source, geometry, row, col) {
+    const { width, height, x, y, gap } = geometry;
+    context.clearRect(0, 0, width, height);
+    context.drawImage(source, x + col * (width + gap), y + row * (height + gap), width, height, 0, 0, width, height);
+  }
 
-    for (let row = 0; row < rows; row += 1) {
-      for (let col = 0; col < cols; col += 1) {
-        exportCtx.clearRect(0, 0, tileWidth, tileHeight);
-        exportCtx.drawImage(
-          state.splitImage,
-          offsetX + col * tileWidth,
-          offsetY + row * tileHeight,
-          tileWidth,
-          tileHeight,
-          0,
-          0,
-          tileWidth,
-          tileHeight
-        );
-        downloadDataUrl(`${baseName}-${row + 1}-${col + 1}.${ext}`, exportCanvas.toDataURL(mimeType, 0.95));
+  async function exportSplitArchive(frames = false) {
+    const geometry = splitGeometry();
+    if (!geometry) return;
+    const format = frames ? 'png' : els.splitOutput.value;
+    const ext = extensionForFormat(format);
+    const mime = mimeTypeForFormat(format);
+    const base = getSplitBaseName().replace(/[\\/:]/g, '-');
+    const source = state.splitImage;
+    const zip = new ZipWriter();
+    const canvas = createFrameCanvas(geometry.width, geometry.height);
+    const context = canvas.getContext('2d');
+    const button = frames ? els.downloadSplitFramesBtn : els.downloadSplitsBtn;
+    if (button.disabled) return;
+    splitArchives.add(button);
+    button.disabled = true;
+    try {
+      for (let row = 0; row < geometry.rows; row++) {
+        for (let col = 0; col < geometry.cols; col++) {
+          paintTile(context, source, geometry, row, col);
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, mime, 0.95));
+          if (!blob || blob.type !== mime) throw new Error('This browser could not encode ' + format.toUpperCase() + '.');
+          const part = frames ? 'frame-' + String(row * geometry.cols + col + 1).padStart(3, '0') : (row + 1) + '-' + (col + 1);
+          zip.add(base + '-' + part + '.' + ext, new Uint8Array(await blob.arrayBuffer()));
+        }
       }
+      const archive = zip.finish();
+      downloadBytes(base + (frames ? '-frames.zip' : '-tiles.zip'), archive, archive.type);
+    } catch (error) {
+      els.splitStatus.textContent = error.message;
+    } finally {
+      splitArchives.delete(button);
+      button.disabled = !splitGeometry();
     }
   }
 
   function buildSplitFrameCanvases() {
-    if (!state.splitImage) {
-      return [];
-    }
-    const { cols, rows, offsetX, offsetY } = getSplitSettings();
-    const sourceWidth = state.splitImage.naturalWidth;
-    const sourceHeight = state.splitImage.naturalHeight;
-    const tileWidth = Math.max(1, Math.floor((sourceWidth - offsetX) / cols));
-    const tileHeight = Math.max(1, Math.floor((sourceHeight - offsetY) / rows));
+    const geometry = splitGeometry();
+    if (!geometry) return [];
     const frames = [];
-    for (let row = 0; row < rows; row += 1) {
-      for (let col = 0; col < cols; col += 1) {
-        const frameCanvas = createFrameCanvas(tileWidth, tileHeight);
-        const frameCtx = frameCanvas.getContext('2d');
-        frameCtx.clearRect(0, 0, tileWidth, tileHeight);
-        frameCtx.drawImage(
-          state.splitImage,
-          offsetX + col * tileWidth,
-          offsetY + row * tileHeight,
-          tileWidth,
-          tileHeight,
-          0,
-          0,
-          tileWidth,
-          tileHeight
-        );
-        frames.push(frameCanvas);
+    for (let row = 0; row < geometry.rows; row++) {
+      for (let col = 0; col < geometry.cols; col++) {
+        const canvas = createFrameCanvas(geometry.width, geometry.height);
+        paintTile(canvas.getContext('2d'), state.splitImage, geometry, row, col);
+        frames.push(canvas);
       }
     }
     return frames;
@@ -369,18 +348,6 @@
     showGifPreview(els.splitGifPreviewPanel, els.splitGifPreview, blob, 'splitGifPreviewUrl');
   }
 
-  async function exportSplitFrames() {
-    const frames = buildSplitFrameCanvases();
-    if (frames.length === 0) {
-      alert('Upload and split an image first.');
-      return;
-    }
-    const baseName = getSplitBaseName();
-    frames.forEach((canvas, index) => {
-      downloadDataUrl(`${baseName}-frame-${String(index + 1).padStart(3, '0')}.png`, canvas.toDataURL('image/png'));
-    });
-  }
-
   function renderCombineQueue() {
     const hasImages = state.combineImages.length > 0;
     els.combineQueueEmpty.classList.toggle('hidden', hasImages);
@@ -393,7 +360,20 @@
     state.combineImages.forEach((entry, index) => {
       const row = document.createElement('div');
       row.className = 'combine-queue-item';
-      row.innerHTML = `<img class="combine-queue-thumb" src="${entry.url}" alt=""><div class="combine-queue-meta"><div class="combine-queue-name">${entry.name}</div><div class="combine-queue-detail">${entry.image.naturalWidth} × ${entry.image.naturalHeight}</div></div>`;
+      const thumb = document.createElement('img');
+      thumb.className = 'combine-queue-thumb';
+      thumb.src = entry.url;
+      thumb.alt = '';
+      const meta = document.createElement('div');
+      meta.className = 'combine-queue-meta';
+      const name = document.createElement('div');
+      name.className = 'combine-queue-name';
+      name.textContent = entry.name;
+      const detail = document.createElement('div');
+      detail.className = 'combine-queue-detail';
+      detail.textContent = entry.image.naturalWidth + ' ? ' + entry.image.naturalHeight;
+      meta.append(name, detail);
+      row.append(thumb, meta);
       const removeButton = document.createElement('button');
       removeButton.type = 'button';
       removeButton.textContent = 'Remove';
@@ -659,7 +639,7 @@
     });
     els.splitBtn.addEventListener('click', drawSplitPreview);
     els.downloadSplitsBtn.addEventListener('click', () => {
-      void exportSplitImages();
+      void exportSplitArchive();
     });
     els.previewSplitGifBtn.addEventListener('click', () => {
       void previewSplitGif();
@@ -668,7 +648,7 @@
       void exportSplitGif();
     });
     els.downloadSplitFramesBtn.addEventListener('click', () => {
-      void exportSplitFrames();
+      void exportSplitArchive(true);
     });
     [els.splitX, els.splitY, els.splitOffsetX, els.splitOffsetY, els.splitPadding, els.edgeOnly].forEach(node => {
       const handlePreviewRefresh = () => {
