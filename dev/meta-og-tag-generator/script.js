@@ -1,31 +1,37 @@
+const previewImage = document.getElementById('previewImg');
+const placeholderImage = previewImage.getAttribute('src') || '';
+const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+const escapeMarkup = value => value.replace(/[&<>"]/g, character => entities[character]);
+
 function updateMeta() {
         // Values
         const title = document.getElementById('metaTitle').value || 'Page Title Goes Here';
         const desc = document.getElementById('metaDesc').value || 'Your site description will appear here when you share your link on Discord, Slack, or Facebook. Make it catchy!';
         const url = document.getElementById('metaUrl').value || 'https://yoursite.com';
-        const img = document.getElementById('metaImg').value || document.getElementById('previewImg').src;
+        const img = document.getElementById('metaImg').value.trim();
+        const imageContent = img || 'https://yoursite.com/og-image.png';
 
         // Update Preview
         document.getElementById('previewTitle').textContent = title;
         document.getElementById('previewDesc').textContent = desc;
-        document.getElementById('previewImg').src = img;
+        previewImage.src = img || placeholderImage;
 
         // Generate Meta Tags
-        const tags = `<title>${title}</title>
-<meta name="title" content="${title}">
-<meta name="description" content="${desc}">
+        const tags = `<title>${escapeMarkup(title)}</title>
+<meta name="title" content="${escapeMarkup(title)}">
+<meta name="description" content="${escapeMarkup(desc)}">
 
 <meta property="og:type" content="website">
-<meta property="og:url" content="${url}">
-<meta property="og:title" content="${title}">
-<meta property="og:description" content="${desc}">
-<meta property="og:image" content="${img}">
+<meta property="og:url" content="${escapeMarkup(url)}">
+<meta property="og:title" content="${escapeMarkup(title)}">
+<meta property="og:description" content="${escapeMarkup(desc)}">
+<meta property="og:image" content="${escapeMarkup(imageContent)}">
 
-<meta property="twitter:card" content="summary_large_image">
-<meta property="twitter:url" content="${url}">
-<meta property="twitter:title" content="${title}">
-<meta property="twitter:description" content="${desc}">
-<meta property="twitter:image" content="${img}">`;
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="${escapeMarkup(url)}">
+<meta name="twitter:title" content="${escapeMarkup(title)}">
+<meta name="twitter:description" content="${escapeMarkup(desc)}">
+<meta name="twitter:image" content="${escapeMarkup(imageContent)}">`;
 
         document.getElementById('metaOutput').textContent = tags;
     }

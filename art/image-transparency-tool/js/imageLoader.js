@@ -1,4 +1,4 @@
-import { renderProcessedImage, setStatus } from "./processing.js";
+import { renderProcessedImage, setStatus } from "./processing.js?v=2";
 
 function normalizeFileName(name) {
   const trimmed = String(name || "").trim();
@@ -74,9 +74,15 @@ function releaseBitmap(bitmap) {
 }
 
 export async function loadImageSource(source, fileName, elements, state) {
+  const version = ++state.loadVersion;
+  state.loading = true;
+  elements.downloadBtn.disabled = true;
   setStatus(elements, "Loading image...", "busy");
-  const bitmap = await decodeSourceBlob(source);
+  let bitmap;
   try {
+    bitmap = await decodeSourceBlob(source);
+    if (version !== state.loadVersion) return;
+    state.hasOutput = false;
     const width = bitmap.width || bitmap.naturalWidth || 1;
     const height = bitmap.height || bitmap.naturalHeight || 1;
     state.originalCanvas.width = width;
@@ -97,9 +103,14 @@ export async function loadImageSource(source, fileName, elements, state) {
     elements.imageInfo.textContent = `${width} × ${height}px`;
     const detectedOpacity = Math.round((state.maxAlphaInImage / 255) * 100);
     elements.opacityRange.value = String(detectedOpacity);
+    state.loading = false;
     await renderProcessedImage(elements, state);
   } finally {
     releaseBitmap(bitmap);
+    if (version === state.loadVersion) {
+      state.loading = false;
+      elements.downloadBtn.disabled = state.processing || !state.hasOutput;
+    }
   }
 }
 

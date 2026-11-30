@@ -1,3 +1,4 @@
 {
-  "description": "Remove embedded metadata from your images before downloading and sharing them."
+  "description": "Remove embedded metadata from your images before downloading and sharing them.",
+  "workspace": true
 }

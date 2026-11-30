@@ -10,8 +10,6 @@
 
     <script src="https://unpkg.com/grapesjs"></script>
     <script src="https://unpkg.com/grapesjs-blocks-basic"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
     <script src="../../shared/dashboard-theme.js"></script>
 
     <link rel="stylesheet" href="style.css">
@@ -82,7 +80,21 @@
         </div>
     </div>
 
-    <script src="script.js"></script>
+    <p id="builder-startup-status" role="alert" hidden></p>
+    <script src="../../shared/zip-writer.js"></script>
+    <script>
+    if (typeof window.grapesjs?.init === 'function') {
+        const script = document.createElement('script');
+        script.src = './script.js?v=2';
+        document.body.appendChild(script);
+    } else {
+        document.querySelector('.app-container').style.setProperty('display', 'none', 'important');
+        const status = document.getElementById('builder-startup-status');
+        status.hidden = false;
+        status.textContent = 'Website Builder could not load its editor library. Check your connection and reload.';
+        status.style.margin = '1rem';
+    }
+    </script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 
 </body>

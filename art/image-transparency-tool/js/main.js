@@ -1,7 +1,7 @@
-import { bindDashboardBridge } from "./bridge.js";
-import { loadDashboardPayload, loadFile } from "./imageLoader.js";
-import { applyDashboardTheme, exportCanvasToBlob, exportImagePayload, renderProcessedImage, setStatus, updateControls } from "./processing.js";
-import { createToolState, getDomElements } from "./state.js";
+import { bindDashboardBridge } from "./bridge.js?v=2";
+import { loadDashboardPayload, loadFile } from "./imageLoader.js?v=2";
+import { applyDashboardTheme, exportCanvasToBlob, exportImagePayload, renderProcessedImage, setStatus, updateControls } from "./processing.js?v=2";
+import { createToolState, getDomElements } from "./state.js?v=2";
 
 function registerDashboardApi(elements, state) {
   window.__imageTransparencyToolReady = false;
@@ -67,8 +67,8 @@ function bindControlEvents(elements, state) {
 
 function bindDownload(elements, state) {
   elements.downloadBtn.addEventListener("click", async () => {
-    if (!state.processedCanvas.width || !state.processedCanvas.height) {
-      setStatus(elements, "Load an image first.", "error");
+    if (state.loading || state.processing || !state.hasOutput) {
+      setStatus(elements, "Wait for an image to be ready before downloading.", "error");
       return;
     }
     try {
@@ -92,6 +92,7 @@ export function initTransparencyTool() {
   state.originalContext = state.originalCanvas.getContext("2d", { willReadFrequently: true });
   state.processedContext = state.processedCanvas.getContext("2d", { willReadFrequently: true });
   updateControls(elements);
+  elements.downloadBtn.disabled = true;
   setStatus(elements, "Ready. Load an image to begin.", "idle");
   applyDashboardTheme(document.body.getAttribute("data-dashboard-theme") || "fire");
   bindUploadEvents(elements, state);

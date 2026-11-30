@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // EVENT LISTENERS
     generateBtn.addEventListener('click', generateButton);
+    document.getElementById('buttonText').addEventListener('input', generateButton);
     randomizeBtn.addEventListener('click', randomizeSettings);
     copyBtn.addEventListener('click', copyToClipboard);
 
@@ -165,17 +166,16 @@ ${buttonAnimation !== 'none' ? `
     animation: ${buttonAnimation} 1.5s infinite;
 }` : ''}`;
 
-        const buttonHtml = `<button class="generated-button ${animationClass}">${buttonText}</button>`;
-
-        // Update BOTH preview columns
-        const previewLight = document.getElementById('buttonPreviewLight');
-        const previewDark = document.getElementById('buttonPreviewDark');
-        
-        if(previewLight && previewDark) {
-            previewLight.innerHTML = buttonHtml;
-            previewDark.innerHTML = buttonHtml;
+        for (const id of ['buttonPreviewLight', 'buttonPreviewDark']) {
+            const preview = document.getElementById(id);
+            if (!preview) continue;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = animationClass ? 'generated-button ' + animationClass : 'generated-button';
+            button.textContent = buttonText;
+            preview.replaceChildren(button);
         }
-        
+
         // Update Stylesheet in Head
         let styleTag = document.getElementById('dynamic-styles');
         if (!styleTag) {

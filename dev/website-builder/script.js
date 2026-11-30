@@ -422,9 +422,14 @@ window.saveAllSettings = () => {
 
 editor.Commands.add('publish-site', {
     run: (ed) => {
-        const zip = new JSZip();
-        zip.file("index.html", buildExportHtml(ed));
-        zip.generateAsync({type:"blob"}).then(content => saveAs(content, "project.zip"));
+        const zip = new ZipWriter();
+        zip.add('index.html', new TextEncoder().encode(buildExportHtml(ed)));
+        const url = URL.createObjectURL(zip.finish());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'project.zip';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 });
 

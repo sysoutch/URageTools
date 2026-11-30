@@ -53,7 +53,7 @@ function getProcessedAlpha(alpha, targetOpacity, maxAlphaInImage) {
 }
 
 export async function renderProcessedImage(elements, state) {
-  if (!state?.originalPixels || !state.originalCanvas.width || !state.originalCanvas.height) {
+  if (state?.loading || !state?.originalPixels || !state.originalCanvas.width || !state.originalCanvas.height) {
     return;
   }
   if (state.processing) {
@@ -61,6 +61,7 @@ export async function renderProcessedImage(elements, state) {
     return;
   }
   state.processing = true;
+  elements.downloadBtn.disabled = true;
   state.renderQueued = false;
   setStatus(elements, "Processing image...", "busy");
   updateControls(elements);
@@ -99,14 +100,18 @@ export async function renderProcessedImage(elements, state) {
       await new Promise(resolve => requestAnimationFrame(resolve));
     }
   }
-  processedContext.putImageData(newImageData, 0, 0);
-  syncCanvasPreview(elements, state);
-  setStatus(elements, `Ready: ${state.sourceFileName || "image"}`, "ok");
-  state.processing = false;
-  if (state.renderQueued) {
-    state.renderQueued = false;
-    void renderProcessedImage(elements, state);
+  if (source === state.originalPixels && !state.loading) {
+    processedContext.putImageData(newImageData, 0, 0);
+    syncCanvasPreview(elements, state);
+    state.hasOutput = true;
+    setStatus(elements, `Ready: ${state.sourceFileName || "image"}`, "ok");
   }
+  state.processing = false;
+  if (state.renderQueued && !state.loading) {
+    state.renderQueued = false;
+    return renderProcessedImage(elements, state);
+  }
+  elements.downloadBtn.disabled = state.loading || !state.hasOutput;
 }
 
 export function exportCanvasToBlob(canvas) {
@@ -131,8 +136,8 @@ export function readBlobAsDataUrl(blob) {
 }
 
 export async function exportImagePayload(state) {
-  if (!state?.processedCanvas || !state.processedCanvas.width || !state.processedCanvas.height) {
-    throw new Error("Load an image before exporting.");
+  if (!state?.hasOutput || state.loading || state.processing) {
+    throw new Error("Load an image and wait until it is ready before exporting.");
   }
   const blob = await exportCanvasToBlob(state.processedCanvas);
   return {

@@ -1,5 +1,5 @@
-import { applyDashboardTheme, exportImagePayload, setStatus } from "./processing.js";
-import { loadDashboardPayload } from "./imageLoader.js";
+import { applyDashboardTheme, exportImagePayload, setStatus } from "./processing.js?v=2";
+import { loadDashboardPayload } from "./imageLoader.js?v=2";
 
 function postDashboardMessage(type, requestId, payload) {
   window.parent.postMessage({

@@ -10,7 +10,10 @@ export function createToolState() {
     originalPixels: null,
     maxAlphaInImage: 255,
     renderQueued: false,
-    processing: false
+    processing: false,
+    loading: false,
+    loadVersion: 0,
+    hasOutput: false
   };
 }
 

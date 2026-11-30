@@ -18,6 +18,10 @@
     let originalBlob  = null;
     let cleanedBlob   = null;
     let origFileName  = '';
+    let loadRevision = 0;
+    let encodeRevision = 0;
+    let imageReady = false;
+    downloadBtn.disabled = true;
 
     // ── Drag & Drop ──
     dropZone.addEventListener('click', () => fileInput.click());
@@ -37,20 +41,30 @@
     // ── Format / Quality toggles ──
     formatSelect.addEventListener('change', () => {
         qualityRow.style.display = formatSelect.value === 'image/png' ? 'none' : 'block';
+        generateCleanedBlob();
     });
     qualitySlider.addEventListener('input', () => {
         qualityValue.textContent = qualitySlider.value + '%';
     });
 
     // ── Process ──
+    qualitySlider.addEventListener('change', generateCleanedBlob);
+
     function processFile(file) {
+        const version = ++loadRevision;
+        ++encodeRevision;
+        imageReady = false;
+        downloadBtn.disabled = true;
         origFileName = file.name.replace(/\.[^.]+$/, '');
         originalBlob = file;
 
         const reader = new FileReader();
         reader.onload = e => {
             const img = new Image();
+            img.onerror = () => { if (version === loadRevision) showToast('Could not open this image.'); };
             img.onload = () => {
+                if (version !== loadRevision) return;
+                imageReady = true;
                 // Draw to canvas (strips metadata)
                 cleanCanvas.width  = img.naturalWidth;
                 cleanCanvas.height = img.naturalHeight;
@@ -82,45 +96,45 @@
             };
             img.src = e.target.result;
         };
+        reader.onerror = () => { if (version === loadRevision) showToast('Could not read this file.'); };
         reader.readAsDataURL(file);
     }
 
     function generateCleanedBlob() {
-        const format  = formatSelect.value;
-        const quality = parseInt(qualitySlider.value) / 100;
-
+        if (!imageReady) return;
+        const version = ++encodeRevision;
+        const format = formatSelect.value;
+        const quality = Number(qualitySlider.value) / 100;
+        downloadBtn.disabled = true;
         cleanCanvas.toBlob(blob => {
+            if (version !== encodeRevision) return;
+            if (!blob || blob.type !== format) {
+                cleanedBlob = null;
+                showToast('This browser could not encode the selected format.');
+                return;
+            }
             cleanedBlob = blob;
+            downloadBtn.disabled = false;
             document.getElementById('cleanSizeBadge').textContent = formatBytes(blob.size);
             updateStats();
-            showToast('✅ Clean image ready!');
+            showToast('Clean image ready.');
         }, format, quality);
     }
 
-    // ── Metadata Table (what we know was stripped) ──
-    function buildMetaTable(w, h, mime) {
-        const tags = [
-            ['Image Dimensions', `${w} × ${h}px`],
-            ['MIME Type', mime],
-            ['EXIF Timestamp', '🗑 Stripped'],
-            ['Camera Make / Model', '🗑 Stripped'],
-            ['GPS Coordinates', '🗑 Stripped'],
-            ['Software / Editor', '🗑 Stripped'],
-            ['Artist / Creator', '🗑 Stripped'],
-            ['Copyright', '🗑 Stripped'],
-            ['Color Profile (ICC)', '🗑 Stripped'],
-            ['Thumbnail Data', '🗑 Stripped'],
-            ['XMP Packet', '🗑 Stripped'],
-            ['IPTC Data', '🗑 Stripped'],
+    function buildMetaTable(width, height, mime) {
+        metaBody.replaceChildren();
+        const fields = [
+            ['Image dimensions', width + ' x ' + height + ' px'],
+            ['Source format', mime || 'Unknown'],
+            ['Source metadata', 'Pixels re-encoded without copying source metadata']
         ];
-
-        metaBody.innerHTML = tags.map(([tag, status]) => {
-            const cls = status.includes('Stripped') ? 'stripped-tag' : 'kept-tag';
-            return `<tr><td>${tag}</td><td class="${cls}">${status}</td></tr>`;
-        }).join('');
+        for (const [label, value] of fields) {
+            const row = metaBody.insertRow();
+            row.insertCell().textContent = label;
+            row.insertCell().textContent = value;
+        }
     }
 
-    // ── Stats Bar ──
     function updateStats() {
         const origSize = originalBlob.size;
         const cleanSize = cleanedBlob.size;
@@ -142,7 +156,7 @@
             </div>
             <div class="stat-card">
                 <div class="value" style="color:#3b82f6">${pct}%</div>
-                <div class="label">Metadata Removed</div>
+                <div class="label">File Size Reduction</div>
             </div>
         `;
     }
@@ -150,17 +164,21 @@
     // ── Download ──
     downloadBtn.addEventListener('click', () => {
         if (!cleanedBlob) return;
-        const ext = formatSelect.value.split('/')[1];
+        const ext = cleanedBlob.type === 'image/jpeg' ? 'jpg' : cleanedBlob.type.split('/')[1];
         const a = document.createElement('a');
         a.href = URL.createObjectURL(cleanedBlob);
         a.download = `${origFileName}_clean.${ext}`;
         a.click();
-        URL.revokeObjectURL(a.href);
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         showToast('⬇ Download started!');
     });
 
     // ── Reset ──
     resetBtn.addEventListener('click', () => {
+        ++loadRevision;
+        ++encodeRevision;
+        imageReady = false;
+        downloadBtn.disabled = true;
         results.classList.remove('visible');
         dropZone.style.display = '';
         fileInput.value = '';
