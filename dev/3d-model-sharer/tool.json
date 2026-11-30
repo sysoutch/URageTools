@@ -1,3 +1,4 @@
 {
-  "description": "Preview 3D models in your browser and prepare them for sharing."
+  "description": "Preview 3D models in your browser and prepare them for sharing.",
+  "workspace": true
 }

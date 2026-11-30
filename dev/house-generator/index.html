@@ -35,7 +35,7 @@
 <div class="section-line"></div><div class="eyebrow">03 / Interior</div><div class="checks"><label class="check"><input type="checkbox" id="furniture" checked/> Generate furniture</label><label class="check"><input type="checkbox" id="plants" checked/> Add indoor plants</label><label class="check"><input type="checkbox" id="decor" checked/> Add rugs & decorations</label><label class="check"><input type="checkbox" id="windows" checked/> Add exterior windows</label><label class="check"><input type="checkbox" id="walls" checked/> Show interior walls</label><label class="check"><input type="checkbox" id="doors" checked/> Add working doors</label><label class="check"><input type="checkbox" id="stairs" checked/> Add staircases</label></div>
 <button class="primary" id="generate">✦ Generate house</button><div style="display:flex;gap:9px;margin-top:9px"><button class="secondary" id="randomize" style="flex:1">↻ Randomize seed</button><button class="secondary" id="screenshot" style="flex:1">↓ Save image</button></div><p style="font-size:10px;color:#77899a;line-height:1.55;margin-top:17px">Concept-level procedural model, not an engineering or construction plan.</p></aside>
 <main class="main"><canvas id="view"></canvas><div class="topbar"><div><div class="title2">Your generated home</div><div class="meta" id="description">5 rooms · 120 m² · Modern minimalist</div></div><div class="glass"><select id="floorView" aria-label="Visible floor" style="background:#202b38;color:#edf6f4;border:1px solid #536575;border-radius:7px;padding:6px 8px"><option value="all">All floors</option></select><button class="viewbtn active" id="iso">3D view</button><button class="viewbtn" id="top">Floor plan</button><button class="viewbtn" id="spin">Auto-rotate</button></div></div><div class="legend"><div><span class="dot" style="background:#ddb57e"></span>Living / dining</div><div><span class="dot" style="background:#9bbab2"></span>Bedroom</div><div><span class="dot" style="background:#c2b2d1"></span>Kitchen</div><div><span class="dot" style="background:#91b6d4"></span>Bathroom</div><div><span class="dot" style="background:#cfaf9b"></span>Other</div></div><div class="bottom"><div class="stats"><div class="stat"><span>Total area</span><strong id="areaStat">120 m²</strong></div><div class="stat"><span>Rooms</span><strong id="roomsStat">5</strong></div><div class="stat"><span>Bedrooms</span><strong id="bedsStat">2</strong></div></div><div class="help">Drag to orbit · Scroll to zoom<br/>Right-click to pan</div></div><div id="toast">House generated</div></main></div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"../../shared/libs/three-0.170.0/build/three.module.min.js","three/addons/":"../../shared/libs/three-0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -101,6 +101,11 @@ function setVisibleFloor(){
  controls.update();
 }
 function generate(){
+ house.traverse(object=>{
+  if(!object.isMesh)return;
+  object.geometry.dispose();
+  object.material.dispose();
+ });
  house.clear();levelGroups=[];activeDoors=[];
  const root=house;
  let W=+$('size').value,D=Math.max(7,W-2),count=+$('roomCount').value,seed=+$('seed').value;

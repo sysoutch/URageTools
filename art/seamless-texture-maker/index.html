@@ -83,13 +83,13 @@
         <div class="control-group">
             <label>6. Viewport Shape</label>
             <div class="shape-btns">
-                <button class="shape-btn" onclick="setShape('sphere')">Sphere</button>
-                <button class="shape-btn" onclick="setShape('box')">Box</button>
-                <button class="shape-btn active" onclick="setShape('plane')">Plane</button>
+                <button class="shape-btn" type="button" data-shape="sphere" aria-pressed="false">Sphere</button>
+                <button class="shape-btn" type="button" data-shape="box" aria-pressed="false">Box</button>
+                <button class="shape-btn active" type="button" data-shape="plane" aria-pressed="true">Plane</button>
             </div>
         </div>
 
-        <button class="btn-exp" onclick="download()">DOWNLOAD SEAMLESS MAP</button>
+        <button class="btn-exp" type="button" disabled>DOWNLOAD SEAMLESS MAP</button>
     </aside>
 
     <main class="viewport">
@@ -98,7 +98,8 @@
             <canvas id="main-canvas"></canvas>
         </div>
         <div class="canvas-container" id="three-container">
-            <div class="panel-label">3D PREVIEW (REAL-TIME)</div>
+            <div class="panel-label">3D PREVIEW</div>
+            <p id="preview-status" role="status" hidden></p>
         </div>
     </main>
 

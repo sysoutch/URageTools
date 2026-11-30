@@ -1,26 +1,41 @@
 const canvas = document.getElementById('main-canvas');
 const ctx = canvas.getContext('2d');
+const container = document.getElementById('three-container');
+const shapeButtons = document.querySelectorAll('.shape-btn');
+const exportButton = document.querySelector('.btn-exp');
+const tileScale = document.getElementById('tile-scale');
 let fullResImg = null;
+let THREE;
 let scene, camera, renderer, mesh, material, texture;
-let threeReady = false;
+let selectedShape = 'plane';
 
 if (window.registerDashboardThemeSync) window.registerDashboardThemeSync();
 
-function init3D() {
-    if (typeof THREE === 'undefined') {
-        const container = document.getElementById('three-container');
-        if (container) container.setAttribute('data-preview-state', '2d-only');
+async function init3D() {
+    try {
+        THREE = await import('../../shared/libs/three-0.170.0/build/three.module.min.js');
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch {
+        const status = document.getElementById('preview-status');
+        status.textContent = '3D preview is unavailable. You can still edit and download your texture.';
+        status.hidden = false;
+        shapeButtons.forEach(button => { button.disabled = true; });
         return;
     }
-    const container = document.getElementById('three-container');
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
-    renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     container.appendChild(renderer.domElement);
+    new ResizeObserver(([entry]) => {
+        const { width, height } = entry.contentRect;
+        if (!width || !height) return;
+        renderer.setSize(width, height);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+    }).observe(container);
 
-    material = new THREE.MeshStandardMaterial({ color: 0xffffff });
-    setShape('sphere');
+    material = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    setShape(selectedShape);
 
     const light = new THREE.DirectionalLight(0xffffff, 1);
     light.position.set(5, 5, 5);
@@ -33,40 +48,38 @@ function init3D() {
         if(mesh) mesh.rotation.y += 0.003;
         renderer.render(scene, camera);
     }
-    animate();
-    threeReady = true;
     updatePreviewTexture();
-}
-
-function loadOptionalThreePreview() {
-    if (typeof THREE !== 'undefined') {
-        init3D();
-        return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
-    script.async = true;
-    script.onload = init3D;
-    script.onerror = init3D;
-    document.head.appendChild(script);
+    animate();
 }
 
 function setShape(type) {
-    if (!threeReady || !scene || !material || typeof THREE === 'undefined') {
-        document.querySelectorAll('.shape-btn').forEach(b => b.classList.toggle('active', b.innerText.toLowerCase() === type));
-        return;
+    selectedShape = type;
+    shapeButtons.forEach(button => {
+        const selected = button.dataset.shape === type;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    });
+    if (!scene) return;
+    if (mesh) {
+        scene.remove(mesh);
+        mesh.geometry.dispose();
     }
-    if (mesh) scene.remove(mesh);
     let geo;
     if (type === 'sphere') geo = new THREE.SphereGeometry(1, 64, 64);
     else if (type === 'box') geo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
     else geo = new THREE.PlaneGeometry(2.5, 2.5);
     mesh = new THREE.Mesh(geo, material);
     scene.add(mesh);
-    document.querySelectorAll('.shape-btn').forEach(b => b.classList.toggle('active', b.innerText.toLowerCase() === type));
 }
 
-document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', update));
+document.querySelectorAll('#mask-type, #softness, #jitter').forEach(el => el.addEventListener('input', update));
+tileScale.addEventListener('input', () => {
+    const scale = Number(tileScale.value);
+    document.getElementById('tile-val').textContent = `${scale}x${scale}`;
+    texture?.repeat.set(scale, scale);
+});
+shapeButtons.forEach(button => button.addEventListener('click', () => setShape(button.dataset.shape)));
+exportButton.addEventListener('click', download);
 
 function loadImageFile(file) {
     if (!file || !String(file.type || '').startsWith('image/')) return;
@@ -80,31 +93,36 @@ function loadImageFile(file) {
 }
 
 function updatePreviewTexture() {
-    if (!threeReady || !material || typeof THREE === 'undefined') return;
-    const scale = parseInt(document.getElementById('tile-scale').value) || 2;
-    if(texture) texture.dispose();
-    texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(scale, scale);
-    material.map = texture;
-    material.needsUpdate = true;
+    if (!material || !fullResImg) return;
+    if (!texture) {
+        texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.setScalar(Number(tileScale.value));
+        material.map = texture;
+        material.needsUpdate = true;
+    }
+    texture.needsUpdate = true;
 }
 
 function update() {
-    if (!fullResImg) return;
     const maskType = document.getElementById('mask-type').value;
     const soft = parseInt(document.getElementById('softness').value);
     const jit = parseInt(document.getElementById('jitter').value);
-    const scale = parseInt(document.getElementById('tile-scale').value);
 
     document.getElementById('soft-val').innerText = soft + 'px';
     document.getElementById('jit-val').innerText = jit + '%';
-    document.getElementById('tile-val').innerText = `${scale}x${scale}`;
 
+    if (!fullResImg) return;
+    exportButton.disabled = false;
     const w = fullResImg.width;
     const h = fullResImg.height;
-    canvas.width = w;
-    canvas.height = h;
+    if (canvas.width !== w || canvas.height !== h) {
+        texture?.dispose();
+        texture = null;
+        canvas.width = w;
+        canvas.height = h;
+    }
 
     ctx.clearRect(0, 0, w, h);
 
@@ -123,6 +141,10 @@ function update() {
         ctx.drawImage(fullResImg, w/2, 0, w/2, h/2, 0, h/2, w/2, h/2);
         ctx.drawImage(fullResImg, 0, 0, w/2, h/2, w/2, h/2, w/2, h/2);
 
+        if (soft === 0) {
+            updatePreviewTexture();
+            return;
+        }
         const mask = document.createElement('canvas');
         mask.width = w; mask.height = h;
         const mCtx = mask.getContext('2d');
@@ -212,4 +234,4 @@ window.addEventListener('message', event => {
 });
 
 document.getElementById('img-upload').onchange = (e) => loadImageFile(e.target.files[0]);
-window.addEventListener('load', loadOptionalThreePreview);
+init3D();

@@ -141,6 +141,7 @@
       border: 1px solid var(--line);
       box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04), 0 18px 40px rgba(0,0,0,0.35);
       cursor: crosshair;
+      touch-action: none;
     }
 
     #paintCanvas.hidden {
@@ -253,16 +254,16 @@
       body { overflow: auto; }
       #app { padding: 8px; gap: 8px; grid-template-columns: 1fr; height: auto; }
       #app > aside:first-child, #app > aside:last-child { max-height: none; overflow: visible; }
-      .workspace { min-height: 62dvh; }
-      .tabs { overflow-x: auto; padding: 8px; }
-      .tab { flex: 0 0 auto; padding: 8px 12px; }
-      #paintWrap { min-height: 52dvh; padding: 10px; }
-      #paintCanvas, #model3dView { width: min(88vw, 72dvh); height: min(88vw, 72dvh); }
+      .workspace { grid-row: 1; min-width: 0; }
+      body[data-dashboard-theme] #app .workspace > .panel.tabs { flex-wrap: nowrap !important; overflow-x: auto !important; padding: 8px; }
+      body[data-dashboard-theme] #app .workspace .tabs .tab { flex: 0 0 auto !important; padding: 8px 12px; white-space: nowrap; }
+      #paintWrap { min-height: 0; padding: 10px; }
+      #paintCanvas, #model3dView { width: min(100%, 65dvh); height: auto; aspect-ratio: 1; }
       #preview3d { height: min(56vw, 340px); min-height: 220px; }
       .maps { height: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
     }
     @media (max-width: 430px) {
-      .button-row, .maps { grid-template-columns: 1fr; }
+      .button-row { grid-template-columns: 1fr; }
       label { align-items: flex-start; flex-direction: column; }
       input[type="range"] { width: 100%; }
     }
@@ -341,7 +342,7 @@
 
       <div class="section">
         <label>Normal Strength <input id="normalStrength" type="range" min="1" max="120" value="45"></label>
-        <label>Height Scale <input id="heightScale" type="range" min="0" max="100" value="24"></label>
+        <label>Preview Relief <input id="heightScale" type="range" min="0" max="100" value="24"></label>
         <label>Roughness Preview <input id="roughnessScale" type="range" min="0" max="100" value="55"></label>
         <label>Light Rotation <input id="lightRot" type="range" min="0" max="628" value="90"></label>
 
@@ -356,7 +357,8 @@
         </div>
 
         <div class="section-divider">
-          <button id="importModel" class="primary" style="width:100%;">Import GLB / FBX Model</button>
+          <button id="importModel" class="primary" style="width:100%;">Import GLB / GLTF / FBX</button>
+          <p id="modelStatus" class="hint" role="status" hidden></p>
         </div>
 
         <div class="section-divider">
@@ -425,8 +427,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        "three": "../../shared/libs/three-0.170.0/build/three.module.min.js",
+        "three/addons/": "../../shared/libs/three-0.170.0/examples/jsm/"
       }
     }
   </script>
@@ -598,22 +600,19 @@
       roughness: 0.6,
       metalness: 0.05,
       normalScale: new THREE.Vector2(0.5, 0.5),
+      side: THREE.DoubleSide,
       emissive: new THREE.Color(0x111111),
       emissiveIntensity: 0.3
     });
 
     // State for imported model vs primitive mode
     let mesh = null;
-    let importedModel = false;
+    let modelRequest = 0;
 
     function setPreviewShape() {
-      if (mesh) {
-        scene.remove(mesh);
-        mesh.traverse(child => {
-          if (child.geometry) child.geometry.dispose();
-        });
-      }
-      importedModel = false;
+      releaseMesh();
+      modelRequest++;
+      $('modelStatus').hidden = true;
       $('uvPaintMode').checked = true;
       const shapeVal = $('shape').value;
 
@@ -649,209 +648,33 @@
         roughTex.needsUpdate = true;
       }
 
-      sharedMaterial.normalScale.set(+$('normalStrength').value / 45, +$('normalStrength').value / 45);
+      sharedMaterial.normalScale.setScalar(+$('heightScale').value / 24);
       sharedMaterial.roughness = clamp(+$('roughnessScale').value / 100, 0.02, 1);
-      sharedMaterial.needsUpdate = true;
-
-      if (mesh) {
-        mesh.traverse(child => {
-          if (child.isMesh && child.material) {
-
-            if (child.material.map) {
-              child.material.map.needsUpdate = true;
-            }
-
-            if (child.material.normalMap) {
-              child.material.normalMap.needsUpdate = true;
-            }
-
-            if (child.material.roughnessMap) {
-              child.material.roughnessMap.needsUpdate = true;
-            }
-
-            child.material.needsUpdate = true;
-          }
-        });
-      }
     }
 
-    // Extract a Three.js texture to our SIZE x SIZE RGBA array
-    function textureToRGBA(texture) {
-      if (!texture || !texture.image) return null;
-      const img = texture.image;
-      const c = document.createElement('canvas');
-      // Use the texture's actual dimensions, but cap at SIZE
-      const w = Math.min(img.width, SIZE);
-      const h = Math.min(img.height, SIZE);
-      c.width = w;
-      c.height = h;
-      const ctx = c.getContext('2d');
-
-      if (img instanceof HTMLVideoElement) {
-        ctx.drawImage(img, 0, 0, w, h);
-      } else {
-        ctx.drawImage(img, 0, 0, w, h);
-      }
-      return ctx.getImageData(0, 0, w, h);
+    function releaseMesh() {
+      if (!mesh) return;
+      scene.remove(mesh);
+      mesh.traverse(child => child.geometry?.dispose());
     }
 
-    // Extract texture from a material by common property names
-    function extractTextureFromMaterial(mat, propNames) {
-      for (const name of propNames) {
-        const tex = mat[name];
-        if (tex && tex.isTexture && tex.image) {
-          return tex;
-        }
-      }
-      return null;
-    }
-
-    // Load a Three.js texture into our internal arrays at SIZE x SIZE
-    function loadTextureToArray(texture, targetArray, isRGBA = true, sRGB = false) {
-      if (!texture) return false;
-      const img = texture.image;
-      if (!img) return false;
-
-      const c = document.createElement('canvas');
-      c.width = SIZE;
-      c.height = SIZE;
-      const ctx = c.getContext('2d');
-      ctx.drawImage(img, 0, 0, SIZE, SIZE);
-      const imageData = ctx.getImageData(0, 0, SIZE, SIZE);
-
-      if (isRGBA && targetArray === albedoRGBA) {
-        albedoRGBA.set(imageData.data);
-        return true;
-      } else if (targetArray === normalRGBA) {
-        // Convert normal map: texture values in [0,255] → normalized [-1,1] → our RGBA
-        const src = imageData.data;
-        for (let i = 0; i < SIZE * SIZE; i++) {
-          const j = i * 4;
-          const nx = (src[j] / 255) * 2 - 1;
-          const ny = (src[j+1] / 255) * 2 - 1;
-          const nz = (src[j+2] / 255) * 2 - 1;
-          normalRGBA[j] = Math.round((nx + 1) / 2 * 255);
-          normalRGBA[j+1] = Math.round((ny + 1) / 2 * 255);
-          normalRGBA[j+2] = Math.round((nz + 1) / 2 * 255);
-          normalRGBA[j+3] = 255;
-        }
-        return true;
-      } else if (targetArray === heightMap) {
-        const src = imageData.data;
-        for (let i = 0; i < SIZE * SIZE; i++) {
-          heightMap[i] = Math.round((src[i*4] + src[i*4+1] + src[i*4+2]) / 3);
-        }
-        return true;
-      } else if (targetArray === roughness) {
-        const src = imageData.data;
-        for (let i = 0; i < SIZE * SIZE; i++) {
-          // For roughness, use the red channel or luminance
-          roughness[i] = Math.round((src[i*4] + src[i*4+1] + src[i*4+2]) / 3);
-        }
-        return true;
-      }
-      return false;
-    }
-
-    // Process an imported model: extract textures and apply them to our paint system
-    let albedoFoundInModel = false;
-
-    function processImportedModel(model) {
-      let albedoFound = false;
-      let normalFound = false;
-      let roughnessFound = false;
-
-      // Traverse all meshes in the model to find textures
+    function readModelAlbedo(model) {
+      let texture;
       model.traverse(child => {
-        if (!child.isMesh || !child.material) return;
-
-        const mat = child.material;
-
-        // Try to extract albedo/diffuse texture
-        if (!albedoFound && (mat.map || mat.diffuseMap || mat.color)) {
-          const tex = mat.map || mat.diffuseMap;
-          if (tex && tex.isTexture && tex.image) {
-            if (loadTextureToArray(tex, albedoRGBA, true, true)) {
-              albedoFound = true;
-              albedoFoundInModel = true;
-            }
-          }
-        }
-
-        // Try to extract normal map texture
-        if (!normalFound && mat.normalMap) {
-          const tex = mat.normalMap;
-          if (tex && tex.isTexture && tex.image) {
-            loadTextureToArray(tex, normalRGBA, true, false);
-            normalFound = true;
-          }
-        }
-
-        // Try to extract roughness/metallic/ao textures
-        if (!roughnessFound) {
-          const tex = mat.roughnessMap || mat.metalnessMap || mat.aoMap;
-          if (tex && tex.isTexture && tex.image) {
-            loadTextureToArray(tex, roughness, false, false);
-            roughnessFound = true;
-          }
-        }
+        if (texture || !child.isMesh) return;
+        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        texture = materials.find(material => material?.map?.image?.width)?.map;
       });
-
-      // If we found textures, update everything
-      if (albedoFound || normalFound || roughnessFound) {
-        dirty = true;
+      if (!texture) return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = SIZE;
+      const ctx = canvas.getContext('2d');
+      if (texture.flipY) {
+        ctx.translate(0, SIZE);
+        ctx.scale(1, -1);
       }
-
-      // If no albedo was found in the model, generate from a default gray
-      if (!albedoFound) {
-        for (let i = 0; i < SIZE * SIZE; i++) {
-          const j = i * 4;
-          albedoRGBA[j] = 184; albedoRGBA[j+1] = 184; albedoRGBA[j+2] = 184; albedoRGBA[j+3] = 255;
-        }
-      }
-
-      // Reset the flag after processing
-      const hadAlbedo = albedoFoundInModel;
-
-      // If no normal was found, generate from height (which may be generated from albedo)
-      if (!normalFound && !heightFoundFromModel) {
-        generateNormal();
-      }
-
-      // Restore flag for applyTexturesToModel
-      albedoFoundInModel = hadAlbedo;
-
-      // If no roughness was found, generate from albedo luminance
-      if (!roughnessFound) {
-        generateRoughnessFromAlbedo();
-      }
-
-      updateThreeTextures();
-    }
-
-    let heightFoundFromModel = false;
-
-    function applyTexturesToModel(object) {
-
-      object.traverse(child => {
-
-        if (!child.isMesh) return;
-
-        // FIX BROKEN NORMALS
-        if (child.geometry) {
-
-          child.geometry.computeVertexNormals();
-
-          child.geometry.normalizeNormals();
-
-          child.geometry.attributes.normal.needsUpdate = true;
-        }
-
-        child.material = new THREE.MeshNormalMaterial();
-
-        child.frustumCulled = false;
-      });
-
+      ctx.drawImage(texture.image, 0, 0, SIZE, SIZE);
+      return ctx.getImageData(0, 0, SIZE, SIZE);
     }
 
     let view = 'albedo';
@@ -934,18 +757,20 @@
     }
 
     paintCanvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
       drawing = true;
       paintCanvas.setPointerCapture(e.pointerId);
       last = pointerPos(e);
       paintAt(last.x, last.y);
     });
     paintCanvas.addEventListener('pointermove', e => {
-      if (!drawing) return;
+      if (!e.isPrimary || !drawing) return;
       const p = pointerPos(e);
       drawLine(last, p);
       last = p;
     });
     window.addEventListener('pointerup', () => drawing = false);
+    window.addEventListener('pointercancel', () => drawing = false);
 
     function resizeUVOverlay() {
       const rect = preview.getBoundingClientRect();
@@ -993,7 +818,7 @@
         if (uv) {
           return {
             x: clamp(Math.floor(uv.x * SIZE), 0, SIZE - 1),
-            y: clamp(SIZE - Math.floor(uv.y * SIZE) - 1, 0, SIZE - 1)
+            y: clamp(Math.floor(uv.y * SIZE), 0, SIZE - 1)
           };
         }
       }
@@ -1045,6 +870,11 @@
     });
 
     window.addEventListener('pointerup', () => {
+      drawing = false;
+      last3DPoint = null;
+      isPaintingInModelTab = false;
+    });
+    renderer3d.domElement.addEventListener('pointercancel', () => {
       drawing = false;
       last3DPoint = null;
       isPaintingInModelTab = false;
@@ -1390,159 +1220,84 @@
 
     $('importModel').addEventListener('click', () => $('modelFile').click());
 
-    function loadModel(file) {
-
+    async function loadModel(file) {
+      const request = ++modelRequest;
+      const status = $('modelStatus');
       const ext = file.name.split('.').pop().toLowerCase();
-
+      const loader = ext === 'fbx' ? fbxLoader : gltfLoader;
       const url = URL.createObjectURL(file);
+      status.hidden = false;
+      status.textContent = 'Loading ' + file.name + '?';
 
-      const onLoad = (result) => {
-
-        // REMOVE OLD MODEL
-        if (mesh) {
-
-          scene.remove(mesh);
-
-          mesh.traverse(child => {
-
-            if (child.geometry) {
-              child.geometry.dispose();
-            }
-
-          });
-
-        }
-
-        let model;
-
-        if (ext === 'fbx') {
-          model = result;
-        } else {
-          model = result.scene;
-        }
-
-        // FORCE SAFE MATERIALS + FIX NORMALS
+      let model;
+      let installed = false;
+      const sourceMaterials = new Set();
+      const sourceTextures = new Set();
+      try {
+        const result = await loader.loadAsync(url);
+        model = ext === 'fbx' ? result : result.scene;
+        let meshCount = 0;
+        let hasUVs = false;
         model.traverse(child => {
-
           if (!child.isMesh) return;
-
-          // FIX GEOMETRY NORMALS
-          if (child.geometry) {
-
-            child.geometry.computeVertexNormals();
-
-            child.geometry.normalizeNormals();
-
-            if (child.geometry.attributes.normal) {
-              child.geometry.attributes.normal.needsUpdate = true;
+          meshCount++;
+          hasUVs ||= child.geometry.hasAttribute('uv');
+          for (const material of [child.material].flat()) {
+            if (!material) continue;
+            sourceMaterials.add(material);
+            for (const value of Object.values(material)) {
+              if (value?.isTexture) sourceTextures.add(value);
             }
-
           }
-
-          // SIMPLE DEBUG MATERIAL
-          child.material = new THREE.MeshStandardMaterial({
-
-            color: 0xcccccc,
-
-            roughness: 0.8,
-
-            metalness: 0.0,
-
-            side: THREE.DoubleSide
-
-          });
-
-          child.castShadow = false;
-
-          child.receiveShadow = false;
-
-          child.frustumCulled = false;
-
         });
+        if (request !== modelRequest) return;
+        if (!meshCount) throw new Error('Model has no mesh');
+        const bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
+        const maxDimension = Math.max(size.x, size.y, size.z);
+        if (!Number.isFinite(maxDimension) || maxDimension <= 0) throw new Error('Model has invalid dimensions');
 
-        // SAFE BOUNDS
-        const box = new THREE.Box3().setFromObject(model);
-
-        const size = box.getSize(new THREE.Vector3());
-
-        const center = box.getCenter(new THREE.Vector3());
-
-        let maxDim = Math.max(size.x, size.y, size.z);
-
-        // SAFETY
-        if (!isFinite(maxDim) || maxDim <= 0.00001) {
-          maxDim = 1;
+        let albedo = null;
+        try {
+          albedo = readModelAlbedo(model);
+        } catch {
+          // Geometry can still be painted when the embedded image cannot be read.
         }
+        model.traverse(child => {
+          if (!child.isMesh) return;
+          if (!child.geometry.hasAttribute('normal')) child.geometry.computeVertexNormals();
+          child.material = sharedMaterial;
+        });
+        model.position.sub(bounds.getCenter(new THREE.Vector3()));
+        const group = new THREE.Group();
+        group.add(model);
+        group.scale.setScalar(2 / maxDimension);
 
-        // SAFE SCALE
-        const scale = 2 / maxDim;
+        releaseMesh();
+        mesh = group;
+        scene.add(mesh);
+        installed = true;
+        if (albedo) applyImportedAlbedoImageData(albedo, { alwaysGenerateDerivedMaps: true });
 
-        model.scale.set(scale, scale, scale);
-
-        // CENTER MODEL
-        model.position.set(
-          -center.x * scale,
-          -center.y * scale,
-          -center.z * scale
-        );
-
-        // ADD TO SCENE
-        mesh = model;
-
-        importedModel = true;
-
-        scene.add(model);
-
-        // CAMERA RESET
-        camera.position.set(0, 2, 12);
-
-        camera.lookAt(0, 0, 0);
-
+        camera.position.set(0, 1.4, 3.8);
+        camera3d.position.copy(camera.position);
         controls.target.set(0, 0, 0);
-
-        controls.update();
-
-        camera3d.position.set(0, 2, 12);
-
-        camera3d.lookAt(0, 0, 0);
-
         controls3d.target.set(0, 0, 0);
-
+        controls.update();
         controls3d.update();
-
-        // FORCE RENDER
-        renderer.render(scene, camera);
-
-        renderer3d.render(scene, camera3d);
-
-        URL.revokeObjectURL(url);
-
+        updateUVOverlayPointerEvents();
         dirty = true;
-
-      };
-
-      const onError = (err) => {
-
-        console.error('MODEL LOAD ERROR:', err);
-
+        status.textContent = hasUVs ? 'Loaded ' + file.name : 'Loaded ' + file.name + '. Add UVs to paint on this model.';
+      } catch {
+        if (request === modelRequest) {
+          status.textContent = 'Could not open ' + file.name + '. Try a self-contained GLB, GLTF or FBX with a mesh.';
+        }
+      } finally {
         URL.revokeObjectURL(url);
-
-      };
-
-      if (ext === 'fbx') {
-
-        fbxLoader.load(url, onLoad, undefined, onError);
-
-      } else if (ext === 'glb' || ext === 'gltf') {
-
-        gltfLoader.load(url, onLoad, undefined, onError);
-
-      } else {
-
-        console.error('Unsupported file format:', ext);
-
+        if (!installed) model?.traverse(child => child.geometry?.dispose());
+        sourceMaterials.forEach(material => material.dispose());
+        sourceTextures.forEach(texture => texture.dispose());
       }
-
     }
 
     $('sourceImageFile').addEventListener('change', e => {

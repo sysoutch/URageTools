@@ -3,7 +3,7 @@ import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
     import { TGALoader } from 'three/addons/loaders/TGALoader.js';
-    import JSZip from 'jszip';
+    import { strFromU8, strToU8, unzip, zip } from 'three/addons/libs/fflate.module.js';
 
     const __originalWarn = console.warn.bind(console);
     console.warn = (...args) => {
@@ -237,19 +237,18 @@ import * as THREE from 'three';
       if (!shouldZip) return patchedMain;
 
       // Multi-file upload: zip everything, replacing the main FBX with the patched copy.
-      const zip = new JSZip();
+      const entries = Object.create(null);
 
       for (const file of state.selectedFiles) {
-        const isMain = file === originalMain || file.name === originalMain.name;
+        const isMain = file === originalMain;
         const fileToAdd = isMain ? patchedMain : file;
         const originalPath = file.webkitRelativePath || file.name;
         const path = isMain ? originalPath.replace(/[^/\\]+$/, patchedMain.name) : originalPath;
-        zip.file(path, fileToAdd);
+        entries[path.replaceAll('\\', '/')] = new Uint8Array(await fileToAdd.arrayBuffer());
       }
 
       if (patchedMain !== originalMain) {
-        zip.file(
-          'README_TEXTURE_PATCH.txt',
+        entries['README_TEXTURE_PATCH.txt'] = strToU8(
           `This upload includes a patched FBX because the original embedded texture references ended in .fbm.\n` +
           `Patch target extension: ${getEmbeddedTextureExtensionHint()}\n` +
           `Original FBX: ${originalMain.name}\n` +
@@ -258,8 +257,10 @@ import * as THREE from 'three';
       }
 
       const base = originalMain.name.replace(/\.[^.]+$/, '');
-      const blob = await zip.generateAsync({ type: 'blob' });
-      return new File([blob], `${base}_with_textures.zip`, { type: 'application/zip' });
+      const bytes = await new Promise((resolve, reject) => {
+        zip(entries, { level: 0 }, (error, result) => error ? reject(error) : resolve(result));
+      });
+      return new File([bytes], `${base}_with_textures.zip`, { type: 'application/zip' });
     }
 
     async function selectModelFiles(files, options = {}) {
@@ -477,7 +478,14 @@ import * as THREE from 'three';
         setStatus(status);
         return { ok: false, status };
       }
-      const file = await makeUploadFile();
+      let file;
+      try {
+        file = await makeUploadFile();
+      } catch (error) {
+        const status = `Could not package the selected files: ${error.message}`;
+        setStatus(status);
+        return { ok: false, status };
+      }
       if (!file) {
         const status = 'Choose or drop a model first.';
         setStatus(status);
@@ -1158,13 +1166,16 @@ import * as THREE from 'three';
       }
 
       async function loadZipFromBlob(blob, name) {
-        const zip = await JSZip.loadAsync(blob);
-        const files = Object.values(zip.files).filter(f => !f.dir);
-        const glb = files.find(f => f.name.toLowerCase().endsWith('.glb'));
-        const gltf = files.find(f => f.name.toLowerCase().endsWith('.gltf'));
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const archive = await new Promise((resolve, reject) => {
+          unzip(bytes, { filter: entry => !entry.name.endsWith('/') }, (error, result) => error ? reject(error) : resolve(result));
+        });
+        const files = Object.keys(archive);
+        const glb = files.find(file => file.toLowerCase().endsWith('.glb'));
+        const gltf = files.find(file => file.toLowerCase().endsWith('.gltf'));
 
         if (glb) {
-          const url = URL.createObjectURL(await glb.async('blob'));
+          const url = URL.createObjectURL(new Blob([archive[glb]]));
           modelUrls.push(url);
           return loadGltfUrl(url, name);
         }
@@ -1172,21 +1183,23 @@ import * as THREE from 'three';
 
         const map = new Map();
         for (const entry of files) {
-          const url = URL.createObjectURL(await entry.async('blob'));
+          const url = URL.createObjectURL(new Blob([archive[entry]]));
           modelUrls.push(url);
-          map.set(entry.name, url);
-          map.set(entry.name.split('/').pop(), url);
+          const path = entry.replaceAll('\\', '/');
+          map.set(path, url);
+          map.set(path.split('/').pop(), url);
         }
 
-        const base = gltf.name.slice(0, gltf.name.lastIndexOf('/') + 1);
+        const path = gltf.replaceAll('\\', '/');
+        const base = path.slice(0, path.lastIndexOf('/') + 1);
         const manager = new THREE.LoadingManager();
         manager.setURLModifier(raw => {
           const clean = normalizeAssetPath(raw);
-          return map.get(clean) || map.get(base + clean) || map.get(clean.split('/').pop()) || raw;
+          return map.get(base + clean) || map.get(clean) || map.get(clean.split('/').pop()) || raw;
         });
 
         const loader = new GLTFLoader(manager);
-        const text = await gltf.async('text');
+        const text = strFromU8(archive[gltf]);
         await new Promise((resolve, reject) => {
           loader.parse(text, '', parsed => {
             disposeModel();
