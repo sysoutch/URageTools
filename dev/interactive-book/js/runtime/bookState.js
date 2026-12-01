@@ -2,9 +2,9 @@ export function registerBookStateModule(app) {
     const { els, state, basePages, bookSkins, maxSealIntegrity, pageWidth, pageHeight, margin } = app;
     const storageKey = 'interactive-book-state-v2';
 
-    function getDisplayFileName(value, fallback = 'Book Page') {
+    function getSourceFileName(value) {
         const raw = String(value || '').trim();
-        if (!raw) return fallback;
+        if (!raw) return '';
         let candidate;
         try {
             const url = new URL(raw, window.location.href);
@@ -22,6 +22,11 @@ export function registerBookStateModule(app) {
         try {
             candidate = decodeURIComponent(candidate);
         } catch {}
+        return candidate.split(/[\\/]/).pop();
+    }
+
+    function getDisplayFileName(value, fallback = 'Book Page') {
+        const candidate = getSourceFileName(value);
         const lastDot = candidate.lastIndexOf('.');
         let name = candidate;
         let ext = '';
@@ -127,7 +132,8 @@ export function registerBookStateModule(app) {
         return {
             id: String(page.id || crypto.randomUUID()),
             image: String(page.image || '').trim(),
-            name: getDisplayFileName(page.name || page.image, 'Book Page'),
+            name: String(page.name || getDisplayFileName(page.image)),
+            resourceFileName: page.resourceFileName || getSourceFileName(page.image),
             text: String(page.text || '').trim(),
             sourceKind: String(page.sourceKind || 'dashboard'),
             mediaKind: String(page.mediaKind || inferMediaKind(page)),
@@ -478,7 +484,8 @@ export function registerBookStateModule(app) {
         return {
             id: String(input.id || crypto.randomUUID()),
             image: String(input.image || '').trim(),
-            name: getDisplayFileName(input.name || input.image, fallbackName),
+            name: input.resourceFileName ? String(input.name || fallbackName) : getDisplayFileName(input.name || input.image, fallbackName),
+            resourceFileName: input.resourceFileName || getSourceFileName(input.name || input.image),
             text: String(input.text || '').trim(),
             sourceKind: String(input.sourceKind || 'upload'),
             mediaKind,
@@ -828,17 +835,13 @@ export function registerBookStateModule(app) {
         renderDashboardMedia();
     }
 
-    // On the public website there is no dashboard media API. The startup
-    // refresh stays quiet there; only an explicit Refresh reports failures.
-    async function refreshDashboardMedia(options = {}) {
-        const quiet = options.quiet === true;
-        if (!quiet) setStatus('Refreshing image pools and recent generated images...');
+    async function refreshDashboardMedia() {
+        setStatus('Refreshing image pools and recent generated images...');
         try {
             await Promise.all([loadImagePools(), loadRecentGeneratedImages()]);
-            if (!quiet) setStatus('Dashboard media refreshed.');
-        } catch (error) {
-            if (quiet) return;
-            setStatus(`Dashboard media is only available inside the URage Now dashboard (${error?.message || 'unknown error'}).`);
+            setStatus('Dashboard media refreshed.');
+        } catch {
+            setStatus('Could not load the URage Now image library. You can still upload images from your device.');
         }
     }
 
@@ -1053,7 +1056,7 @@ export function registerBookStateModule(app) {
         els.mediaTray.classList.toggle('hidden', open !== true);
         if (open === true) {
             if (!els.mediaTray.style.left || els.mediaTray.style.left === 'auto') resetMediaTrayPosition();
-            void refreshDashboardMedia();
+            populatePoolSelect();
         }
     }
 
@@ -1155,7 +1158,7 @@ export function registerBookStateModule(app) {
         const folder = `${bookName}Pages`;
         const skinName = { inferno: 'Inferno', tide: 'Tide', royal: 'Royal', album: 'Album' }[state.bookStyle] || 'Inferno';
         const pages = (book.dynamicPages || []).map((page, index) => {
-            const fileName = getDisplayFileName(page.name || page.image, `page-${index + 1}`);
+            const fileName = page.resourceFileName || getSourceFileName(page.image) || getSourceFileName(page.name) || `page-${index + 1}`;
             const stem = fileName.replace(/\.[^.]+$/, '');
             return {
                 id: String(page.id || `page${index + 1}`),

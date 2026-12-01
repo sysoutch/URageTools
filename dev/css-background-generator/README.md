@@ -2,21 +2,17 @@
 
 ![Thumbnail](thumbnail.png)
 
-A tool for creating beautiful and customizable CSS background styles with gradients, patterns, and effects.
+Create a CSS gradient with optional motion and translucent glass.
 
 ## Features
 
-- **Gradient Generator**: Create linear and radial gradients with multiple color stops
-- **Pattern Library**: Choose from various pre-designed background patterns
-- **Texture Effects**: Add textures like noise, canvas, or fabric to backgrounds
-- **Customizable Properties**: Adjust opacity, size, position, and repeat settings
-- **Real-time Preview**: See changes instantly as you adjust parameters
-- **CSS Code Export**: Generate clean, copy-paste ready CSS code
-- **Responsive Design**: Backgrounds adapt to different screen sizes
+- Linear, radial, and conic gradients with two editable colors.
+- Pulse, bounce, rotate, and slide animations with adjustable timing.
+- Glass tint and backdrop blur with a live preview.
+- Copy or download a stylesheet with the class and any selected keyframes.
 
 ## How to Use
 
-1. Select a background type (gradient, pattern, or texture)
-2. Customize the properties using the control panel
-3. Preview your background in real-time
-4. Copy the generated CSS code to use in your projects
+1. Select a gradient type and set its colors and direction.
+2. Enable motion or glass to preview the effect.
+3. Copy or download the CSS and apply the `.generated-background` class to your element.

@@ -29,26 +29,29 @@ body, html {
 }
 
 /* --- 2. MAIN LAYOUT GRID --- */
-.app-container {
+.builder-layout {
     display: grid;
     grid-template-areas: 
         "header header header" 
         "sidebar-left canvas sidebar-right";
-    grid-template-columns: 260px 1fr 280px;
-    grid-template-rows: 60px 1fr;
-    height: 100vh;
+    grid-template-columns: clamp(190px, 18vw, 260px) minmax(0, 1fr) clamp(210px, 20vw, 280px);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
     transition: grid-template-columns 0.3s ease; /* For smooth Preview transition */
 }
 
 /* --- 3. HEADER & LOGO --- */
-.app-header {
+.builder-toolbar {
     grid-area: header; 
     background: var(--panel-bg); 
     border-bottom: 1px solid var(--border);
     display: flex; 
     align-items: center; 
     justify-content: space-between; 
-    padding: 0 20px; 
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 56px;
+    padding: 8px 14px;
     z-index: 100;
 }
 
@@ -95,10 +98,11 @@ body, html {
 .gjs-two-color { color: var(--text-dim) !important; }
 .gjs-three-bg { background-color: var(--accent) !important; }
 .gjs-four-color, .gjs-four-color-h:hover { color: var(--accent) !important; }
-.gjs-cv-canvas { grid-area: canvas; background: color-mix(in srgb, var(--bg-dark) 88%, black 12%); }
+#gjs { grid-area: canvas; min-width: 0; min-height: 0; }
+.gjs-cv-canvas { background: color-mix(in srgb, var(--bg-dark) 88%, black 12%); }
 
 /* --- 6. BUTTON STYLES --- */
-.btn-group { display: flex; gap: 8px; }
+.btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn { 
     padding: 8px 14px; 
     border-radius: 8px; 
@@ -229,20 +233,20 @@ body, html {
         overflow-y: auto;
     }
 
-    body[data-dashboard-theme] .app-container {
+    body[data-dashboard-theme] .builder-layout {
         grid-template-areas:
             "header"
-            "sidebar-left"
             "canvas"
+            "sidebar-left"
             "sidebar-right";
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto minmax(420px, 1fr) auto;
+        grid-template-rows: auto minmax(340px, 62dvh) auto auto;
         min-width: 0;
         height: auto;
         min-height: 100vh;
     }
 
-    body[data-dashboard-theme] .app-header {
+    body[data-dashboard-theme] .builder-toolbar {
         width: 100%;
         min-width: 0;
         height: auto;
@@ -275,13 +279,40 @@ body, html {
     }
 
     body[data-dashboard-theme] .gjs-cv-canvas {
-        min-height: 420px;
+        min-height: 0;
         width: 100%;
         min-width: 0;
     }
 }
 
 /* --- 10. IMPORT HTML DIV --- */
+.builder-layout.is-previewing {
+    grid-template-areas: "header" "canvas";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+}
+.builder-layout.is-previewing > aside { display: none; }
+body[data-dashboard-theme] .builder-layout.is-previewing {
+    grid-template-areas: "header" "canvas";
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+#builder-status {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 1100;
+    max-width: min(420px, calc(100% - 24px));
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-strong);
+    color: var(--text-main);
+    pointer-events: none;
+}
+
 .import-html-div {
     position: fixed;
     top: 50%;
@@ -291,9 +322,8 @@ body, html {
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 20px;
-    width: 400px;
+    width: min(400px, calc(100% - 24px));
     z-index: 1000;
-    display: none;
 }
 .import-html-div .panel-header {
     display: flex;

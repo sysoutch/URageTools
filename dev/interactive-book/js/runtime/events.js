@@ -14,6 +14,7 @@ export function registerEventModule(app) {
                 id: crypto.randomUUID(),
                 image: objectUrl,
                 name: file.name || 'Uploaded Page',
+                resourceFileName: file.name,
                 sourceKind: app.inferMediaKind({ type: file.type, name: file.name }) === 'video' ? 'video-upload' : 'upload',
                 type: file.type
             });
@@ -452,7 +453,6 @@ export function registerEventModule(app) {
         bindEvents();
         app.requestBookRender();
         await app.initBook();
-        await app.refreshDashboardMedia({ quiet: true });
     }
 
     Object.assign(app, {

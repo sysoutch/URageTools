@@ -2174,7 +2174,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
       const [poolsResponse, recentResponse] = await Promise.all([fetch("/api/image-pools"), fetch("/api/image-history")]);
       if (!poolsResponse.ok || !recentResponse.ok) throw new Error("Dashboard media APIs failed.");
       applyDashboardMediaPayload({ pools: await poolsResponse.json(), recentImages: (await recentResponse.json()).slice(0, 24) }); setStatus("Dashboard media refreshed.");
-    } catch (error) { setStatus("Dashboard media refresh failed: " + (error && error.message || "Unknown error")); }
+    } catch { setStatus("Could not load the URage Now image library. You can still import a local spritesheet."); }
   }
 
   function setMediaTrayTab(tab) {
@@ -2186,7 +2186,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   function setMediaTrayOpen(open, tab) {
     if (tab) setMediaTrayTab(tab);
     els.floatingMediaTray.classList.toggle("hidden", open !== true);
-    if (open === true) void refreshDashboardMedia();
+    if (open === true) populatePoolSelect();
   }
 
   function setTrayPosition(left, top) { els.floatingMediaTray.style.left = left + "px"; els.floatingMediaTray.style.top = top + "px"; els.floatingMediaTray.style.right = "auto"; }
@@ -2652,7 +2652,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     if (els.brushMirrorYInput) els.brushMirrorYInput.checked = state.brushMirrorY;
     if (els.gridModeSelect) els.gridModeSelect.value = state.gridMode;
     setPaintSourceMode(state.paintOptions.sourceMode);
-    setStatus("Load a spritesheet, select a tile, then paint the map."); refreshDashboardMedia();
+    setStatus("Load a spritesheet, select a tile, then paint the map.");
   }
 
   init();

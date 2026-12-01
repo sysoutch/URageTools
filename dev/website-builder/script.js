@@ -1,9 +1,62 @@
-let siteConfig = {
+const siteSettingsKey = 'urage:website-builder:settings';
+const savedTemplatesKey = 'urage:website-builder:templates';
+const localStyles = [
+    'vendor/fontawesome-6.4.0/css/all.min.css',
+    'vendor/tailwindcss-2.2.19/dist/tailwind.min.css'
+];
+const exportFiles = [
+    ...localStyles,
+    'vendor/tailwindcss-2.2.19/LICENSE',
+    'vendor/fontawesome-6.4.0/LICENSE.txt',
+    'vendor/fontawesome-6.4.0/webfonts/fa-brands-400.woff2',
+    'vendor/fontawesome-6.4.0/webfonts/fa-regular-400.woff2',
+    'vendor/fontawesome-6.4.0/webfonts/fa-solid-900.woff2',
+    'vendor/fontawesome-6.4.0/webfonts/fa-v4compatibility.woff2'
+];
+const exportStyles = [
+    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
+    'https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css'
+];
+const siteConfig = {
     title: 'My Project',
     desc: 'Built with StudioHTML5',
     gaId: '',
-    darkMode: false
+    darkMode: false,
+    javascript: '',
+    ...loadLocalRecord(siteSettingsKey)
 };
+const savedTemplates = loadLocalRecord(savedTemplatesKey);
+
+function loadLocalRecord(key) {
+    try {
+        const record = JSON.parse(localStorage.getItem(key));
+        return record && typeof record === 'object' && !Array.isArray(record) ? record : {};
+    } catch {
+        return {};
+    }
+}
+
+function showStatus(message) {
+    const status = document.getElementById('builder-status');
+    status.textContent = message;
+    status.hidden = !message;
+}
+
+function saveLocalRecord(key, value) {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+    } catch {
+        showStatus('Browser storage is unavailable. Changes saved in this window will be lost on reload.');
+        return false;
+    }
+}
+
+function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+}
 
 if (window.registerDashboardThemeSync) window.registerDashboardThemeSync();
 
@@ -11,6 +64,8 @@ const editor = grapesjs.init({
     container: '#gjs',
     height: '100%',
     fromElement: true,
+    telemetry: false,
+    cssIcons: '',
     storageManager: { type: 'local', autosave: true },
     blockManager: { appendTo: '#blocks' },
     layerManager: { appendTo: '#layers-container' },
@@ -27,57 +82,25 @@ const editor = grapesjs.init({
     },
     plugins: ['gjs-blocks-basic'],
     canvas: {
-        styles: [
-            'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
-            'https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css'
-        ]
+        styles: localStyles.map(path => new URL(path, document.baseURI).href)
     }
 });
 
 // Add JavaScript trait for elements
 editor.TraitManager.addType('javascript', {
-    createInput({ trait }) {
+    createInput({ component }) {
         const input = document.createElement('textarea');
         input.className = 'trait-input';
         input.placeholder = 'Enter JavaScript code. (e.g., alert("Hello!");)';
         input.style.width = '100%';
         input.style.height = '100px';
         input.style.resize = 'vertical';
+        input.value = component.getAttributes()['data-js'] || '';
         return input;
     },
     onEvent({ elInput, component, trait }) {
         const value = elInput.value;
         component.addAttributes({ 'data-js': value });
-    }
-});
-
-// Add a global JavaScript trait for site-wide scripts
-editor.TraitManager.addType('global-javascript', {
-    createInput({ trait }) {
-        const input = document.createElement('textarea');
-        input.className = 'trait-input';
-        input.placeholder = 'Enter global JavaScript code. (e.g., function myFunction() { ... })';
-        input.style.width = '100%';
-        input.style.height = '150px';
-        input.style.resize = 'vertical';
-        return input;
-    },
-    onEvent({ elInput, component, trait }) {
-        const value = elInput.value;
-        // Store global JS in a special attribute or in a global variable
-        if (!window.globalJS) window.globalJS = '';
-        window.globalJS += value + '\n';
-    }
-});
-
-// Add a command to open a JavaScript editor panel
-editor.Commands.add('open-js-editor', {
-    run: (ed) => {
-        const jsContent = window.globalJS || '';
-        const jsEditor = prompt('Edit global JavaScript code:', jsContent);
-        if (jsEditor !== null) {
-            window.globalJS = jsEditor;
-        }
     }
 });
 
@@ -154,17 +177,6 @@ editor.on('component:add', (component) => {
     }
 });
 
-// Add a command to open a JavaScript editor panel
-editor.Commands.add('open-js-editor', {
-    run: (ed) => {
-        const jsContent = window.globalJS || '';
-        const jsEditor = prompt('Edit global JavaScript code:', jsContent);
-        if (jsEditor !== null) {
-            window.globalJS = jsEditor;
-        }
-    }
-});
-
 editor.Panels.addPanel({
     id: 'devices-panel', el: '#device-switcher',
     buttons: [
@@ -183,13 +195,13 @@ editor.Commands.add('set-device-mobile-landscape', { run: ed => ed.setDevice('mo
 const bm = editor.BlockManager;
 
 bm.add('button', {
-    label: '<i class="fa fa-mouse-pointer"></i><div>Button</div>',
+    label: '<i aria-hidden="true" class="fa fa-mouse-pointer"></i><div>Button</div>',
     category: 'Basic',
     content: `<button class="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold">Click Me</button>`
 });
 
 bm.add('canvas', {
-    label: '<i class="fa fa-th"></i><div>Canvas</div>',
+    label: '<i aria-hidden="true" class="fa fa-th"></i><div>Canvas</div>',
     category: 'Basic',
     content: `<div class="w-full h-64 bg-gray-100 border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center">
         <span class="text-gray-500">Canvas Area</span>
@@ -197,7 +209,7 @@ bm.add('canvas', {
 });
 
 bm.add('hero-modern', {
-    label: '<i class="fa fa-star"></i><div>Hero Section</div>',
+    label: '<i aria-hidden="true" class="fa fa-star"></i><div>Hero Section</div>',
     category: 'Layout',
     content: `<section class="py-24 bg-white text-center">
         <div class="max-w-4xl mx-auto px-6">
@@ -212,7 +224,7 @@ bm.add('hero-modern', {
 });
 
 bm.add('nav-sticky', {
-    label: '<i class="fa fa-window-maximize"></i><div>Sticky Nav</div>',
+    label: '<i aria-hidden="true" class="fa fa-window-maximize"></i><div>Sticky Nav</div>',
     category: 'Navigation',
     content: `<nav class="sticky top-0 z-50 flex items-center justify-between px-8 py-4 bg-white shadow-md">
         <div class="text-xl font-bold text-blue-600">LOGO</div>
@@ -224,7 +236,7 @@ bm.add('nav-sticky', {
 });
 
 bm.add('nav-float', {
-    label: '<i class="fa fa-ellipsis-h"></i><div>Floating Nav</div>',
+    label: '<i aria-hidden="true" class="fa fa-ellipsis-h"></i><div>Floating Nav</div>',
     category: 'Navigation',
     content: `<div class="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 w-11/12 max-w-4xl">
         <nav class="bg-white bg-opacity-80 backdrop-filter backdrop-blur-lg border border-gray-200 rounded-2xl px-6 py-3 flex justify-between items-center shadow-xl">
@@ -234,7 +246,7 @@ bm.add('nav-float', {
 });
 
 bm.add('footer-modern', {
-    label: '<i class="fa fa-arrow-down"></i><div>Footer</div>',
+    label: '<i aria-hidden="true" class="fa fa-arrow-down"></i><div>Footer</div>',
     category: 'Navigation',
     content: `<footer class="bg-gray-900 text-gray-300 py-12 px-8 text-center text-xs fixed bottom-0 left-0 w-full">© 2026 StudioHTML5.</footer>`
 });
@@ -308,23 +320,24 @@ const tpls = {
 
 editor.Commands.add('open-templates', {
     run: (ed) => {
-        const categories = ['All', 'Landing', 'Portfolio', 'Business'];
+        const categories = ['All', 'Landing', 'Portfolio', 'Business', 'Custom'];
         
         const render = (filter = 'All') => {
-            let keys = Object.keys(tpls);
-            if(filter !== 'All') keys = keys.filter(k => tpls[k].category === filter);
+            const templates = { ...tpls, ...savedTemplates };
+            let keys = Object.keys(templates).filter(key => /^[a-z0-9_-]+$/i.test(key));
+            if(filter !== 'All') keys = keys.filter(k => templates[k].category === filter);
 
             const tabs = categories.map(c => `<div class="tpl-tab ${filter === c ? 'active' : ''}" onclick="window.updateTplFilter('${c}')">${c}</div>`).join('');
             const cards = keys.map(k => `
                 <div class="tpl-card">
-                    <div class="tpl-preview-area"><i class="fa ${tpls[k].icon}"></i></div>
+                    <div class="tpl-preview-area"><i aria-hidden="true" class="fa ${escapeHtml(templates[k].icon)}"></i></div>
                     <div class="tpl-actions">
                         <button class="btn-tpl-apply" onclick="applyTpl('${k}')">Apply Template</button>
                         <button class="btn-tpl-preview" onclick="showQuickPreview('${k}')">Quick View</button>
                     </div>
                     <div class="tpl-info">
-                        <div class="tpl-tag">${tpls[k].category}</div>
-                        <div class="tpl-name">${tpls[k].label}</div>
+                        <div class="tpl-tag">${escapeHtml(templates[k].category)}</div>
+                        <div class="tpl-name">${escapeHtml(templates[k].label)}</div>
                     </div>
                 </div>
             `).join('');
@@ -338,23 +351,25 @@ editor.Commands.add('open-templates', {
 });
 
 window.applyTpl = (key) => {
-    editor.setComponents(tpls[key].html);
-    editor.setStyle(tpls[key].css);
+    const template = savedTemplates[key] || tpls[key];
+    if (!template) return;
+    editor.setComponents(template.html);
+    editor.setStyle(template.css);
+    siteConfig.javascript = template.javascript || '';
+    saveLocalRecord(siteSettingsKey, siteConfig);
     editor.Modal.close();
 };
 
 window.showQuickPreview = (key) => {
-    const tpl = tpls[key];
+    const tpl = savedTemplates[key] || tpls[key];
+    if (!tpl) return;
     const frame = document.getElementById('preview-frame');
     const overlay = document.getElementById('tpl-full-preview');
     
     document.getElementById('preview-title').innerText = tpl.label;
     overlay.style.display = 'flex';
     
-    const doc = frame.contentWindow.document;
-    doc.open();
-    doc.write(`<html><head><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css"><style>${tpl.css}</style></head><body>${tpl.html}</body></html>`);
-    doc.close();
+    frame.srcdoc = `<html><head>${stylesheetLinks(localStyles)}<style>${tpl.css}</style></head><body>${tpl.html}</body></html>`;
 
     document.getElementById('preview-apply-btn').onclick = () => {
         applyTpl(key);
@@ -386,24 +401,27 @@ window.processSaveTemplate = () => {
     const cat = document.getElementById('new-tpl-cat').value;
     const id = 'custom_' + Date.now();
 
-    tpls[id] = {
+    savedTemplates[id] = {
         label: name,
         category: cat,
         icon: 'fa-floppy-disk',
         html: editor.getHtml(),
-        css: editor.getCss()
+        css: editor.getCss(),
+        javascript: siteConfig.javascript
     };
 
-    alert('Saved! You can now find this in the Templates panel.');
+    if (saveLocalRecord(savedTemplatesKey, savedTemplates)) showStatus('Template saved to your library.');
     editor.Modal.close();
 };
 
 document.getElementById('global-settings-trigger').onclick = () => {
     editor.Modal.setTitle('Site Settings').setContent(`
         <div class="modal-body">
-            <label>Site Title</label><input id="set-title" value="${siteConfig.title}">
-            <label>Description</label><textarea id="set-desc" rows="2">${siteConfig.desc}</textarea>
-            <label>GA ID (G-XXXXX)</label><input id="set-ga" value="${siteConfig.gaId}">
+            <label for="set-title">Site Title</label><input id="set-title" value="${escapeHtml(siteConfig.title)}">
+            <label for="set-desc">Description</label><textarea id="set-desc" rows="2">${escapeHtml(siteConfig.desc)}</textarea>
+            <label for="set-ga">Google Analytics ID</label><input id="set-ga" value="${escapeHtml(siteConfig.gaId)}" placeholder="G-XXXXX">
+            <label for="set-js">JavaScript for export</label><textarea id="set-js" rows="4">${escapeHtml(siteConfig.javascript)}</textarea>
+            <p id="settings-error" role="alert" hidden></p>
             <label style="display:flex; align-items:center; gap:10px; margin-top:15px;">
                 <input type="checkbox" id="set-dark" ${siteConfig.darkMode ? 'checked' : ''} style="width:auto; margin:0;"> Dark Mode Export
             </label>
@@ -413,45 +431,73 @@ document.getElementById('global-settings-trigger').onclick = () => {
 };
 
 window.saveAllSettings = () => {
+    const gaId = document.getElementById('set-ga').value.trim().toUpperCase();
+    if (gaId && !/^G-[A-Z0-9]+$/.test(gaId)) {
+        const error = document.getElementById('settings-error');
+        error.textContent = 'Enter a measurement ID such as G-XXXXX or leave it blank.';
+        error.hidden = false;
+        return;
+    }
     siteConfig.title = document.getElementById('set-title').value;
     siteConfig.desc = document.getElementById('set-desc').value;
-    siteConfig.gaId = document.getElementById('set-ga').value;
+    siteConfig.gaId = gaId;
+    siteConfig.javascript = document.getElementById('set-js').value;
     siteConfig.darkMode = document.getElementById('set-dark').checked;
+    if (saveLocalRecord(siteSettingsKey, siteConfig)) showStatus('Site settings saved.');
     editor.Modal.close();
 };
 
 editor.Commands.add('publish-site', {
-    run: (ed) => {
-        const zip = new ZipWriter();
-        zip.add('index.html', new TextEncoder().encode(buildExportHtml(ed)));
-        const url = URL.createObjectURL(zip.finish());
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'project.zip';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    run: async (ed) => {
+        const button = document.getElementById('download-site');
+        button.disabled = true;
+        showStatus('Preparing ZIP…');
+        try {
+            const zip = new ZipWriter();
+            zip.add('index.html', new TextEncoder().encode(buildExportHtml(ed, localStyles)));
+            for (const path of exportFiles) {
+                const response = await fetch(path);
+                if (!response.ok) throw new Error('Could not include ' + path);
+                zip.add(path, new Uint8Array(await response.arrayBuffer()));
+            }
+            const url = URL.createObjectURL(zip.finish());
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'project.zip';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showStatus('Website ZIP downloaded.');
+        } catch (error) {
+            showStatus('Could not export: ' + error.message);
+        } finally {
+            button.disabled = false;
+            ed.stopCommand('publish-site');
+        }
     }
 });
 
-function buildExportHtml(ed = editor) {
+function stylesheetLinks(paths) {
+    return paths.map(path => `<link rel="stylesheet" href="${escapeHtml(path)}">`).join('\n');
+}
+
+function buildExportHtml(ed = editor, styles = exportStyles) {
     const darkStyle = siteConfig.darkMode ? 'body{background:#121212; color:#fff;}' : '';
     let gaPart = '';
-    if(siteConfig.gaId) {
+    if (/^G-[A-Z0-9]+$/.test(siteConfig.gaId)) {
         gaPart = `<script async src="https://www.googletagmanager.com/gtag/js?id=${siteConfig.gaId}"><\/script>
                   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${siteConfig.gaId}');<\/script>`;
     }
-    let jsContent = '';
-    const components = ed.getComponents();
-    components.forEach(component => {
+    const scripts = [siteConfig.javascript];
+    ed.getWrapper().onAll(component => {
         const js = component.getAttributes()['data-js'];
-        if (js) jsContent += js + '\n';
+        if (js) scripts.push(js);
     });
+    const jsContent = scripts.filter(Boolean).join('\n').replace(/<\/script/gi, '<\\/script');
     return `<!DOCTYPE html><html lang="en"><head>
         <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${siteConfig.title}</title>
-        <meta name="description" content="${siteConfig.desc}">
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css">
+        <title>${escapeHtml(siteConfig.title)}</title>
+        <meta name="description" content="${escapeHtml(siteConfig.desc)}">
+        ${stylesheetLinks(styles)}
         ${gaPart}<style>${ed.getCss()}${darkStyle}</style>
     </head><body>${ed.getHtml()}<script>${jsContent}</script></body></html>`;
 }
@@ -474,127 +520,72 @@ function describeCurrentAssets() {
 window.__urageToolDescribeCurrentAssets = describeCurrentAssets;
 window.__urageToolDescribeCurrentAsset = () => describeCurrentAssets()[0] || null;
 
-editor.on('run:preview', () => {
-    editor.select(); 
-    const frames = editor.Canvas.getFrames();
-    frames.forEach(frame => frame.el.style.pointerEvents = 'all');
-    document.getElementById('back-to-editor').style.display = 'block';
-    document.querySelector('.app-container').style.gridTemplateColumns = '0 1fr 0';
-});
+function setPreviewMode(active) {
+    document.getElementById('back-to-editor').style.display = active ? 'block' : 'none';
+    document.querySelector('.builder-layout').classList.toggle('is-previewing', active);
+}
 
-editor.on('stop:preview', () => {
-    const frames = editor.Canvas.getFrames();
-    frames.forEach(frame => frame.el.style.pointerEvents = 'none');
-    document.getElementById('back-to-editor').style.display = 'none';
-    document.querySelector('.app-container').style.gridTemplateColumns = '260px 1fr 280px';
-});
+editor.on('command:run:preview', () => setPreviewMode(true));
+editor.on('command:stop:preview', () => setPreviewMode(false));
 
 document.body.insertAdjacentHTML('beforeend', `
     <div id="tpl-full-preview">
         <div class="preview-header">
             <h3 id="preview-title" style="margin:0">Template Preview</h3>
             <button class="btn btn-secondary" onclick="document.getElementById('tpl-full-preview').style.display='none'">
-                <i class="fa fa-times"></i> Close Preview
+                <i aria-hidden="true" class="fa fa-times"></i> Close Preview
             </button>
         </div>
         <div class="preview-window">
-            <iframe id="preview-frame" style="width:100%; height:100%; border:none;"></iframe>
+            <iframe id="preview-frame" title="Template preview" sandbox="allow-same-origin" style="width:100%; height:100%; border:none;"></iframe>
         </div>
         <button id="preview-apply-btn" class="btn btn-blue" style="margin-top:20px; padding: 12px 40px;">Use This Template</button>
     </div>
 
-    <!-- Import HTML Panel -->
-    <div id="import-html-div" class="import-html-div" style="display: none;">
-        <div class="panel-header">
-            <h3>Import HTML</h3>
-            <button class="btn btn-secondary" onclick="toggleImportHtmlPanel()"><i class="fa fa-times"></i></button>
-        </div>
-        <div class="panel-body">
-            <div class="import-html-content">
-                <p>Upload your HTML file to import it into the editor:</p>
-                <input type="file" id="html-file-input" accept=".html,.htm" style="margin: 10px 0;">
-                <button class="btn btn-blue" onclick="importHtmlFile()">Import HTML</button>
-            </div>
-        </div>
-    </div>
 `);
 
 function toggleImportHtmlPanel() {
     const importDiv = document.getElementById('import-html-div');
-    if (importDiv.style.display === 'none') {
-        importDiv.style.display = 'block';
-    } else {
-        importDiv.style.display = 'none';
-    }
+    importDiv.hidden = !importDiv.hidden;
 }
 
-function importHtmlFile() {
-    const fileInput = document.getElementById('html-file-input');
-    const file = fileInput.files[0];
-    
+async function importHtmlFile() {
+    const input = document.getElementById('html-file-input');
+    const file = input.files[0];
     if (!file) {
-        alert('Please select an HTML file to import.');
+        showStatus('Choose an HTML file to import.');
         return;
     }
-    
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        const content = e.target.result;
-        try {
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(content, 'text/html');
-            const bodyContent = doc.body.innerHTML;
-            
-            let cssContent = '';
-            const styleElements = doc.querySelectorAll('style');
-            styleElements.forEach(style => {
-                cssContent += style.innerHTML;
-            });
-            
-            const elementsWithStyles = doc.querySelectorAll('[style]');
-            elementsWithStyles.forEach(element => {
-                const inlineStyle = element.getAttribute('style');
-                if (inlineStyle) {
-                    const elementSelector = element.tagName.toLowerCase();
-                    cssContent += `${elementSelector} { ${inlineStyle} }`;
-                }
-            });
-
-            // Extract JavaScript content
-            let jsContent = '';
-            const scriptElements = doc.querySelectorAll('script');
-            scriptElements.forEach(script => {
-                if (script.src) {
-                    // For external scripts, we could potentially load them, but for now we'll skip
-                    // In a real implementation, you might want to handle external scripts differently
-                } else {
-                    // For inline scripts, extract the content
-                    jsContent += script.innerHTML + '\n';
-                }
-            });
-
-            editor.setComponents('');
-            editor.setStyle('');
-            
-            editor.setComponents(bodyContent);
-            
-            if (cssContent.trim()) {
-                editor.addStyle(cssContent);
+    try {
+        const doc = new DOMParser().parseFromString(await file.text(), 'text/html');
+        const styles = [...doc.querySelectorAll('style')].map(style => {
+            const css = style.textContent;
+            style.remove();
+            return css;
+        });
+        const scripts = [...doc.querySelectorAll('script')];
+        const inlineScripts = [];
+        for (const script of scripts) {
+            if (!script.hasAttribute('src') && /^(?:text\/javascript|application\/javascript)?$/i.test(script.type)) {
+                inlineScripts.push(script.textContent);
             }
-            
-            // If there's JavaScript content, we could potentially add it to a script manager
-            // For now, we'll just log it to console for debugging purposes
-            if (jsContent.trim()) {
-                console.log('Imported JavaScript content:', jsContent);
-                // In a real implementation, you might want to add this to a script manager or editor
-            }
-            
-            fileInput.value = '';
-            toggleImportHtmlPanel();
-        } catch (error) {
-            console.error('Error importing HTML:', error);
-            alert('Error importing HTML. Please check the file and try again.');
+            script.remove();
         }
-    };
-    reader.readAsText(file);
+
+        editor.setStyle('');
+        editor.setComponents(doc.body.innerHTML);
+        editor.addStyle(styles.join('\n'));
+        if (doc.querySelector('title')) siteConfig.title = doc.title;
+        const description = doc.querySelector('meta[name="description"]');
+        if (description) siteConfig.desc = description.content;
+        siteConfig.javascript = inlineScripts.join('\n');
+        input.value = '';
+        toggleImportHtmlPanel();
+        const omitted = scripts.length - inlineScripts.length;
+        if (saveLocalRecord(siteSettingsKey, siteConfig)) {
+            showStatus(omitted ? 'HTML imported. External and module scripts were skipped.' : 'HTML imported.');
+        }
+    } catch {
+        showStatus('Could not import the selected HTML file.');
+    }
 }

@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="../../shared/dashboard-theme.js"></script>
     <link rel="stylesheet" href="style.css">
 <title>Css Background Generator | URage Tools</title>
@@ -23,171 +22,107 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/css-background-generator/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-    <div class="container">
-        <header>
-            <h1><i class="fas fa-paint-brush"></i> CSS Background Generator</h1>
-            <p class="subtitle">Create stunning gradients, animations, and background effects for your web projects</p>
-        </header>
-        
-        <div class="tool-container">
-            <div class="tool-panel">
-                <h2 class="panel-title"><i class="fas fa-palette"></i> Gradient Generator</h2>
-                
-                <div class="control-group">
-                    <label for="gradient-type">Gradient Type</label>
-                    <select id="gradient-type">
-                        <option value="linear">Linear Gradient</option>
-                        <option value="radial">Radial Gradient</option>
-                        <option value="conic">Conic Gradient</option>
-                    </select>
-                </div>
-                
-                <div class="control-group">
-                    <label for="color1">Color 1</label>
-                    <input type="color" id="color1" value="#ff7eb3">
-                </div>
-                
-                <div class="control-group">
-                    <label for="color2">Color 2</label>
-                    <input type="color" id="color2" value="#ff758c">
-                </div>
-                
-                <div class="control-group">
-                    <label for="angle">Angle (for linear)</label>
-                    <input type="range" id="angle" min="0" max="360" value="45">
-                    <span id="angle-value">45°</span>
-                </div>
-                
-                <div class="control-group">
-                    <label for="position">Position (for radial)</label>
-                    <select id="position">
-                        <option value="center">Center</option>
-                        <option value="top">Top</option>
-                        <option value="bottom">Bottom</option>
-                        <option value="left">Left</option>
-                        <option value="right">Right</option>
-                    </select>
-                </div>
-                
-                <div class="control-group">
-                    <label>Color Palette</label>
-                    <div class="color-palette">
-                        <div class="color-option" style="background-color: #ff7eb3;" data-color="#ff7eb3"></div>
-                        <div class="color-option" style="background-color: #ff758c;" data-color="#ff758c"></div>
-                        <div class="color-option" style="background-color: #6a11cb;" data-color="#6a11cb"></div>
-                        <div class="color-option" style="background-color: #2575fc;" data-color="#2575fc"></div>
-                        <div class="color-option" style="background-color: #00c9ff;" data-color="#00c9ff"></div>
-                        <div class="color-option" style="background-color: #92fe9d;" data-color="#92fe9d"></div>
-                    </div>
-                </div>
-                
-                <div class="btn-group">
-                    <button id="generate-btn"><i class="fas fa-sync-alt"></i> Generate</button>
-                    <button id="copy-css"><i class="fas fa-copy"></i> Copy CSS</button>
-                </div>
-            </div>
-            
-            <div class="tool-panel">
-                <h2 class="panel-title"><i class="fas fa-magic"></i> Animation Controls</h2>
-                
-                <div class="control-group">
-                    <label for="animation-type">Animation Type</label>
-                    <select id="animation-type">
-                        <option value="none">None</option>
-                        <option value="pulse">Pulse</option>
-                        <option value="bounce">Bounce</option>
-                        <option value="rotate">Rotate</option>
-                        <option value="slide">Slide</option>
-                    </select>
-                </div>
-                
-                <div class="control-group">
-                    <label for="duration">Duration (seconds)</label>
-                    <input type="range" id="duration" min="0.5" max="10" step="0.5" value="3">
-                    <span id="duration-value">3s</span>
-                </div>
-                
-                <div class="control-group">
-                    <label for="timing">Timing Function</label>
-                    <select id="timing">
-                        <option value="ease">Ease</option>
-                        <option value="linear">Linear</option>
-                        <option value="ease-in">Ease In</option>
-                        <option value="ease-out">Ease Out</option>
-                        <option value="ease-in-out">Ease In Out</option>
-                    </select>
-                </div>
-                
-                <div class="control-group">
-                    <label for="delay">Delay (seconds)</label>
-                    <input type="range" id="delay" min="0" max="5" step="0.5" value="0">
-                    <span id="delay-value">0s</span>
-                </div>
-                
-                <div class="control-group">
-                    <label for="iteration">Iteration Count</label>
-                    <select id="iteration">
-                        <option value="infinite">Infinite</option>
-                        <option value="1">1</option>
-                        <option value="2">2</option>
-                        <option value="3">3</option>
-                        <option value="4">4</option>
-                    </select>
-                </div>
-                
-                <div class="btn-group">
-                    <button id="animate-btn"><i class="fas fa-play"></i> Apply Animation</button>
-                    <button id="reset-btn"><i class="fas fa-redo"></i> Reset</button>
-                </div>
-            </div>
+  <main class="background-tool">
+    <section class="background-controls" aria-label="Background controls">
+      <h1>CSS Background</h1>
+      <fieldset>
+        <legend>Gradient</legend>
+        <label for="gradient-type">Type</label>
+        <select id="gradient-type">
+          <option value="linear">Linear</option>
+          <option value="radial">Radial</option>
+          <option value="conic">Conic</option>
+        </select>
+        <div class="background-colors">
+          <label>Start color <input type="color" id="color1" value="#ff7eb3"></label>
+          <label>End color <input type="color" id="color2" value="#ff758c"></label>
         </div>
-        
-        <div class="tool-panel">
-            <h2 class="panel-title"><i class="fas fa-glass-martini-alt"></i> Glass Effects</h2>
-            
-            <div class="control-group">
-                <label for="blur">Blur Effect (px)</label>
-                <input type="range" id="blur" min="0" max="20" value="10">
-                <span id="blur-value">10px</span>
-            </div>
-            
-            <div class="control-group">
-                <label for="opacity">Opacity</label>
-                <input type="range" id="opacity" min="0" max="1" step="0.1" value="0.7">
-                <span id="opacity-value">70%</span>
-            </div>
-            
-            <div class="glass-controls">
-                <div class="glass-control">
-                    <button id="apply-glass"><i class="fas fa-plus"></i> Apply Glass</button>
-                </div>
-                <div class="glass-control">
-                    <button id="reset-glass"><i class="fas fa-redo"></i> Reset Glass</button>
-                </div>
-            </div>
-            
-            <div class="preview-container">
-                <div class="preview-box" id="preview-box">
-                    Your background preview will appear here
-                </div>
-            </div>
-            
-            <div class="code-container">
-                <div class="code-header">
-                    <div class="code-title">Generated CSS</div>
-                    <button class="copy-btn" id="copy-code"><i class="fas fa-copy"></i> Copy</button>
-                </div>
-                <pre id="css-output">/* Your CSS will appear here */</pre>
-            </div>
+        <div class="background-presets" aria-label="Color presets">
+          <button type="button" data-colors="#ff7eb3 #ff758c" aria-label="Rose colors" style="--swatch:linear-gradient(90deg,#ff7eb3,#ff758c)"></button>
+          <button type="button" data-colors="#6a11cb #2575fc" aria-label="Indigo colors" style="--swatch:linear-gradient(90deg,#6a11cb,#2575fc)"></button>
+          <button type="button" data-colors="#00c9ff #92fe9d" aria-label="Mint colors" style="--swatch:linear-gradient(90deg,#00c9ff,#92fe9d)"></button>
         </div>
-        
-        <footer>
-            <p>CSS Background Generator Tool &copy; 2023 | Create stunning backgrounds for your web projects</p>
-        </footer>
-    </div>
-
-    <script src="script.js"></script>
+        <div id="angle-control">
+          <label for="angle">Angle <output id="angle-value" for="angle">45°</output></label>
+          <input type="range" id="angle" min="0" max="360" value="45">
+        </div>
+        <div id="position-control" hidden>
+          <label for="position">Origin</label>
+          <select id="position">
+            <option value="center">Center</option>
+            <option value="top">Top</option>
+            <option value="bottom">Bottom</option>
+            <option value="left">Left</option>
+            <option value="right">Right</option>
+          </select>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Animation</legend>
+        <label for="animation-type">Motion</label>
+        <select id="animation-type">
+          <option value="none">None</option>
+          <option value="pulse">Pulse</option>
+          <option value="bounce">Bounce</option>
+          <option value="rotate">Rotate</option>
+          <option value="slide">Slide</option>
+        </select>
+        <div id="motion-controls" hidden>
+          <label for="duration">Duration <output id="duration-value" for="duration">3s</output></label>
+          <input type="range" id="duration" min="0.5" max="10" step="0.5" value="3">
+          <label for="delay">Delay <output id="delay-value" for="delay">0s</output></label>
+          <input type="range" id="delay" min="0" max="5" step="0.5" value="0">
+          <label for="timing">Easing</label>
+          <select id="timing">
+            <option value="ease">Ease</option>
+            <option value="linear">Linear</option>
+            <option value="ease-in">Ease in</option>
+            <option value="ease-out">Ease out</option>
+            <option value="ease-in-out">Ease in and out</option>
+          </select>
+          <label for="iteration">Repeat</label>
+          <select id="iteration">
+            <option value="infinite">Continuous</option>
+            <option value="1">Once</option>
+            <option value="2">Twice</option>
+            <option value="3">3 times</option>
+            <option value="4">4 times</option>
+          </select>
+          <div class="background-buttons">
+            <button type="button" id="animate-btn">Replay</button>
+            <button type="button" id="reset-btn">Reset animation</button>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Glass</legend>
+        <label class="background-toggle"><input type="checkbox" id="glass-enabled"> Enable glass</label>
+        <div id="glass-controls" hidden>
+          <label for="blur">Blur <output id="blur-value" for="blur">10px</output></label>
+          <input type="range" id="blur" min="0" max="20" value="10">
+          <label for="opacity">Tint opacity <output id="opacity-value" for="opacity">70%</output></label>
+          <input type="range" id="opacity" min="0" max="1" step="0.1" value="0.7">
+        </div>
+      </fieldset>
+    </section>
+    <section class="background-workspace" aria-label="Preview and CSS">
+      <div class="background-preview" aria-label="Background preview">
+        <div class="generated-background" id="preview-box"></div>
+      </div>
+      <section class="background-code" aria-labelledby="background-css-title">
+        <div class="background-code-bar">
+          <h2 id="background-css-title">CSS</h2>
+          <div class="background-buttons">
+            <button type="button" id="copy-code">Copy CSS</button>
+            <button type="button" id="download-code">Download CSS</button>
+          </div>
+        </div>
+        <pre id="css-output" tabindex="0"></pre>
+        <p id="copy-status" role="status" hidden></p>
+      </section>
+    </section>
+  </main>
+  <script src="script.js"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
 </body>
 </html>

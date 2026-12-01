@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 
-    <link rel="stylesheet" href="https://unpkg.com/grapesjs/dist/css/grapes.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="vendor/grapesjs-0.23.9/dist/css/grapes.min.css">
+    <link rel="stylesheet" href="vendor/fontawesome-6.4.0/css/all.min.css">
 
-    <script src="https://unpkg.com/grapesjs"></script>
-    <script src="https://unpkg.com/grapesjs-blocks-basic"></script>
+    <script src="vendor/grapesjs-0.23.9/dist/grapes.min.js"></script>
+    <script src="vendor/grapesjs-blocks-basic-1.0.2/dist/index.js"></script>
     <script src="../../shared/dashboard-theme.js"></script>
 
     <link rel="stylesheet" href="style.css">
@@ -30,21 +30,21 @@
 </head>
 <body data-dashboard-theme="fire">
 
-    <div id="back-to-editor" onclick="editor.runCommand('preview')">
-        <i class="fa fa-pencil"></i> Back to Editor
-    </div>
+    <button id="back-to-editor" type="button" onclick="editor.stopCommand('preview')">
+        <i aria-hidden="true" class="fa fa-pencil"></i> Back to Editor
+    </button>
 
-    <div class="app-container">
-        <header class="app-header">
+    <div class="builder-layout">
+        <header class="builder-toolbar">
             <div class="logo">STUDIO<span>HTML5</span></div>
             <div id="device-switcher"></div>
             <div class="btn-group">
-                <button class="btn btn-secondary" onclick="editor.runCommand('preview')"><i class="fa fa-eye"></i> Preview</button>
-                <button class="btn btn-secondary" onclick="editor.runCommand('open-templates')"><i class="fa fa-cubes"></i> Templates</button>
-                <button class="btn btn-secondary" onclick="editor.runCommand('save-to-library')"><i class="fa fa-bookmark"></i> Save to Lib</button>
-                <button class="btn btn-secondary" onclick="toggleImportHtmlPanel()"><i class="fa fa-file-import"></i> Import HTML</button>
-                <button class="btn btn-blue" id="global-settings-trigger"><i class="fa fa-gear"></i> Settings</button>
-                <button class="btn btn-green" onclick="editor.runCommand('publish-site')"><i class="fa fa-cloud-arrow-down"></i> Publish</button>
+                <button class="btn btn-secondary" onclick="editor.runCommand('preview')"><i aria-hidden="true" class="fa fa-eye"></i> Preview</button>
+                <button class="btn btn-secondary" onclick="editor.runCommand('open-templates')"><i aria-hidden="true" class="fa fa-cubes"></i> Templates</button>
+                <button class="btn btn-secondary" onclick="editor.runCommand('save-to-library')"><i aria-hidden="true" class="fa fa-bookmark"></i> Save to Lib</button>
+                <button class="btn btn-secondary" onclick="toggleImportHtmlPanel()"><i aria-hidden="true" class="fa fa-file-import"></i> Import HTML</button>
+                <button class="btn btn-blue" id="global-settings-trigger"><i aria-hidden="true" class="fa fa-gear"></i> Settings</button>
+                <button class="btn btn-green" id="download-site" onclick="editor.runCommand('publish-site')"><i aria-hidden="true" class="fa fa-cloud-arrow-down"></i> Download ZIP</button>
             </div>
         </header>
 
@@ -66,10 +66,10 @@
     </div>
 
     <!-- Import HTML Panel -->
-    <div id="import-html-div" class="import-html-div">
+    <div id="import-html-div" class="import-html-div" hidden>
         <div class="panel-header">
             <h3>Import HTML</h3>
-            <button class="btn btn-secondary" onclick="toggleImportHtmlPanel()"><i class="fa fa-times"></i></button>
+            <button class="btn btn-secondary" aria-label="Close import" onclick="toggleImportHtmlPanel()"><i aria-hidden="true" class="fa fa-times"></i></button>
         </div>
         <div class="panel-body">
             <div class="import-html-content">
@@ -81,17 +81,18 @@
     </div>
 
     <p id="builder-startup-status" role="alert" hidden></p>
+    <p id="builder-status" role="status" hidden></p>
     <script src="../../shared/zip-writer.js"></script>
     <script>
     if (typeof window.grapesjs?.init === 'function') {
         const script = document.createElement('script');
-        script.src = './script.js?v=2';
+        script.src = './script.js?v=3';
         document.body.appendChild(script);
     } else {
-        document.querySelector('.app-container').style.setProperty('display', 'none', 'important');
+        document.querySelector('.builder-layout').style.setProperty('display', 'none', 'important');
         const status = document.getElementById('builder-startup-status');
         status.hidden = false;
-        status.textContent = 'Website Builder could not load its editor library. Check your connection and reload.';
+        status.textContent = 'Website Builder could not load. Reload to try again.';
         status.style.margin = '1rem';
     }
     </script>
