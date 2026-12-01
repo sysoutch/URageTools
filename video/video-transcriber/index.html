@@ -90,8 +90,8 @@
 <body data-dashboard-theme="fire" data-dashboard-scroll-document>
   <main>
     <header>
-      <h1>HTML5 MP4 → WAV Audio → ComfyUI Transcript</h1>
-      <p>This tool extracts audio from an MP4 directly in the browser with the Web Audio API, converts it to mono 16 kHz WAV, uploads only that WAV to ComfyUI, then polls the transcript result.</p>
+      <h1>Video Transcriber</h1>
+      <p>Extract mono 16 kHz WAV from MP4 or WebM. Transcription sends the WAV to your ComfyUI server.</p>
     </header>
 
     <section data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Transcriber Settings">
@@ -138,9 +138,9 @@
 
     <section>
       <div id="dropzone" class="dropzone">
-        <input id="fileInput" type="file" accept="video/mp4,video/*" />
-        <strong>Drop an MP4 here or click to choose one</strong>
-        <span id="fileLabel">No file selected. The browser tool extracts audio before ComfyUI sees anything.</span>
+        <input id="fileInput" type="file" accept="video/mp4,video/webm,.mp4,.webm" />
+        <strong>Drop an MP4 or WebM here or choose a file</strong>
+        <span id="fileLabel">No file selected</span>
       </div>
 
       <div class="actions">

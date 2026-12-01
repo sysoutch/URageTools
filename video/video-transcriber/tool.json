@@ -1,3 +1,4 @@
 {
-  "description": "Transcribe video in your browser to turn spoken content into readable text."
+  "description": "Extract audio from MP4 or WebM and transcribe it through ComfyUI.",
+  "workspace": true
 }

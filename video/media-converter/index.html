@@ -41,7 +41,7 @@
           <input id="media-source-input" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,image/gif">
           <span class="upload-dropzone-icon">🎞️</span>
           <strong>Upload Video Or GIF</strong>
-          <small>MP4, WebM, MOV, MKV, or animated GIF.</small>
+          <small>MP4, WebM, or GIF. Other formats depend on your browser or the connected conversion service.</small>
         </label>
         <div class="control-grid compact-grid">
           <label>
@@ -57,7 +57,7 @@
           <button class="primary" id="media-convert-button" type="button">Convert Media</button>
           <button class="secondary" id="media-clear-button" type="button">Clear</button>
         </div>
-        <div class="status-line" id="media-status-line">Upload a video or GIF to begin.</div>
+        <div class="status-line" id="media-status-line" role="status">Upload a video or GIF to begin.</div>
         <div class="source-preview-shell" id="media-source-preview-shell">
           <video id="media-source-preview" controls playsinline hidden></video>
           <img id="media-source-gif-preview" alt="Animated source preview" hidden>

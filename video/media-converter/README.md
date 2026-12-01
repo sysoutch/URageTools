@@ -4,7 +4,7 @@ Browser-based converter for turning uploaded videos or animated GIFs into GIF ou
 
 ## Features
 
-- Accepts MP4, WebM, MOV, MKV, and animated GIF sources.
+- Converts video and GIF formats the browser can decode. Available formats vary by browser.
 - Converts media to animated GIF.
 - Extracts PNG frame sequences.
 - Configurable FPS and output width.
@@ -24,4 +24,4 @@ Browser-based converter for turning uploaded videos or animated GIFs into GIF ou
 
 The tool runs in the browser and uses dashboard theme synchronization through `tools/shared/dashboard-theme.js`.
 
-Dashboard automation uses `window.__URAGE_MEDIA_CONVERTER_AUTOMATION_RECEIVE__` and still posts to `/api/media-convert`, keeping ffmpeg conversion in the shared Media Converter service.
+Uploaded files are converted in the browser when their format is supported. Larger clips may need a lower width or FPS. Dashboard automation prefers the shared FFmpeg service at `/api/media-convert` and falls back to browser conversion when the service is unavailable.

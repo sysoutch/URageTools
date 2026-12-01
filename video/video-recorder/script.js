@@ -3,7 +3,9 @@
     recorder: null,
     stream: null,
     chunks: [],
-    result: null
+    result: null,
+    starting: false,
+    closing: false
   };
   const els = {
     videoDevice: document.getElementById("video-device-select"),
@@ -26,6 +28,7 @@
   function setRecording(recording) {
     els.start.classList.toggle("hidden", recording);
     els.stop.classList.toggle("hidden", !recording);
+    els.stop.disabled = !recording;
   }
 
   function getPreferredMimeType() {
@@ -89,22 +92,36 @@
       setStatus("Video recording is not supported in this browser.");
       return;
     }
-    if (state.recorder) {
-      setStatus("Stop the current recording first.");
-      return;
-    }
+    if (state.recorder || state.starting || state.closing) return;
+    state.starting = true;
+    els.start.disabled = true;
+    setStatus("Waiting for camera access…");
     try {
       const stream = await navigator.mediaDevices.getUserMedia(buildMediaConstraints());
+      state.stream = stream;
+      if (state.closing) {
+        stopStream();
+        return;
+      }
       const mimeType = getPreferredMimeType();
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-      state.stream = stream;
       state.recorder = recorder;
       state.chunks = [];
       els.live.srcObject = stream;
       recorder.addEventListener("dataavailable", event => {
         if (event.data && event.data.size > 0) state.chunks.push(event.data);
       });
-      recorder.addEventListener("stop", finishRecording, { once: true });
+      recorder.addEventListener("stop", () => {
+        if (state.recorder === recorder) finishRecording(recorder.mimeType);
+      }, { once: true });
+      recorder.addEventListener("error", event => {
+        if (state.recorder !== recorder) return;
+        state.recorder = null;
+        state.chunks = [];
+        stopStream();
+        setRecording(false);
+        setStatus(event.error?.message || "Recording failed.");
+      });
       recorder.start();
       setRecording(true);
       setStatus("Recording webcam...");
@@ -113,47 +130,71 @@
       state.recorder = null;
       setRecording(false);
       setStatus(error && error.message ? error.message : "Recording failed.");
+    } finally {
+      state.starting = false;
+      els.start.disabled = false;
     }
   }
 
-  async function finishRecording() {
-    const mimeType = state.recorder?.mimeType || getPreferredMimeType() || "video/webm";
+  function finishRecording(recordedType) {
+    const mimeType = recordedType || getPreferredMimeType() || "video/webm";
     const blob = new Blob(state.chunks, { type: mimeType });
+    state.recorder = null;
+    state.chunks = [];
+    stopStream();
+    setRecording(false);
+    if (!blob.size) {
+      setStatus("No video was captured. Try a longer recording.");
+      return;
+    }
     const extension = extensionFromMimeType(mimeType);
     const fileName = "video-recording-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + extension;
-    const dataUrl = await blobToDataUrl(blob);
     const objectUrl = URL.createObjectURL(blob);
-    state.result = { fileName, dataUrl, blob, mimeType };
+    if (state.result) URL.revokeObjectURL(state.result.objectUrl);
+    state.result = { fileName, objectUrl, blob, mimeType };
     els.title.textContent = fileName;
     els.preview.src = objectUrl;
     els.download.href = objectUrl;
     els.download.download = fileName;
     els.download.classList.remove("hidden");
-    state.recorder = null;
-    state.chunks = [];
-    stopStream();
-    setRecording(false);
     setStatus("Recording ready.");
   }
 
   function stopRecording() {
-    if (!state.recorder) return;
+    if (!state.recorder || state.recorder.state === "inactive") return;
+    els.stop.disabled = true;
     setStatus("Finishing recording...");
     state.recorder.stop();
   }
 
-  window.describeCurrentAssets = function () {
-    if (!state.result) return [];
+  window.__urageToolDescribeCurrentAssets = async function () {
+    const result = state.result;
+    if (!result) return [];
+    const dataUrl = await blobToDataUrl(result.blob);
     return [{
       kind: "video",
       resourceKind: "video",
-      fileName: state.result.fileName,
-      mimeType: state.result.mimeType,
-      dataUrl: state.result.dataUrl,
-      previewUrl: state.result.dataUrl,
+      fileName: result.fileName,
+      mimeType: result.mimeType,
+      dataUrl,
+      previewUrl: dataUrl,
       title: "Video Recorder output"
     }];
   };
+  window.describeCurrentAssets = window.__urageToolDescribeCurrentAssets;
+  window.addEventListener("pagehide", event => {
+    state.closing = true;
+    state.recorder = null;
+    state.chunks = [];
+    stopStream();
+    setRecording(false);
+    if (!event.persisted && state.result) URL.revokeObjectURL(state.result.objectUrl);
+  });
+  window.addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    state.closing = false;
+    setStatus(state.result ? "Recording ready." : "Ready.");
+  });
 
   els.refresh.addEventListener("click", () => void refreshDevices());
   els.start.addEventListener("click", () => void startRecording());

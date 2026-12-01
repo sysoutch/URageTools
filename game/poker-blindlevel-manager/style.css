@@ -69,6 +69,9 @@ td { border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }
 tr.active-row { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 tr.break-row { background: color-mix(in srgb, var(--break) 9%, transparent); }
 button.secondary { background: var(--tool-surface-alt, #27202a); color: var(--text); }
+.clock-sound { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; color: var(--muted); }
+.clock-sound input { accent-color: var(--accent); }
+button.action:disabled { opacity: .6; cursor: default; transform: none; }
 #player-name-input, .input-box input { background: var(--tool-surface-strong, var(--card)) !important; border-color: var(--line) !important; color: var(--text) !important; }
 
 @media (min-width: 1280px) {

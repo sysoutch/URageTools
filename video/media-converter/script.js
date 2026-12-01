@@ -3,7 +3,10 @@
     mode: "video-to-gif",
     sourceFile: null,
     sourceDataUrl: "",
+    sourceObjectUrl: "",
     result: null,
+    converting: false,
+    sourceVersion: 0,
     framePreviewTimerId: 0,
     framePreviewIndex: 0
   };
@@ -121,6 +124,7 @@
 
   function resetResultUi() {
     clearFramePreviewTimer();
+    state.result?.localUrls?.forEach(url => URL.revokeObjectURL(url));
     state.result = null;
     state.framePreviewIndex = 0;
     if (resultTitleNode) resultTitleNode.textContent = "Converted Output";
@@ -163,19 +167,20 @@
 
   function renderSourcePreview() {
     resetSourcePreview();
-    if (!state.sourceDataUrl || !state.sourceFile) {
+    const source = state.sourceObjectUrl || state.sourceDataUrl;
+    if (!source || !state.sourceFile) {
       return;
     }
     if (/\.gif$/i.test(state.sourceFile.name) || String(state.sourceFile.type || "").toLowerCase() === "image/gif") {
       if (sourceGifNode) {
         sourceGifNode.hidden = false;
-        sourceGifNode.src = state.sourceDataUrl;
+        sourceGifNode.src = source;
       }
       return;
     }
     if (sourceVideoNode) {
       sourceVideoNode.hidden = false;
-      sourceVideoNode.src = state.sourceDataUrl;
+      sourceVideoNode.src = source;
       sourceVideoNode.load();
     }
   }
@@ -205,7 +210,9 @@
     const response = await fetch(url, options);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(payload && payload.error ? payload.error : "Request failed.");
+      const error = new Error(payload?.error || "Media conversion service is unavailable.");
+      error.status = response.status;
+      throw error;
     }
     return payload;
   }
@@ -315,46 +322,94 @@
     startFramePreview();
   }
 
-  async function handleFileSelection(file) {
-    state.sourceFile = file || null;
-    state.sourceDataUrl = file ? await readFileAsDataUrl(file) : "";
+  function clearSourceObjectUrl() {
+    if (state.sourceObjectUrl) URL.revokeObjectURL(state.sourceObjectUrl);
+    state.sourceObjectUrl = "";
+  }
+
+  function handleFileSelection(file) {
+    state.sourceVersion++;
+    clearSourceObjectUrl();
+    state.sourceFile = file;
+    state.sourceObjectUrl = URL.createObjectURL(file);
+    state.sourceDataUrl = "";
     resetResultUi();
     renderSourcePreview();
-    setStatus(file ? `Loaded ${file.name}.` : "Upload a video or GIF to begin.");
+    setStatus(`Loaded ${file.name}.`);
+  }
+
+  function setConversionBusy(busy) {
+    state.converting = busy;
+    [inputNode, convertButton, clearButton, fpsNode, widthNode, ...document.querySelectorAll('[data-mode]')].forEach(node => {
+      node.disabled = busy;
+    });
+  }
+
+  function conversionOptions() {
+    return {
+      mode: state.mode,
+      sourceFileName: state.sourceFile.name,
+      fps: Math.min(60, Math.max(1, Number(fpsNode.value) || 12)),
+      width: Math.min(2048, Math.max(64, Math.round(Number(widthNode.value) || 512)))
+    };
+  }
+
+  async function convertLocally(options) {
+    const { convertInBrowser } = await import('./browser-convert.js');
+    const blob = state.sourceFile instanceof Blob ? state.sourceFile : await (await fetch(state.sourceDataUrl)).blob();
+    return convertInBrowser(blob, { ...options, onProgress: count => setStatus(`Converted ${count} frames locally…`) });
+  }
+
+  async function convertWithService(options) {
+    setStatus("Converting media with the ffmpeg service…");
+    const sourceDataUrl = state.sourceDataUrl || await readFileAsDataUrl(state.sourceFile);
+    return requestJson("/api/media-convert", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...options, sourceDataUrl })
+    });
+  }
+
+  function renderCompleted(result) {
+    renderConversionResult(result);
+    setStatus(result.mode === "video-to-gif" ? "GIF created successfully." : "PNG frames created successfully.");
+    return result;
   }
 
   async function handleConvert() {
-    if (!state.sourceFile || !state.sourceDataUrl) {
+    if (state.converting) return;
+    if (!state.sourceFile) {
       setStatus("Upload a video or GIF first.");
       return;
     }
     try {
-      convertButton.disabled = true;
-      setStatus("Converting media with ffmpeg...");
+      setConversionBusy(true);
+      setStatus("Reading media in your browser…");
       resetResultUi();
-      const result = await requestJson("/api/media-convert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: state.mode,
-          sourceDataUrl: state.sourceDataUrl,
-          sourceFileName: state.sourceFile.name,
-          fps: Number(fpsNode && fpsNode.value) || 12,
-          width: Number(widthNode && widthNode.value) || 512
-        })
-      });
-      renderConversionResult(result);
-      setStatus(state.mode === "video-to-gif" ? "GIF created successfully." : "PNG frames created successfully from the uploaded media.");
+      const options = conversionOptions();
+      try {
+        renderCompleted(await convertLocally(options));
+      } catch (error) {
+        if (error.name !== "NotSupportedError") throw error;
+        try {
+          renderCompleted(await convertWithService(options));
+        } catch {
+          throw error;
+        }
+      }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Media conversion failed.");
     } finally {
-      convertButton.disabled = false;
+      setConversionBusy(false);
     }
   }
 
   async function loadAutomationSource(payload) {
+    const version = ++state.sourceVersion;
     const input = payload && typeof payload === "object" ? payload : {};
     const sourceDataUrl = String(input.sourceDataUrl || "").trim() || await fetchSourceAsDataUrl(String(input.sourceUrl || input.mediaUrl || input.videoUrl || "").trim());
+    if (version !== state.sourceVersion) throw new Error("A newer source was selected.");
+    clearSourceObjectUrl();
     const sourceFileName = String(input.sourceFileName || input.fileName || input.videoFileName || "dashboard-video.mp4").trim() || "dashboard-video.mp4";
     state.mode = input.mode === "video-to-png-frames" ? "video-to-png-frames" : "video-to-gif";
     state.sourceFile = {
@@ -371,25 +426,25 @@
   }
 
   async function convertAutomationSource(payload) {
-    await loadAutomationSource(payload);
-    setStatus("Converting media with ffmpeg...");
-    const result = await requestJson("/api/media-convert", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        mode: state.mode,
-        sourceDataUrl: state.sourceDataUrl,
-        sourceFileName: state.sourceFile.name,
-        fps: Number(fpsNode && fpsNode.value) || 12,
-        width: Number(widthNode && widthNode.value) || 512
-      })
-    });
-    renderConversionResult(result);
-    setStatus(state.mode === "video-to-gif" ? "GIF created successfully." : "PNG frames created successfully from the uploaded media.");
-    return result;
+    if (state.converting) throw new Error("A conversion is already running.");
+    setConversionBusy(true);
+    try {
+      await loadAutomationSource(payload);
+      const options = conversionOptions();
+      try {
+        return renderCompleted(await convertWithService(options));
+      } catch (error) {
+        if (![404, 405, 501].includes(error.status) && !(error instanceof TypeError)) throw error;
+        return renderCompleted(await convertLocally(options));
+      }
+    } finally {
+      setConversionBusy(false);
+    }
   }
 
   function clearAll() {
+    state.sourceVersion++;
+    clearSourceObjectUrl();
     clearFramePreviewTimer();
     state.sourceFile = null;
     state.sourceDataUrl = "";
@@ -410,12 +465,12 @@
   });
 
   if (inputNode) {
-    inputNode.addEventListener("change", async event => {
+    inputNode.addEventListener("change", event => {
       const nextFile = event.currentTarget && event.currentTarget.files ? event.currentTarget.files[0] : null;
       if (!nextFile) {
         return;
       }
-      await handleFileSelection(nextFile);
+      handleFileSelection(nextFile);
     });
   }
 
@@ -462,6 +517,7 @@
     }
     const requestId = String(message.requestId || "").trim();
     if (message.type === "tool:load-asset") {
+      if (state.converting) return;
       void loadAutomationSource(message.payload || {}).catch(error => {
         setStatus(error instanceof Error ? error.message : "Failed to load dashboard media.");
       });

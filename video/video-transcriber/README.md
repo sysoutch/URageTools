@@ -1,8 +1,8 @@
-# ComfyUI MP4 Transcriber HTML Tool
+# Video Transcriber
 
 This is a browser-only HTML5 tool for:
 
-1. Selecting an `.mp4` file.
+1. Selecting an MP4 or WebM file with audio.
 2. Extracting the audio locally in the browser.
 3. Converting the decoded audio to mono 16 kHz WAV.
 4. Uploading only the WAV file to a running ComfyUI backend.
@@ -27,9 +27,7 @@ The tool is discovered automatically from `tools/video/video-transcriber/index.h
 
 ## Important
 
-This version does **not** require FFmpeg WASM or CDN libraries. It uses the browser's native `AudioContext.decodeAudioData()` support. This works for MP4 files whose audio codec is supported by the browser, usually AAC in MP4.
-
-If your MP4 uses an unusual audio codec, the browser may fail to decode it. In that case, use the FFmpeg WASM version instead, but the library files must be downloaded in an environment with internet access.
+Audio extraction uses the browser's native `AudioContext.decodeAudioData()`. Codec support depends on your browser. The WAV download works locally. Transcription requires a ComfyUI server and a compatible workflow.
 
 ## Run
 

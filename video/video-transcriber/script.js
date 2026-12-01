@@ -21,6 +21,7 @@ let selectedFile = null;
 let extractedAudioBlob = null;
 let extractedAudioName = "audio.wav";
 let extractedAudioObjectUrl = "";
+let busy = false;
 const clientId = crypto.randomUUID();
 
 function log(message, type = "") {
@@ -68,15 +69,21 @@ async function extractAudio(file) {
   }
 
   setProgress(8);
-  log("Tool step: reading MP4 file locally.");
+  log("Reading the video locally.");
   const arrayBuffer = await file.arrayBuffer();
 
   setProgress(22);
-  log("Tool step: decoding MP4 audio using the browser. No ComfyUI involvement yet.");
+  log("Decoding audio in the browser.");
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   const audioContext = new AudioContextClass();
-  const decodedBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
-  await audioContext.close();
+  let decodedBuffer;
+  try {
+    decodedBuffer = await audioContext.decodeAudioData(arrayBuffer);
+  } catch {
+    throw new Error("The browser could not decode the audio. Use an MP4 or WebM with a supported audio track.");
+  } finally {
+    await audioContext.close().catch(() => {});
+  }
 
   setProgress(55);
   log("Tool step: converting decoded audio to mono 16 kHz WAV.");
@@ -159,7 +166,7 @@ async function uploadAudioToComfy(audioBlob) {
   form.append("overwrite", "true");
 
   setProgress(10);
-  log("Uploading extracted WAV to ComfyUI /upload/image. The endpoint name is ridiculous, but it is ComfyUI-compatible.");
+  log("Uploading the extracted WAV to ComfyUI.");
   const res = await fetch(`${server}/upload/image`, { method: "POST", body: form });
   if (!res.ok) throw new Error(`Upload failed: HTTP ${res.status} ${await res.text()}`);
   const json = await res.json();
@@ -169,18 +176,24 @@ async function uploadAudioToComfy(audioBlob) {
   return uploadedName;
 }
 
-function buildPrompt(uploadedAudioName) {
+function readWorkflow() {
   let workflow;
   try { workflow = JSON.parse(els.workflowJson.value); }
   catch (err) { throw new Error(`Workflow JSON is invalid: ${err.message}`); }
 
   const nodeId = els.audioInputNodeId.value.trim();
   const field = els.audioInputField.value.trim();
-  if (!workflow[nodeId]) throw new Error(`Workflow does not contain audio input node ID ${nodeId}.`);
-  if (!workflow[nodeId].inputs) workflow[nodeId].inputs = {};
-  workflow[nodeId].inputs[field] = uploadedAudioName;
+  if (!workflow || !Object.hasOwn(workflow, nodeId) || typeof workflow[nodeId] !== "object" || !workflow[nodeId] || !field) {
+    throw new Error(`Set an audio input field and a valid workflow node ID (currently ${nodeId || "empty"}).`);
+  }
+  return { workflow, nodeId, field };
+}
 
-  return JSON.parse(JSON.stringify(workflow).replaceAll("__AUDIO_FILENAME__", uploadedAudioName));
+function buildPrompt({ workflow, nodeId, field }, audioName) {
+  workflow[nodeId].inputs = { ...workflow[nodeId].inputs, [field]: audioName };
+  return JSON.parse(JSON.stringify(workflow), (key, value) => {
+    return typeof value === "string" ? value.replaceAll("__AUDIO_FILENAME__", () => audioName) : value;
+  });
 }
 
 async function queuePrompt(prompt) {
@@ -301,7 +314,9 @@ function downloadBlob(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
-els.dropzone.addEventListener("click", () => els.fileInput.click());
+els.dropzone.addEventListener("click", event => {
+  if (!busy && event.target !== els.fileInput) els.fileInput.click();
+});
 els.fileInput.addEventListener("change", event => {
   const file = event.target.files?.[0];
   if (file) validateAndSetFile(file);
@@ -327,16 +342,26 @@ els.dropzone.addEventListener("drop", event => {
 });
 
 function validateAndSetFile(file) {
-  if (!file.type.includes("mp4") && !/\.mp4$/i.test(file.name)) {
-    resetLog("Please select an MP4 file. This tool is intentionally narrow.");
+  if (busy) return;
+  if (!/^video\/(?:mp4|webm)$/i.test(file.type) && !/\.(mp4|webm)$/i.test(file.name)) {
+    resetLog("Choose an MP4 or WebM video with an audio track.");
     return;
   }
   setFile(file);
 }
 
+function setBusy(nextBusy) {
+  busy = nextBusy;
+  for (const field of [els.fileInput, els.serverUrl, els.outputNodeId, els.audioInputNodeId, els.audioInputField, els.workflowJson]) {
+    field.disabled = busy;
+  }
+  els.extractAudioBtn.disabled = busy || !selectedFile;
+  els.transcribeBtn.disabled = busy || !selectedFile;
+}
+
 els.extractAudioBtn.addEventListener("click", async () => {
-  if (!selectedFile) return;
-  els.extractAudioBtn.disabled = true;
+  if (!selectedFile || busy) return;
+  setBusy(true);
   resetLog("Starting audio extraction.");
   setProgress(1);
   try {
@@ -344,16 +369,14 @@ els.extractAudioBtn.addEventListener("click", async () => {
     log("Audio is ready. Download button is active.", "ok");
   } catch (err) {
     log(err.message || String(err), "error");
-    console.error(err);
   } finally {
-    els.extractAudioBtn.disabled = false;
+    setBusy(false);
   }
 });
 
 els.transcribeBtn.addEventListener("click", async () => {
-  if (!selectedFile) return;
-  els.extractAudioBtn.disabled = true;
-  els.transcribeBtn.disabled = true;
+  if (!selectedFile || busy) return;
+  setBusy(true);
   els.copyBtn.disabled = true;
   els.downloadTxtBtn.disabled = true;
   els.transcript.value = "";
@@ -361,10 +384,11 @@ els.transcribeBtn.addEventListener("click", async () => {
   setProgress(1);
 
   try {
+    const workflow = readWorkflow();
     const audio = await extractAudio(selectedFile);
     setProgress(5);
     const uploadedAudioName = await uploadAudioToComfy(audio);
-    const prompt = buildPrompt(uploadedAudioName);
+    const prompt = buildPrompt(workflow, uploadedAudioName);
     const promptId = await queuePrompt(prompt);
     const historyItem = await pollHistory(promptId);
     const transcript = await extractTranscriptFromHistory(historyItem);
@@ -376,10 +400,8 @@ els.transcribeBtn.addEventListener("click", async () => {
     log("Transcript ready.", "ok");
   } catch (err) {
     log(err.message || String(err), "error");
-    console.error(err);
   } finally {
-    els.extractAudioBtn.disabled = false;
-    els.transcribeBtn.disabled = false;
+    setBusy(false);
   }
 });
 
@@ -388,8 +410,14 @@ els.downloadAudioBtn.addEventListener("click", () => {
 });
 
 els.copyBtn.addEventListener("click", async () => {
-  await navigator.clipboard.writeText(els.transcript.value);
-  log("Transcript copied to clipboard.", "ok");
+  try {
+    await navigator.clipboard.writeText(els.transcript.value);
+    log("Transcript copied to clipboard.", "ok");
+  } catch {
+    els.transcript.focus();
+    els.transcript.select();
+    log("Transcript selected. Use your browser’s Copy command or download the text file.");
+  }
 });
 
 els.downloadTxtBtn.addEventListener("click", () => {
