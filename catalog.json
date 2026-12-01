@@ -355,7 +355,7 @@
       "category": "dev",
       "slug": "css-background-generator",
       "title": "Css Background Generator",
-      "description": "A tool for creating beautiful and customizable CSS background styles with gradients, patterns, and effects.",
+      "description": "Create a CSS gradient with optional motion and translucent glass.",
       "href": "/dev/css-background-generator/",
       "thumbnail": "/dev/css-background-generator/thumbnail.png"
     },
@@ -589,7 +589,7 @@
       "category": "plan",
       "slug": "filer",
       "title": "Filer",
-      "description": "Dashboard-themed project analytics and data browsing tool for reviewing structured project information in sortable tables and charts.",
+      "description": "Scan a local folder, review its file sizes and text line counts, and export filtered results as CSV.",
       "href": "/plan/filer/",
       "thumbnail": "/plan/filer/thumbnail.png"
     },
@@ -661,7 +661,7 @@
       "category": "video",
       "slug": "video-transcriber",
       "title": "Video Transcriber",
-      "description": "Transcribe video in your browser to turn spoken content into readable text.",
+      "description": "Extract audio from MP4 or WebM and transcribe it through ComfyUI.",
       "href": "/video/video-transcriber/",
       "thumbnail": "/video/video-transcriber/thumbnail.png"
     }
