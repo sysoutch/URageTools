@@ -179,6 +179,29 @@ body.beat-maker .groove-field select {
   padding-block: 1px;
 }
 
+/* A select or buttons sharing one row in a groove field (Groove + its dice, New sounds + Key). */
+.groove-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.groove-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+body.beat-maker .groove-row .control-btn {
+  min-height: 26px;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.groove-pick > label {
+  display: flex;
+}
+
 .project-status {
   overflow: hidden;
   text-align: right;

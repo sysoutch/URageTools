@@ -65,6 +65,7 @@ function presetPattern(name) {
   const pattern = clone(PRESETS[name]);
   pattern.name = name;
   if (window.BeatSounds) BeatSounds.applyKit(pattern, BeatSounds.PRESET_KITS[name] || 'Classic');
+  if (window.BeatGrooves && BeatGrooves.PRESET_GENRES[name]) pattern.genre = BeatGrooves.PRESET_GENRES[name];
   return pattern;
 }
 
@@ -145,6 +146,14 @@ function fullRandomize(p) {
     const density = getLaneIntensity(lane.key) * (baseIntensity / 0.5); // normalize around 50%
     p.lanes[lane.key].steps = p.lanes[lane.key].steps.map((active, i) => i < p.steps ? Math.random() < density * stepProbability(i) : active);
   });
+}
+
+// Genre grooves: a fresh groove of the pattern's genre (beat-grooves.js), on the lanes auto random may change.
+function genreRandomize(p) {
+  if (!window.BeatGrooves) { fullRandomize(p); return; }
+  const genreId = currentGenre(p);
+  const skip = laneMeta.map(lane => lane.key).filter(key => !shouldRandomizeLane(key) || isLaneLocked(key));
+  BeatGrooves.applyVariation(p, genreId, BeatGrooves.generate(genreId, { previous: p }), skip);
 }
 
 // Evolution: mutate a percentage of existing steps
@@ -275,6 +284,8 @@ function autoRandomize(p) {
     evolvePattern(p, mutationRate);
   } else if (mode === 'drift') {
     driftPattern(p);
+  } else if (mode === 'genre') {
+    genreRandomize(p);
   }
   
   // NEW: Swing variation — adjust swing slightly each cycle
@@ -345,6 +356,17 @@ function randomizePattern() {
   
   // Reset auto-random state on manual random
   autoRandomState.loopCount = 0;
+  // With the genre grooves loaded (beat-grooves.js), roll a new groove of the pattern's genre in a new key, clearly
+  // different from the one playing. Without them, the plain dice below.
+  if (window.BeatGrooves) {
+    const genreId = currentGenre();
+    const variation = BeatGrooves.generate(genreId, { previous: p });
+    BeatGrooves.applyVariation(p, genreId, variation);
+    p.name = BeatGrooves.GENRES[genreId].label + ': ' + variation.grooveName;
+    updateControls(); renderLanes(); persistLocal();
+    projectStatus('New ' + BeatGrooves.GENRES[genreId].label + ' groove: ' + variation.grooveName + ' in ' + variation.keyName);
+    return;
+  }
   laneMeta.forEach(l => p.lanes[l.key].steps = makeSteps([], MAX_STEPS));
   p.lanes.kick.steps = Array.from({length:MAX_STEPS}, (_,i)=> (i % 4 === 0 && i < p.steps) || (Math.random()>0.9 && i < p.steps));
   p.lanes.snare.steps = Array.from({length:MAX_STEPS}, (_,i)=> [4,12,20,28].includes(i) && i < p.steps);
@@ -640,7 +662,8 @@ function renderMemoryGrid() {
     const wrap = document.createElement('div');
     wrap.className = 'memory-slot';
     const name = slot && slot.label ? slot.label : 'Slot ' + (index + 1);
-    const details = slot ? (slot.pattern.bpm + ' BPM · ' + slot.pattern.steps + ' steps') : 'Empty';
+    const genreId = slot && window.BeatGrooves ? BeatGrooves.genreOf(slot.pattern) : null;
+    const details = slot ? ((genreId ? BeatGrooves.GENRES[genreId].label + ' · ' : '') + slot.pattern.bpm + ' BPM · ' + slot.pattern.steps + ' steps') : 'Empty';
     wrap.innerHTML = '<strong></strong><div class="mini-row"><button class="tiny-btn">Load</button><button class="tiny-btn">Save</button></div><div class="footer-note"></div>';
     wrap.querySelector('strong').textContent = name;
     wrap.querySelector('.footer-note').textContent = details;
@@ -915,6 +938,7 @@ function attachEventHandlers() {
   ui.stopBtn.addEventListener('click', stopPlayback);
   ui.clearBtn.addEventListener('click', clearPattern);
   ui.randomBtn.addEventListener('click', randomizePattern);
+  document.getElementById('newSoundsBtn').addEventListener('click', newSounds);
   ui.autoRandomBtn.addEventListener('click', toggleAutoRandom);
   ui.duplicateBtn.addEventListener('click', duplicateAtoB);
   ui.chainBtn.addEventListener('click', () => {
@@ -1171,6 +1195,7 @@ function attachEventHandlers() {
     if (key === ' ' && !e.target.closest?.('button, a, summary')) { e.preventDefault(); startPlayback(); }
     if (key === 's') stopPlayback();
     if (key === 'r') randomizePattern();
+    if (key === 'n') newSounds();
     if (key === 'c') clearPattern();
     if (key === 'a') togglePattern('A');
     if (key === 'b') togglePattern('B');
@@ -1230,7 +1255,8 @@ function initSoundControls() {
   ui.variation = document.getElementById('variation');
   ui.variationValue = document.getElementById('variationValue');
   if (!ui.kitSelect || !window.BeatSounds) return;
-  ui.kitSelect.innerHTML = Object.keys(BeatSounds.KITS).map((name) => '<option value="' + name + '">' + name + '</option>').join('') + '<option value="" disabled>Custom mix</option>';
+  initGenreControls();
+  fillKitSelect();
   ui.kitSelect.addEventListener('change', () => {
     rememberEdit();
     BeatSounds.applyKit(currentPattern(), ui.kitSelect.value);
@@ -1249,8 +1275,139 @@ function initSoundControls() {
 function updateSoundControls() {
   if (!ui.kitSelect || !window.BeatSounds) return;
   const p = currentPattern();
+  updateGenreControls();
+  fillKitSelect();
   ui.kitSelect.value = BeatSounds.kitOf(p) || '';
   const amount = Math.round(Number(p.variation) || 0);
   ui.variation.value = amount;
   ui.variationValue.textContent = amount + '%';
+}
+
+
+// =========================================================
+// GENRES - grooves, keys and sounds per genre (beat-grooves.js)
+// =========================================================
+
+// The genre the current pattern plays in: its own, its preset's, or the one picked in the Groove panel.
+function currentGenre(p = currentPattern()) {
+  if (!window.BeatGrooves) return null;
+  return BeatGrooves.genreOf(p) || (ui.genreSelect && ui.genreSelect.value) || 'house';
+}
+
+// The kit list: the current genre's kits first, then every other kit.
+function fillKitSelect() {
+  if (!ui.kitSelect || !window.BeatSounds) return;
+  const genre = window.BeatGrooves ? BeatGrooves.GENRES[currentGenre()] : null;
+  const mine = genre ? genre.kits.filter(name => BeatSounds.KITS[name]) : [];
+  const key = (genre ? genre.label : '') + '|' + mine.join(',');
+  if (ui.kitSelect.dataset.genre === key) return;
+  ui.kitSelect.dataset.genre = key;
+  const options = (names) => names.map(name => '<option value="' + name + '">' + name + '</option>').join('');
+  const others = Object.keys(BeatSounds.KITS).filter(name => !mine.includes(name));
+  ui.kitSelect.innerHTML = (mine.length ? '<optgroup label="' + genre.label + ' kits">' + options(mine) + '</optgroup><optgroup label="Other kits">' + options(others) + '</optgroup>' : options(others))
+    + '<option value="" disabled>Custom mix</option>';
+}
+
+// Picking a genre: its first groove as written, its first kit, its tempo and swing, and one of its keys.
+function applyGenre(genreId) {
+  const genre = BeatGrooves.GENRES[genreId];
+  if (!genre) return;
+  rememberEdit();
+  const p = currentPattern();
+  const variation = BeatGrooves.generate(genreId, { previous: p, groove: 0, exact: true });
+  BeatGrooves.applyVariation(p, genreId, variation);
+  p.bpm = bounded(Math.round((genre.bpm[0] + genre.bpm[1]) / 2), TEMPO_MIN, TEMPO_MAX);
+  p.swing = bounded(genre.swing, 0, 45);
+  if (window.BeatSounds) BeatSounds.applyKit(p, genre.kits[0]);
+  p.name = genre.label + ': ' + variation.grooveName;
+  updateControls(); renderLanes(); persistLocal();
+  projectStatus(genre.label + ': ' + variation.grooveName + ' in ' + variation.keyName + ' with the ' + genre.kits[0] + ' kit');
+}
+
+// One of the genre's grooves: exactly as written (`vary` false) or a fresh variation of it.
+function applyGroove(index, vary) {
+  const genreId = currentGenre();
+  const genre = BeatGrooves.GENRES[genreId];
+  if (!genre.grooves[index]) return;
+  rememberEdit();
+  const p = currentPattern();
+  const variation = BeatGrooves.generate(genreId, { previous: p, groove: index, exact: !vary, keepKey: true });
+  BeatGrooves.applyVariation(p, genreId, variation);
+  p.name = genre.label + ': ' + variation.grooveName;
+  updateControls(); renderLanes(); persistLocal();
+  projectStatus((vary ? 'New variation of ' : 'Groove ') + variation.grooveName);
+}
+
+// The key a pattern plays in, by name: its own, or the one whose notes it carries (presets name theirs by notes).
+function keyNameOf(p) {
+  if (p.keyName) return p.keyName;
+  const bass = JSON.stringify(p.bass || BeatEngine.BASS_SCALE);
+  return Object.keys(BeatGrooves.KEYS).find(name => JSON.stringify(BeatGrooves.KEYS[name].bass) === bass) || null;
+}
+
+// The same beat in another key of the genre.
+function newKey() {
+  if (!window.BeatGrooves) return;
+  const genreId = currentGenre();
+  const p = currentPattern();
+  const keys = BeatGrooves.GENRES[genreId].keys.filter(name => name !== keyNameOf(p));
+  const keyName = keys[Math.floor(Math.random() * keys.length)];
+  const key = BeatGrooves.KEYS[keyName];
+  if (!key) return;
+  rememberEdit();
+  p.bass = key.bass.slice();
+  p.chords = key.chords.map(chord => chord.slice());
+  p.keyName = keyName;
+  updateGenreControls(); persistLocal();
+  projectStatus('Now in ' + keyName);
+}
+
+// New sounds on every lane from the genre's pool, at least four of them different from now.
+function newSounds() {
+  if (!window.BeatGrooves) return;
+  const p = currentPattern();
+  const genreId = currentGenre();
+  rememberEdit();
+  p.sounds = BeatGrooves.shuffleSounds(genreId, p.sounds || {});
+  p.genre = genreId;
+  updateControls(); renderLanes(); persistLocal();
+  const label = (key) => (BeatEngine.soundsFor(key).find(option => option.id === p.sounds[key]) || { label: 'Classic' }).label;
+  projectStatus('New sounds: kick ' + label('kick') + ', snare ' + label('snare') + ', bass ' + label('bass') + ', chord ' + label('chord'));
+}
+
+function initGenreControls() {
+  ui.genreSelect = document.getElementById('genreSelect');
+  ui.grooveSelect = document.getElementById('grooveSelect');
+  ui.keyLabel = document.getElementById('keyLabel');
+  const controls = ['genreSelect', 'grooveSelect', 'varyGrooveBtn', 'newSoundsBtn2', 'newKeyBtn'].map(id => document.getElementById(id));
+  if (!window.BeatGrooves) {
+    // Without the genre file the panel keeps only what works.
+    controls.forEach(el => el && el.closest('.groove-field').setAttribute('hidden', ''));
+    const sounds = document.getElementById('newSoundsBtn');
+    if (sounds) sounds.hidden = true;
+    return;
+  }
+  ui.genreSelect.innerHTML = Object.entries(BeatGrooves.GENRES).map(([id, genre]) => '<option value="' + id + '">' + genre.label + ' · ' + genre.bpm[0] + '–' + genre.bpm[1] + ' BPM</option>').join('');
+  ui.genreSelect.addEventListener('change', () => applyGenre(ui.genreSelect.value));
+  ui.grooveSelect.addEventListener('change', () => { if (ui.grooveSelect.value !== '') applyGroove(Number(ui.grooveSelect.value), false); });
+  document.getElementById('varyGrooveBtn').addEventListener('click', () => {
+    const index = Number.isInteger(currentPattern().grooveIndex) ? currentPattern().grooveIndex : Math.floor(Math.random() * BeatGrooves.GENRES[currentGenre()].grooves.length);
+    applyGroove(index, true);
+  });
+  document.getElementById('newSoundsBtn2').addEventListener('click', newSounds);
+  document.getElementById('newKeyBtn').addEventListener('click', newKey);
+}
+
+function updateGenreControls() {
+  if (!window.BeatGrooves || !ui.genreSelect) return;
+  const p = currentPattern();
+  const genreId = currentGenre(p);
+  const genre = BeatGrooves.GENRES[genreId];
+  ui.genreSelect.value = genreId;
+  if (ui.grooveSelect.dataset.genre !== genreId) {
+    ui.grooveSelect.dataset.genre = genreId;
+    ui.grooveSelect.innerHTML = '<option value="">Custom</option>' + genre.grooves.map((groove, i) => '<option value="' + i + '">' + groove.name + '</option>').join('');
+  }
+  ui.grooveSelect.value = Number.isInteger(p.grooveIndex) && p.genre === genreId && genre.grooves[p.grooveIndex] ? String(p.grooveIndex) : '';
+  ui.keyLabel.textContent = keyNameOf(p) || 'Key';
 }

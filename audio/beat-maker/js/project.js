@@ -74,6 +74,13 @@ function normalizePattern(input) {
   if (typeof input.name === 'string') pattern.name = input.name.slice(0, 80);
   if (typeof input.party === 'boolean') pattern.party = input.party;
   if (inRange(input.variation, 0, 100)) pattern.variation = input.variation;
+  // The genre, groove and key names (beat-grooves.js), so Random and the Groove panel carry on where they were.
+  const grooves = window.BeatGrooves;
+  if (grooves && typeof input.genre === 'string' && Object.hasOwn(grooves.GENRES, input.genre)) {
+    pattern.genre = input.genre;
+    if (Number.isInteger(input.grooveIndex) && grooves.GENRES[input.genre].grooves[input.grooveIndex]) pattern.grooveIndex = input.grooveIndex;
+  }
+  if (grooves && typeof input.keyName === 'string' && Object.hasOwn(grooves.KEYS, input.keyName)) pattern.keyName = input.keyName;
   const notes = (list) => Array.isArray(list) && list.length > 0 && list.length <= 32
     && list.every(note => typeof note === 'string' && /^[A-G][#b]?[0-8]$/.test(note));
   if (notes(input.bass)) pattern.bass = input.bass.slice();

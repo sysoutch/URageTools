@@ -9,8 +9,17 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 - Sixteen factory presets searchable by name, style, or tempo.
 - Two patterns with optional A/B chain playback, tap tempo, and undo/redo.
 - Drum and instrument lanes for quick loop construction.
-- Four sounds per lane (pick one in the lane's name block), and kits that set all eight at once:
-  Classic, 808, Techno, Lo-fi, Live and Bass. Every preset starts with the kit that fits its style.
+- 8 to 14 sounds per lane (pick one in the lane's name block): 11 kicks, 10 snares, 10 hats, 8 claps, 12 basses
+  (sub, acid, reese, wobble, FM, 808 glide, slap, octave, organ, 8-bit...), 14 chords and leads (pad, supersaw,
+  e-piano, house stab, brass, bells, strings, arp, synth lead, screech, 8-bit arp...), 12 percussion and 12 FX sounds.
+- 40 kits that set all eight lanes at once, two or three per genre. Every preset starts with the kit that fits its style.
+- 16 genres (house, techno, trap, lo-fi, drum & bass, UK garage, disco & funk, big room & trance, reggaeton &
+  moombah, afro & amapiano, electro swing, hardstyle, synthwave, synth pop, dubstep, chiptune), each with 3 to 5
+  hand-written grooves, its own keys and a pool of sounds that fit it. Pick them in Groove.
+- Random rolls a new groove of the pattern's genre in a new key, varied bar by bar, and always clearly different from
+  the one before (at least 30% of the hits and 8 steps change); it never touches tempo, swing, volume or length.
+  Sounds (or N) picks new sounds for every lane from the genre's pool; the Groove panel can also vary the current
+  groove, pick one exactly as written, or move the beat to another key. Auto random has a matching "Genre" mode.
 - Variation: each hit a little different (loudness, pitch, brightness) with accents on the beat.
 - Party mode: fills, breakdowns, build-ups and drops over 16 bars; the grid shows what each bar
   leaves out and adds.
@@ -24,6 +33,8 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 
 - `js/beat-engine.js`: the synth, presets and party mode. Shared with Bottlefield; keep both copies equal.
 - `js/beat-sounds.js`: the extra sounds and kits. Optional: without it every lane plays its Classic sound.
+- `js/beat-grooves.js`: genres, their grooves, keys and sound pools, and the variation generator. Optional: without it
+  Random falls back to plain dice and the genre controls hide.
 - `js/ui.js`, `js/deck.js`, `js/sequencer.js`: the editor and transport.
 - `js/project.js`, `js/wav-export.js`: project files, edit history, and audio rendering.
 

@@ -63,6 +63,7 @@ function updateDeck() {
   }
   deck.play.classList.toggle('playing', playing);
   deck.preset.textContent = p.name || 'Custom beat';
+  deck.preset.title = deck.preset.textContent;
   deck.a.classList.toggle('on', state.activePattern === 'A');
   deck.b.classList.toggle('on', state.activePattern === 'B');
   deck.a.setAttribute('aria-pressed', state.activePattern === 'A');

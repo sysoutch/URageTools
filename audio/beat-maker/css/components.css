@@ -84,13 +84,16 @@ body.beat-maker .deck-stop:hover {
 .deck-info {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  /* One line: a long groove name ("Electro swing: Ballroom") is cut short instead of pushing the page down. */
+  flex-wrap: nowrap;
   gap: 3px 10px;
   min-width: 0;
 }
 
 .deck-info > strong {
   display: block;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   font-size: 15px;
   text-overflow: ellipsis;
@@ -98,6 +101,7 @@ body.beat-maker .deck-stop:hover {
 }
 
 .deck-pattern {
+  flex-shrink: 0;
   color: var(--tool-muted);
   font-size: 11px;
 }

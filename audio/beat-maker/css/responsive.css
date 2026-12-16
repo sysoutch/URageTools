@@ -174,6 +174,16 @@
     gap: 4px;
   }
 
+  /* The New sounds and key buttons get a row of their own on phones (the theme lets button labels wrap). */
+  .groove-controls .wide-field {
+    grid-column: 1 / -1;
+  }
+
+  /* The Sounds button goes icon-only on phones, so the pattern controls keep to one row. */
+  .seq-actions .narrow-hide {
+    display: none;
+  }
+
   body.beat-maker .seq-actions .control-btn {
     min-height: 32px;
     gap: 4px;
