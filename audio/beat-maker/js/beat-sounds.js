@@ -773,6 +773,8 @@
   // How each melodic sound behaves when its note is held: the level it settles to (`sustain`, of its peak), how long
   // it takes to fade after the note (`release`), or `holds: false` for one-shots that ignore the length. Pads, organs
   // and strings sustain fully; plucks and pianos keep ringing quietly, like a held key.
+  // A one-shot plays the same whatever its length (a laser, a horn): a long note on it would only look long.
+  const ONE_SHOT = { holds: false, oneShot: true };
   const HOLD_SHAPES = {
     bass: { sub: { sustain: 0.85 }, acid: { sustain: 0.45 }, reese: { sustain: 0.9, release: 0.1 }, wobble: { sustain: 0.9 }, pluck: { sustain: 0.35 },
       fm: { sustain: 0.6 }, glide: { sustain: 0.85, release: 0.1 }, chip: { sustain: 0.9 }, slap: { sustain: 0.4 }, octave: { sustain: 0.7 }, organ: { sustain: 1 } },
@@ -780,8 +782,8 @@
       epiano: { sustain: 0.35, release: 0.2 }, stab: { sustain: 0.4 }, brass: { sustain: 0.8, release: 0.12 }, bell: { sustain: 0.3, release: 0.35 },
       strings: { sustain: 1, release: 0.4 }, lead: { sustain: 0.9, release: 0.1 }, screech: { sustain: 0.8 },
       piano: { sustain: 0.3, release: 0.3 }, housepiano: { sustain: 0.3, release: 0.2 }, feltpiano: { sustain: 0.4, release: 0.4 }, clav: { sustain: 0.25 } },
-    fx: { laser: { holds: false }, blip: { holds: false }, sweep: { sustain: 1 }, riser: { sustain: 1 }, down: { sustain: 1 }, vinyl: { holds: false },
-      siren: { sustain: 1, release: 0.15 }, horn: { holds: false }, chirp: { holds: false }, scratch: { holds: false }, subdrop: { holds: false } },
+    fx: { laser: ONE_SHOT, blip: ONE_SHOT, sweep: { sustain: 1 }, riser: { sustain: 1 }, down: { sustain: 1 }, vinyl: ONE_SHOT,
+      siren: { sustain: 1, release: 0.15 }, horn: ONE_SHOT, chirp: ONE_SHOT, scratch: ONE_SHOT, subdrop: ONE_SHOT },
   };
   Object.entries(HOLD_SHAPES).forEach(([key, shapes]) => Object.entries(shapes).forEach(([id, shape]) => {
     if (SOUNDS[key][id]) Object.assign(SOUNDS[key][id], shape);
@@ -908,5 +910,22 @@
     return pattern;
   }
 
-  root.BeatSounds = { SOUNDS, KITS, PRESET_KITS, HOLD_LANES, kitOf, applyKit, fitHolds, holdSeconds };
+  // Whether a lane's sound can play a note longer than one step. Arps can (they keep running); one-shots can't.
+  function canHoldSound(key, id) {
+    if (!HOLD_LANES.includes(key)) return false;
+    const sound = SOUNDS[key][id || 'classic'];
+    return !(sound && sound.oneShot);
+  }
+
+  // Takes the long notes off lanes whose sound is a one-shot, keeping the notes as single hits. For generated
+  // patterns (Random, a new genre, new sounds): a long note drawn by hand stays, whatever its sound.
+  function dropOneShotHolds(pattern) {
+    HOLD_LANES.forEach((key) => {
+      const lane = pattern.lanes && pattern.lanes[key];
+      if (lane && lane.lengths && !canHoldSound(key, pattern.sounds && pattern.sounds[key])) delete lane.lengths;
+    });
+    return pattern;
+  }
+
+  root.BeatSounds = { SOUNDS, KITS, PRESET_KITS, HOLD_LANES, kitOf, applyKit, fitHolds, holdSeconds, canHoldSound, dropOneShotHolds };
 })(typeof window !== 'undefined' ? window : globalThis);

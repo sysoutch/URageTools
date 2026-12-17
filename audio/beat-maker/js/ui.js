@@ -1424,7 +1424,7 @@ function applyGenre(genreId) {
   BeatGrooves.applyVariation(p, genreId, variation);
   p.bpm = bounded(Math.round((genre.bpm[0] + genre.bpm[1]) / 2), TEMPO_MIN, TEMPO_MAX);
   p.swing = bounded(genre.swing, 0, 45);
-  if (window.BeatSounds) BeatSounds.applyKit(p, genre.kits[0]);
+  if (window.BeatSounds) BeatSounds.dropOneShotHolds(BeatSounds.applyKit(p, genre.kits[0]));
   p.name = genre.label + ': ' + variation.grooveName;
   updateControls(); renderLanes(); persistLocal();
   projectStatus(genre.label + ': ' + variation.grooveName + ' in ' + variation.keyName + ' with the ' + genre.kits[0] + ' kit');
@@ -1476,6 +1476,8 @@ function newSounds() {
   rememberEdit();
   p.sounds = BeatGrooves.shuffleSounds(genreId, p.sounds || {});
   p.genre = genreId;
+  // A lane that turned into a one-shot (a laser, a horn) plays its long notes as single hits.
+  if (window.BeatSounds) BeatSounds.dropOneShotHolds(p);
   updateControls(); renderLanes(); persistLocal();
   const label = (key) => (BeatEngine.soundsFor(key).find(option => option.id === p.sounds[key]) || { label: 'Classic' }).label;
   projectStatus('New sounds: kick ' + label('kick') + ', snare ' + label('snare') + ', bass ' + label('bass') + ', chord ' + label('chord'));

@@ -432,7 +432,9 @@
       const lane = pattern.lanes[key];
       lane.steps = variation.lanes[key].slice(0, MAX_STEPS);
       const lengths = variation.lengths && variation.lengths[key];
-      if (lengths && lengths.some((n) => n > 1)) lane.lengths = lengths.slice(0, MAX_STEPS);
+      // No long notes on a one-shot sound (a laser plays the same however long the note): they stay single hits.
+      const sounds = root.BeatSounds, holds = !sounds || sounds.canHoldSound(key, pattern.sounds && pattern.sounds[key]);
+      if (holds && lengths && lengths.some((n) => n > 1)) lane.lengths = lengths.slice(0, MAX_STEPS);
       else delete lane.lengths;
     });
     if (variation.bass) { pattern.bass = variation.bass; pattern.chords = variation.chords; pattern.keyName = variation.keyName; }

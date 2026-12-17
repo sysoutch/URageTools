@@ -12,7 +12,8 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 - Long notes on Bass, Chord and FX: one note held over several steps instead of repeated taps. Turn on Hold (or press
   H) and drag along the lane, or tap where the note starts and then where it ends; Shift + drag works without Hold.
   Tapping any step of a long note removes it. Every bass, chord and lead sound keeps its own character while held
-  (pads and organs sustain, pianos and plucks ring on quietly); one-shot FX like the laser play once.
+  (pads and organs sustain, pianos and plucks ring on quietly); one-shot FX like the laser play once, so Random,
+  a new genre and new sounds never give them long notes.
 - 8 to 18 sounds per lane (pick one in the lane's name block): 11 kicks, 10 snares, 10 hats, 8 claps, 12 basses
   (sub, acid, reese, wobble, FM, 808 glide, slap, octave, organ, 8-bit...), 18 chords and leads (grand, house and felt
   piano, clav, pad, supersaw, e-piano, house stab, brass, bells, strings, arp, synth lead, screech, 8-bit arp...), 12 percussion and 12 FX sounds.
