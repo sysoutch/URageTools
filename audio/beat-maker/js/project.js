@@ -68,6 +68,12 @@ function normalizePattern(input) {
       steps: Array.from({ length: MAX_STEPS }, (_, step) => lane.steps[step] ?? false),
       volume: lane.volume, mute: lane.mute === true, solo: lane.solo === true
     };
+    // Held notes (beat-sounds.js): whole steps, as long as the loop at most; anything else is dropped.
+    if (Array.isArray(lane.lengths) && lane.lengths.length <= MAX_STEPS
+        && lane.lengths.every(length => Number.isInteger(length) && length >= 0 && length <= MAX_STEPS)) {
+      pattern.lanes[key].lengths = Array.from({ length: MAX_STEPS }, (_, step) => lane.lengths[step] ?? 0);
+      if (window.BeatSounds) BeatSounds.fitHolds(pattern.lanes[key], key, MAX_STEPS);
+    }
     const sound = input.sounds?.[key];
     if (BeatEngine.soundsFor(key).some(option => option.id === sound)) pattern.sounds[key] = sound;
   }

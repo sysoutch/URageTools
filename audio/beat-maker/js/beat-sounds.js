@@ -6,14 +6,85 @@
 //
 // Every sound is play(ctx, out, time, level, hit): `hit` carries the step, the loop length, the pattern, party mode's
 // `lift`, whether the bass is `pumped` under a kick, and the per-hit `feel` (pitch and tone multipliers near 1).
+//
+// Held notes: on the Bass, Chord and FX lanes a note can span several steps (`lane.lengths[step]`, in steps). The
+// engine still starts it like any hit; this file makes it last. While a held note plays, osc() and envelope() below
+// stretch every oscillator and envelope to the note's length (decaying towards the sound's `sustain` level, then
+// releasing), so each sound keeps its own character. The engine's Classic bass and chord get held versions here too.
 
 (function (root) {
   'use strict';
 
   const E = root.BeatEngine;
   if (!E || !E.addSounds) return;
-  const { osc, envelope, noiseBurst, noise, drive, bassAt, chordAt, QUIET } = E.synth;
+  const { osc: engineOsc, envelope: engineEnvelope, noiseBurst, noise, drive, bassAt, chordAt, QUIET } = E.synth;
   const freqOf = E.noteFreq;
+
+  // The lanes whose notes can be held over several steps.
+  const HOLD_LANES = ['bass', 'chord', 'fx'];
+  // How a held note ends when a sound doesn't say: a short release, and the level it decays towards while held.
+  const RELEASE = 0.06, SUSTAIN = 0.7;
+  // The held note being played right now: { seconds, sustain, release }, or null for an ordinary hit. Sounds play
+  // synchronously, so this is set around one play() call (see holdable) and read by osc() and envelope().
+  let held = null;
+
+  // How long a lane's note at `step` is held, in seconds: 0 for an ordinary one-step hit. Never past the loop's end.
+  function holdSeconds(pattern, key, step) {
+    const steps = pattern && pattern.lanes && pattern.lanes[key] && pattern.lanes[key].lengths;
+    const length = steps ? Math.min(Number(steps[step]) || 0, pattern.steps - step) : 0;
+    return length > 1 ? length * E.secondsPerStep(pattern) : 0;
+  }
+
+  // An oscillator: as the engine makes it, kept running to the end of a held note.
+  function osc(ctx, type, freq, time, length) {
+    return engineOsc(ctx, type, freq, time, held ? Math.max(length, held.seconds + held.release) : length);
+  }
+
+  // An envelope: the engine's for an ordinary hit. For a held note it rises as usual, decays over its natural length
+  // towards the sound's sustain level, holds there to the end of the note, then releases.
+  function envelope(ctx, out, time, peak, attack, length) {
+    if (!held) return engineEnvelope(ctx, out, time, peak, attack, length);
+    const end = time + held.seconds;
+    const top = Math.max(QUIET * 2, peak), floor = Math.max(QUIET * 2, top * held.sustain);
+    const risen = Math.min(time + attack, end - 0.01);
+    const settled = Math.min(risen + Math.max(length - attack, 0.01), end);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(QUIET, time);
+    gain.gain.exponentialRampToValueAtTime(top, risen);
+    if (settled > risen) gain.gain.exponentialRampToValueAtTime(floor, settled);
+    gain.gain.setValueAtTime(floor, end);
+    gain.gain.exponentialRampToValueAtTime(QUIET, end + held.release);
+    gain.connect(out);
+    return gain;
+  }
+
+  // Plays a sound, held when its note spans several steps: run(seconds) gets the note's length (0 for a plain hit).
+  // `sound` may say its `sustain` (0-1) and `release` (seconds), or `holds: false` to stretch nothing itself: one-shots
+  // like a laser ignore the length, arps read it and keep arpeggiating to the end.
+  function playHeld(sound, seconds, run) {
+    if (!seconds || sound.holds === false) return run(seconds);
+    held = { seconds, sustain: sound.sustain != null ? sound.sustain : SUSTAIN, release: sound.release || RELEASE };
+    try { return run(seconds); } finally { held = null; }
+  }
+
+  // Keeps a lane's note lengths honest after any edit: a note ends before the next one starts and before the loop
+  // ends, a step that is off has no length, and lanes that can't hold notes carry none. Mutates the lane.
+  function fitHolds(lane, key, limit) {
+    if (!lane) return lane;
+    if (!HOLD_LANES.includes(key) || !Array.isArray(lane.lengths)) { delete lane.lengths; return lane; }
+    let any = false;
+    lane.lengths = lane.steps.map((on, step) => {
+      if (!on || step >= limit) return 0;
+      let length = Math.max(1, Math.floor(Number(lane.lengths[step]) || 1));
+      for (let next = step + 1; next < step + length; next++) {
+        if (next >= limit || lane.steps[next]) { length = next - step; break; }
+      }
+      if (length > 1) any = true;
+      return length > 1 ? length : 0;
+    });
+    if (!any) delete lane.lengths;
+    return lane;
+  }
 
   function filter(ctx, type, freq, q = 0.7) {
     const f = ctx.createBiquadFilter();
@@ -41,6 +112,7 @@
 
   // A noise sweep through a moving band filter.
   function sweep(ctx, out, time, level, from, to, length) {
+    if (held) length = held.seconds;
     const src = ctx.createBufferSource();
     src.buffer = noise(ctx, 'long');
     const band = filter(ctx, 'bandpass', from, 2.5);
@@ -211,9 +283,10 @@
         }));
       } },
       // A short square pluck with one echo.
-      pluck: { label: 'Pluck', play(ctx, out, time, level, { step, steps, pattern, feel }) {
+      pluck: { label: 'Pluck', play(ctx, out, time, level, { step, steps, pattern, feel, hold }) {
         const spb = 60 / pattern.bpm;
-        [[0, 1], [spb * 0.75, 0.3]].forEach(([d, k]) => {
+        // A held note rings on instead of echoing.
+        [[0, 1], [spb * 0.75, 0.3]].slice(0, hold ? 1 : 2).forEach(([d, k]) => {
           const t = time + d, lp = filter(ctx, 'lowpass', 3200 * feel.tone, 3);
           lp.frequency.setValueAtTime(3200 * feel.tone, t);
           lp.frequency.exponentialRampToValueAtTime(400, t + 0.12);
@@ -520,9 +593,13 @@
         stack(ctx, lp, chordNotes(hit), 'sawtooth', [-12, 0, 12], time, 1.15);
       } },
       // A lead arp: one note of the chord a step, up an octave, a saw pluck with an echo.
-      arp: { label: 'Arp lead', play(ctx, out, time, level, hit) {
-        const freq = arpNote(hit, 2), spb = 60 / hit.pattern.bpm;
-        [[0, 1], [spb * 0.75, 0.35]].forEach(([d, k]) => {
+      // Held, it keeps arpeggiating up the chord every step until the note ends.
+      arp: { label: 'Arp lead', holds: false, play(ctx, out, time, level, hit) {
+        const spb = 60 / hit.pattern.bpm, step = E.secondsPerStep(hit.pattern);
+        const plucks = hit.hold
+          ? Array.from({ length: Math.max(1, Math.round(hit.hold / step)) }, (_, i) => [i * step, i ? 0.8 : 1, arpNote({ ...hit, step: hit.step + i }, 2)])
+          : [[0, 1, arpNote(hit, 2)], [spb * 0.75, 0.35, arpNote(hit, 2)]];
+        plucks.forEach(([d, k, freq]) => {
           const t = time + d, lp = filter(ctx, 'lowpass', 3800 * hit.feel.tone, 5);
           lp.frequency.setValueAtTime(3800 * hit.feel.tone, t);
           lp.frequency.exponentialRampToValueAtTime(500, t + 0.15);
@@ -542,12 +619,53 @@
         });
       } },
       // An 8-bit arp: one square note of the chord a step, two octaves up.
-      chiparp: { label: '8-bit arp', play(ctx, out, time, level, hit) {
+      // Held, it runs up and down the chord in 32nds to the end of the note.
+      chiparp: { label: '8-bit arp', holds: false, play(ctx, out, time, level, hit) {
         const spb = 60 / hit.pattern.bpm / 4;
-        [0, 1].forEach((i) => {
+        Array.from({ length: hit.hold ? Math.max(2, Math.round(hit.hold / (spb / 2))) : 2 }, (_, i) => i).forEach((i) => {
           const notes = chordNotes(hit), freq = notes[(hit.step + i) % notes.length] * 2;
           osc(ctx, 'square', freq, time + i * spb / 2, spb / 2).connect(envelope(ctx, out, time + i * spb / 2, 0.16 * level, 0.001, spb / 2));
         });
+      } },
+      // A grand piano: each note's first partials (slightly stretched, like real strings) and a felt hammer; the high
+      // partials die first.
+      piano: { label: 'Grand piano', play(ctx, out, time, level, hit) {
+        chordNotes(hit).forEach((freq, n) => {
+          [1, 2, 3, 4, 5].forEach((k) => {
+            const partial = osc(ctx, 'sine', freq * k * (1 + 0.0004 * k * k), time, 1.6 / Math.sqrt(k));
+            partial.connect(envelope(ctx, out, time, (0.07 / Math.pow(k, 1.1)) * level * (n ? 0.85 : 1), 0.003, 1.5 / Math.sqrt(k)));
+          });
+        });
+        noiseBurst(ctx, out, time, 0.05 * level, 'white', 'lowpass', 2400 * hit.feel.tone, 0.7, 0.015, 0.001);
+      } },
+      // A house piano: bright and short, a detuned pair with a bell on top, through a filter that closes fast.
+      housepiano: { label: 'House piano', play(ctx, out, time, level, hit) {
+        const lp = filter(ctx, 'lowpass', 4200 * hit.feel.tone, 1.2);
+        lp.frequency.setValueAtTime(4200 * hit.feel.tone, time);
+        lp.frequency.exponentialRampToValueAtTime(1300, time + 0.25);
+        lp.connect(envelope(ctx, out, time, 0.09 * level, 0.002, 0.55));
+        stack(ctx, lp, chordNotes(hit), 'triangle', [-6, 6], time, 0.6);
+        stack(ctx, lp, chordNotes(hit).map((f) => f * 2), 'square', [0], time, 0.6);
+        chordNotes(hit).forEach((freq) => osc(ctx, 'sine', freq * 4, time, 0.2).connect(envelope(ctx, out, time, 0.012 * level, 0.002, 0.2)));
+      } },
+      // A felt piano: soft and dark, the hammers muffled, for lo-fi and late nights.
+      feltpiano: { label: 'Felt piano', play(ctx, out, time, level, hit) {
+        const lp = filter(ctx, 'lowpass', 1100 * hit.feel.tone, 0.6);
+        lp.connect(envelope(ctx, out, time, 0.13 * level, 0.012, 1.6));
+        chordNotes(hit).forEach((freq) => [[1, 1], [2, 0.35], [3, 0.12]].forEach(([k, g]) => {
+          const part = ctx.createGain();
+          part.gain.value = g;
+          osc(ctx, 'sine', freq * k, time, 1.7).connect(part);
+          part.connect(lp);
+        }));
+        noiseBurst(ctx, out, time, 0.025 * level, 'white', 'lowpass', 900, 0.7, 0.03, 0.004);
+      } },
+      // A clavinet: a funky, nasal pluck.
+      clav: { label: 'Clav', play(ctx, out, time, level, hit) {
+        const band = filter(ctx, 'bandpass', 1400 * hit.feel.tone, 2.5);
+        band.connect(envelope(ctx, out, time, 0.2 * level, 0.001, 0.22));
+        stack(ctx, band, chordNotes(hit), 'square', [0], time, 0.24);
+        stack(ctx, band, chordNotes(hit).map((f) => f * 2), 'sawtooth', [4], time, 0.24);
       } },
       // Hardstyle screech: driven saws bending up into the chord's root.
       screech: { label: 'Screech', play(ctx, out, time, level, hit) {
@@ -652,6 +770,70 @@
   };
   Object.entries(MORE_SOUNDS).forEach(([key, variants]) => Object.assign(SOUNDS[key], variants));
 
+  // How each melodic sound behaves when its note is held: the level it settles to (`sustain`, of its peak), how long
+  // it takes to fade after the note (`release`), or `holds: false` for one-shots that ignore the length. Pads, organs
+  // and strings sustain fully; plucks and pianos keep ringing quietly, like a held key.
+  const HOLD_SHAPES = {
+    bass: { sub: { sustain: 0.85 }, acid: { sustain: 0.45 }, reese: { sustain: 0.9, release: 0.1 }, wobble: { sustain: 0.9 }, pluck: { sustain: 0.35 },
+      fm: { sustain: 0.6 }, glide: { sustain: 0.85, release: 0.1 }, chip: { sustain: 0.9 }, slap: { sustain: 0.4 }, octave: { sustain: 0.7 }, organ: { sustain: 1 } },
+    chord: { pad: { sustain: 1, release: 0.35 }, pluck: { sustain: 0.3 }, organ: { sustain: 1, release: 0.08 }, supersaw: { sustain: 0.85, release: 0.18 },
+      epiano: { sustain: 0.35, release: 0.2 }, stab: { sustain: 0.4 }, brass: { sustain: 0.8, release: 0.12 }, bell: { sustain: 0.3, release: 0.35 },
+      strings: { sustain: 1, release: 0.4 }, lead: { sustain: 0.9, release: 0.1 }, screech: { sustain: 0.8 },
+      piano: { sustain: 0.3, release: 0.3 }, housepiano: { sustain: 0.3, release: 0.2 }, feltpiano: { sustain: 0.4, release: 0.4 }, clav: { sustain: 0.25 } },
+    fx: { laser: { holds: false }, blip: { holds: false }, sweep: { sustain: 1 }, riser: { sustain: 1 }, down: { sustain: 1 }, vinyl: { holds: false },
+      siren: { sustain: 1, release: 0.15 }, horn: { holds: false }, chirp: { holds: false }, scratch: { holds: false }, subdrop: { holds: false } },
+  };
+  Object.entries(HOLD_SHAPES).forEach(([key, shapes]) => Object.entries(shapes).forEach(([id, shape]) => {
+    if (SOUNDS[key][id]) Object.assign(SOUNDS[key][id], shape);
+  }));
+  // Every sound on a holdable lane learns its note's length.
+  HOLD_LANES.forEach((key) => Object.values(SOUNDS[key]).forEach((sound) => {
+    const play = sound.play;
+    sound.play = (ctx, out, time, level, hit) => playHeld(sound, holdSeconds(hit.pattern, key, hit.step), (hold) => play(ctx, out, time, level, hold ? { ...hit, hold } : hit));
+  }));
+
+  // The engine's Classic bass, chord and FX, played held: the same recipes (beat-engine.js voices) without the chord's
+  // echoes, through the stretching osc() and envelope() above.
+  const CLASSIC_HELD = {
+    bass: { sustain: 0.75, play(ctx, out, time, level, step, steps, pattern, lift, pumped, feel) {
+      let freq = freqOf(bassAt(pattern, step));
+      if (lift && step % 4 === 2) freq *= 2;
+      const start = bassStart(time, pumped), len = 0.2;
+      osc(ctx, 'sine', freq, start, len).connect(envelope(ctx, out, start, 0.32 * level, 0.006, len));
+      const lp = filter(ctx, 'lowpass', 1400 * feel.tone, 6);
+      lp.frequency.setValueAtTime(1400 * feel.tone, start);
+      lp.frequency.exponentialRampToValueAtTime(180, start + len * 0.8);
+      osc(ctx, 'sawtooth', freq, start, len).connect(lp);
+      lp.connect(envelope(ctx, out, start, 0.16 * level, 0.004, len));
+    } },
+    chord: { sustain: 0.6, release: 0.12, play(ctx, out, time, level, step, steps, pattern, lift, pumped, feel) {
+      const lp = filter(ctx, 'lowpass', (lift ? 4200 : 2600) * feel.tone, 2);
+      lp.frequency.setValueAtTime((lift ? 4200 : 2600) * feel.tone, time);
+      lp.frequency.exponentialRampToValueAtTime(900, time + 0.4);
+      lp.connect(envelope(ctx, out, time, 0.075 * level, 0.006, 0.38));
+      chordAt(pattern, step, steps).forEach((note) => stack(ctx, lp, [freqOf(note)], 'sawtooth', [-9, 0, 9], time, 0.4));
+    } },
+    // The Classic zap rises over the whole held note instead of 0.14 seconds.
+    fx: { sustain: 1, release: 0.08, play(ctx, out, time, level, step, steps, pattern, lift, pumped, feel) {
+      const rise = held.seconds;
+      const o = osc(ctx, 'sawtooth', 300 * feel.pitch, time, rise);
+      o.frequency.exponentialRampToValueAtTime(1200 * feel.pitch, time + rise);
+      const band = filter(ctx, 'bandpass', 1400, 3);
+      band.frequency.setValueAtTime(900, time);
+      band.frequency.exponentialRampToValueAtTime(2400, time + rise);
+      o.connect(band);
+      band.connect(envelope(ctx, out, time, 0.12 * level, 0.01, rise));
+    } },
+  };
+  Object.entries(CLASSIC_HELD).forEach(([key, sound]) => {
+    const classic = E.voices[key];
+    E.voices[key] = function (ctx, out, time, level, step, steps, pattern, lift, pumped, feel = E.NO_FEEL) {
+      const seconds = holdSeconds(pattern, key, step);
+      if (!seconds) return classic.apply(this, arguments);
+      return playHeld(sound, seconds, () => sound.play(ctx, out, time, level, step, steps, pattern, lift, pumped, feel));
+    };
+  });
+
   E.addSounds(SOUNDS);
 
   // Kits: one sound per lane. `variation` is the per-hit feel a kit starts with.
@@ -696,6 +878,10 @@
     Dub: { variation: 35, sounds: { kick: 'deep', snare: 'rim', hats: 'shaker', clap: 'room', bass: 'wobble', chord: 'organ', perc: 'woodblock', fx: 'siren' } },
     '8-bit': { variation: 10, sounds: { kick: 'chip', snare: 'chip', hats: 'chip', clap: 'tight', bass: 'chip', chord: 'chiparp', perc: 'chip', fx: 'blip' } },
     'Game Boy': { variation: 10, sounds: { kick: 'chip', snare: 'chip', hats: 'tick', clap: 'snap', bass: 'chip', chord: 'arp', perc: 'chip', fx: 'chirp' } },
+    'Piano House': { variation: 25, sounds: { kick: '909', snare: 'rim', hats: 'open', clap: '909', bass: 'organ', chord: 'housepiano', perc: 'shaker', fx: 'riser' } },
+    'Felt Keys': { variation: 45, sounds: { kick: 'soft', snare: 'brush', hats: 'dusty', clap: 'snap', bass: 'sub', chord: 'feltpiano', perc: 'shaker', fx: 'vinyl' } },
+    Stride: { variation: 50, sounds: { kick: 'soft', snare: 'brush', hats: 'ride', clap: 'snap', bass: 'pluck', chord: 'piano', perc: 'woodblock', fx: 'vinyl' } },
+    'Disco Keys': { variation: 40, sounds: { kick: 'rubber', snare: 'tight', hats: 'open', clap: 'room', bass: 'slap', chord: 'clav', perc: 'conga', fx: 'down' } },
     Arcade: { variation: 15, sounds: { kick: 'punch', snare: 'chip', hats: 'chip', clap: 'tight', bass: 'pluck', chord: 'chiparp', perc: 'woodblock', fx: 'laser' } },
   };
 
@@ -722,5 +908,5 @@
     return pattern;
   }
 
-  root.BeatSounds = { SOUNDS, KITS, PRESET_KITS, kitOf, applyKit };
+  root.BeatSounds = { SOUNDS, KITS, PRESET_KITS, HOLD_LANES, kitOf, applyKit, fitHolds, holdSeconds };
 })(typeof window !== 'undefined' ? window : globalThis);

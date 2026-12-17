@@ -364,7 +364,7 @@ function randomizePattern() {
     BeatGrooves.applyVariation(p, genreId, variation);
     p.name = BeatGrooves.GENRES[genreId].label + ': ' + variation.grooveName;
     updateControls(); renderLanes(); persistLocal();
-    projectStatus('New ' + BeatGrooves.GENRES[genreId].label + ' groove: ' + variation.grooveName + ' in ' + variation.keyName);
+    projectStatus('New ' + BeatGrooves.GENRES[genreId].label + ' groove: ' + variation.grooveName + ' in ' + variation.keyName + ', ' + variation.voicing);
     return;
   }
   laneMeta.forEach(l => p.lanes[l.key].steps = makeSteps([], MAX_STEPS));
@@ -720,6 +720,9 @@ function renderLanes(highlightStep) {
   focus.step = Math.min(focus.step, p.steps - 1);
   ui.lanes.replaceChildren();
   ui.columns = Array.from({ length: p.steps }, () => []);
+  ui.pendingHold = null;
+  // Held notes stay tidy whatever changed the steps (beat-sounds.js fitHolds).
+  if (window.BeatSounds) laneMeta.forEach(lane => BeatSounds.fitHolds(p.lanes[lane.key], lane.key, MAX_STEPS));
   ui.playhead = state.isPlaying ? activeHighlight : -1;
   if (typeof renderRuler === 'function') renderRuler();
   laneMeta.forEach((lane, laneIndex) => {
@@ -729,6 +732,8 @@ function renderLanes(highlightStep) {
     row.style.gridTemplateColumns = stepColumns(p.steps);
     row.classList.toggle('long', p.steps > 16);
     const laneState = p.lanes[lane.key];
+    const holds = heldCells(laneState);
+    row.classList.toggle('can-hold', canHold(lane.key));
     const info = document.createElement('div');
     info.className = 'lane-info';
     info.innerHTML = '<div class="lane-head"><button type="button" class="emoji lane-icon preview-btn" aria-label="Preview ' + lane.label + '" title="Preview ' + lane.label + '">' + icon(lane.icon) + '</button><div class="lane-name"><strong>' + lane.label + '</strong>' + soundPicker(lane, p) + '</div></div><div class="lane-tools"><button type="button" class="tiny-btn" data-action="mute" aria-label="Mute ' + lane.label + '" title="Mute ' + lane.label + '">M</button><button type="button" class="tiny-btn" data-action="solo" aria-label="Solo ' + lane.label + '" title="Solo ' + lane.label + '">S</button><input type="range" min="0" max="1" step="0.01" value="' + laneState.volume + '" data-action="vol" aria-label="' + lane.label + ' volume" /></div>';
@@ -758,8 +763,16 @@ function renderLanes(highlightStep) {
       btn.dataset.step = step;
       btn.dataset.laneIndex = laneIndex;
       btn.tabIndex = focus.lane === laneIndex && focus.step === step ? 0 : -1;
-      btn.setAttribute('aria-label', lane.label + ' step ' + (step + 1));
-      btn.setAttribute('aria-pressed', laneState.steps[step]);
+      const length = laneState.lengths ? laneState.lengths[step] : 0;
+      const from = holds[step];
+      if (length > 1) btn.classList.add('hold-start');
+      if (from != null) {
+        btn.classList.add('held');
+        btn.dataset.holdFrom = from;
+        if (step === from + laneState.lengths[from] - 1) btn.classList.add('hold-end');
+      }
+      btn.setAttribute('aria-label', lane.label + ' step ' + (step + 1) + (length > 1 ? ', note held ' + length + ' steps' : from != null ? ', held from step ' + (from + 1) : ''));
+      btn.setAttribute('aria-pressed', laneState.steps[step] || from != null);
       ui.columns[step].push(btn);
       row.appendChild(btn);
     }
@@ -802,15 +815,73 @@ function markPlayhead(step) {
 }
 
 function writeStep(button, value) {
-  const { step, laneIndex } = button.dataset;
+  const { step, laneIndex, holdFrom } = button.dataset;
   const lane = currentPattern().lanes[laneMeta[laneIndex].key];
   lane.steps[step] = value;
+  // Off on any step of a held note takes the whole note away; the grid is drawn again when the edit ends.
+  if (!value && holdFrom != null) lane.steps[holdFrom] = false;
+  if (!value && lane.lengths) lane.lengths[step] = 0;
+  if (holdFrom != null || (lane.lengths && lane.lengths.some(Boolean))) ui.holdsChanged = true;
   button.classList.toggle('on', value);
   button.setAttribute('aria-pressed', value);
   if (state.isPlaying) {
     ui.arrangedBar = null;
     showArrangement(state.currentStep - state.currentStep % 16);
   }
+}
+
+// =========================================================
+// HELD NOTES - one note over several steps on Bass, Chord and FX
+// =========================================================
+
+const laneKeyOf = (button) => laneMeta[button.dataset.laneIndex].key;
+const canHold = (key) => !!window.BeatSounds && BeatSounds.HOLD_LANES.includes(key);
+// Long notes are drawn in Hold mode, or with Shift held down.
+const holdDrawing = (event) => ui.holdMode || !!(event && event.shiftKey);
+
+// For each step a held note covers after its first, the step the note starts on.
+function heldCells(lane) {
+  const cells = [];
+  (lane.lengths || []).forEach((length, start) => {
+    for (let step = start + 1; step < start + length; step++) cells[step] = start;
+  });
+  return cells;
+}
+
+function previewHold(from, to) {
+  const lane = Number(from.dataset.laneIndex);
+  const [a, b] = [Number(from.dataset.step), Number(to.dataset.step)].sort((x, y) => x - y);
+  ui.columns.forEach((column, step) => column[lane].classList.toggle('preview', step >= a && step <= b));
+}
+
+function clearPendingHold() {
+  if (ui.pendingHold) ui.pendingHold.classList.remove('pending');
+  ui.pendingHold = null;
+}
+
+// One note on lane `laneIndex` from step `a` to step `b` (either order), replacing whatever was there.
+function drawHold(laneIndex, a, b) {
+  clearPendingHold();
+  const key = laneMeta[laneIndex].key;
+  const [start, end] = [a, b].sort((x, y) => x - y);
+  const lane = currentPattern().lanes[key];
+  rememberEdit();
+  if (!lane.lengths) lane.lengths = Array(MAX_STEPS).fill(0);
+  for (let step = start; step <= end; step++) { lane.steps[step] = false; lane.lengths[step] = 0; }
+  lane.steps[start] = true;
+  lane.lengths[start] = end - start + 1;
+  renderLanes(); persistLocal();
+  const steps = end - start + 1;
+  projectStatus(laneMeta[laneIndex].label + (steps > 1 ? ' note held for ' + steps + ' steps' : ' note on step ' + (start + 1)));
+}
+
+function setHoldMode(on) {
+  ui.holdMode = on;
+  clearPendingHold();
+  const button = document.getElementById('holdBtn');
+  if (button) { button.classList.toggle('active', on); button.setAttribute('aria-pressed', on); }
+  ui.lanes.classList.toggle('hold-mode', on);
+  projectStatus(on ? 'Hold: drag along Bass, Chord or FX, or tap where a note starts and then where it ends' : 'Hold off: steps are single hits again');
 }
 
 function initGridEditing() {
@@ -820,13 +891,22 @@ function initGridEditing() {
     const button = event.target.closest('.step');
     suppressClick = false;
     if (button && event.pointerType === 'mouse' && event.button === 0) {
-      gesture = { button, pattern: currentPattern(), value: button.getAttribute('aria-pressed') !== 'true', painted: false };
+      // In Hold mode (or with Shift), a drag along a Bass, Chord or FX lane draws one long note.
+      const hold = holdDrawing(event) && canHold(laneKeyOf(button)) && !button.classList.contains('on') && !button.classList.contains('held');
+      gesture = { button, pattern: currentPattern(), value: button.getAttribute('aria-pressed') !== 'true', painted: false, hold };
     }
   });
   ui.lanes.addEventListener('pointerover', event => {
     const button = event.target.closest('.step');
     if (!gesture || !button || !(event.buttons & 1) || !gesture.button.isConnected
         || gesture.pattern !== currentPattern() || gesture.button === button) return;
+    if (gesture.hold) {
+      if (button.dataset.laneIndex !== gesture.button.dataset.laneIndex) return;
+      gesture.end = button;
+      gesture.painted = true;
+      previewHold(gesture.button, button);
+      return;
+    }
     if (!gesture.painted) {
       rememberEdit();
       writeStep(gesture.button, gesture.value);
@@ -836,7 +916,14 @@ function initGridEditing() {
   });
   const endGesture = () => {
     suppressClick = gesture?.painted === true;
-    if (suppressClick) persistLocal();
+    if (gesture?.hold && gesture.end && gesture.button.isConnected) {
+      const lane = Number(gesture.button.dataset.laneIndex);
+      drawHold(lane, Number(gesture.button.dataset.step), Number(gesture.end.dataset.step));
+    } else if (suppressClick) {
+      persistLocal();
+      if (ui.holdsChanged) renderLanes();
+    }
+    ui.holdsChanged = false;
     gesture = null;
   };
   window.addEventListener('pointerup', endGesture);
@@ -846,9 +933,24 @@ function initGridEditing() {
   ui.lanes.addEventListener('click', event => {
     const button = event.target.closest('.step');
     if (!button || (suppressClick && event.detail)) return;
+    // Hold mode by taps: an empty step marks where a long note starts, the next tap on its lane where it ends.
+    const pending = ui.pendingHold;
+    if (pending && pending.isConnected && pending.dataset.laneIndex === button.dataset.laneIndex) {
+      drawHold(Number(button.dataset.laneIndex), Number(pending.dataset.step), Number(button.dataset.step));
+      return;
+    }
+    clearPendingHold();
+    const empty = button.getAttribute('aria-pressed') !== 'true';
+    if (holdDrawing(event) && canHold(laneKeyOf(button)) && empty) {
+      ui.pendingHold = button;
+      button.classList.add('pending');
+      projectStatus('Now tap where the ' + laneMeta[button.dataset.laneIndex].label.toLowerCase() + ' note ends');
+      return;
+    }
     rememberEdit();
-    writeStep(button, button.getAttribute('aria-pressed') !== 'true');
+    writeStep(button, empty);
     persistLocal();
+    if (ui.holdsChanged) { ui.holdsChanged = false; renderLanes(); }
   });
   ui.lanes.addEventListener('focusin', event => {
     if (!event.target.matches('.step')) return;
@@ -939,6 +1041,7 @@ function attachEventHandlers() {
   ui.clearBtn.addEventListener('click', clearPattern);
   ui.randomBtn.addEventListener('click', randomizePattern);
   document.getElementById('newSoundsBtn').addEventListener('click', newSounds);
+  document.getElementById('holdBtn').addEventListener('click', () => setHoldMode(!ui.holdMode));
   ui.autoRandomBtn.addEventListener('click', toggleAutoRandom);
   ui.duplicateBtn.addEventListener('click', duplicateAtoB);
   ui.chainBtn.addEventListener('click', () => {
@@ -1196,6 +1299,8 @@ function attachEventHandlers() {
     if (key === 's') stopPlayback();
     if (key === 'r') randomizePattern();
     if (key === 'n') newSounds();
+    if (key === 'h') setHoldMode(!ui.holdMode);
+    if (key === 'escape' && ui.pendingHold) { clearPendingHold(); projectStatus('Long note cancelled'); }
     if (key === 'c') clearPattern();
     if (key === 'a') togglePattern('A');
     if (key === 'b') togglePattern('B');
@@ -1247,6 +1352,7 @@ async function previewLane(key) {
   solo.party = false;
   BeatEngine.LANES.forEach((k) => { solo.lanes[k].steps = solo.lanes[k].steps.map(() => false); solo.lanes[k].mute = false; solo.lanes[k].solo = false; });
   solo.lanes[key].steps[0] = true;
+  delete solo.lanes[key].lengths;
   BeatEngine.playStep(state.audio, state.masterGain, solo, 0, state.audio.currentTime + 0.02);
 }
 
@@ -1352,14 +1458,14 @@ function newKey() {
   const p = currentPattern();
   const keys = BeatGrooves.GENRES[genreId].keys.filter(name => name !== keyNameOf(p));
   const keyName = keys[Math.floor(Math.random() * keys.length)];
-  const key = BeatGrooves.KEYS[keyName];
+  const key = BeatGrooves.voiceKey(keyName);
   if (!key) return;
   rememberEdit();
-  p.bass = key.bass.slice();
-  p.chords = key.chords.map(chord => chord.slice());
+  p.bass = key.bass;
+  p.chords = key.chords;
   p.keyName = keyName;
   updateGenreControls(); persistLocal();
-  projectStatus('Now in ' + keyName);
+  projectStatus('Now in ' + keyName + ', ' + key.voicing);
 }
 
 // New sounds on every lane from the genre's pool, at least four of them different from now.

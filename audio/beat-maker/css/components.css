@@ -567,6 +567,38 @@ body.beat-maker .step.on.silenced {
   box-shadow: none;
 }
 
+/* Held notes (Bass, Chord, FX): the first step is the note, the steps it covers carry its bar on as one long note,
+   across the gaps between steps. */
+body.beat-maker .step.held {
+  border-color: color-mix(in srgb, var(--lane-color) 70%, transparent) !important;
+  background: color-mix(in srgb, var(--lane-color) 48%, var(--studio-panel)) !important;
+}
+
+.step.hold-start::after,
+.step.held::after {
+  content: "";
+  position: absolute;
+  bottom: 24%;
+  height: 3px;
+  background: #161318aa;
+}
+
+.step.hold-start::after { right: calc(-1px - var(--step-gap)); left: 22%; border-radius: 10px 0 0 10px; }
+.step.held::after { right: calc(-1px - var(--step-gap)); left: -1px; border-radius: 0; }
+.step.held.hold-end::after { right: 22%; border-radius: 0 10px 10px 0; }
+
+/* Hold mode: the lanes that can hold notes stand out; the drag shows where the note will go. */
+#lanes.hold-mode .lane:not(.can-hold) .step { opacity: .55; }
+body.beat-maker .step.preview,
+body.beat-maker .step.pending {
+  border: 1px dashed var(--lane-color) !important;
+  background: color-mix(in srgb, var(--lane-color) 38%, var(--studio-panel)) !important;
+}
+body.beat-maker #holdBtn.active {
+  border-color: var(--studio-accent) !important;
+  background: color-mix(in srgb, var(--studio-accent) 28%, var(--studio-raised)) !important;
+}
+
 body.beat-maker .step.extra {
   border: 1px dashed var(--lane-color) !important;
   background: color-mix(in srgb, var(--lane-color) 22%, var(--studio-panel)) !important;
