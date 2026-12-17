@@ -431,7 +431,13 @@
       if (skip.includes(key)) return;
       const lane = pattern.lanes[key];
       lane.steps = variation.lanes[key].slice(0, MAX_STEPS);
-      const lengths = variation.lengths && variation.lengths[key];
+      let lengths = variation.lengths && variation.lengths[key];
+      // A chord note ends where the chords change (every quarter of the loop, beat-engine.js chordAt), so a long
+      // note never holds one chord over the next.
+      if (lengths && key === 'chord') {
+        const change = Math.max(1, (pattern.steps || MAX_STEPS) / 4);
+        lengths = lengths.map((length, step) => { const fit = Math.min(length, change - (step % change)); return fit > 1 ? fit : 0; });
+      }
       // No long notes on a one-shot sound (a laser plays the same however long the note): they stay single hits.
       const sounds = root.BeatSounds, holds = !sounds || sounds.canHoldSound(key, pattern.sounds && pattern.sounds[key]);
       if (holds && lengths && lengths.some((n) => n > 1)) lane.lengths = lengths.slice(0, MAX_STEPS);

@@ -12,7 +12,7 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 - Long notes on Bass, Chord and FX: one note held over several steps instead of repeated taps. Turn on Hold (or press
   H) and drag along the lane, or tap where the note starts and then where it ends; Shift + drag works without Hold.
   Tapping any step of a long note removes it. Every bass, chord and lead sound keeps its own character while held
-  (pads and organs sustain, pianos and plucks ring on quietly); one-shot FX like the laser play once, so Random,
+  (pads, organs and strings sustain; pianos, plucks and bells ring out longer but always fade, like a held key); one-shot FX like the laser play once, so Random,
   a new genre and new sounds never give them long notes.
 - 8 to 18 sounds per lane (pick one in the lane's name block): 11 kicks, 10 snares, 10 hats, 8 claps, 12 basses
   (sub, acid, reese, wobble, FM, 808 glide, slap, octave, organ, 8-bit...), 18 chords and leads (grand, house and felt
@@ -24,7 +24,7 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
   hand-written grooves, its own keys and a pool of sounds that fit it. Pick them in Groove.
 - Random rolls a new groove of the pattern's genre in a new key, varied bar by bar, and always clearly different from
   the one before (at least 30% of the hits and 8 steps change); it never touches tempo, swing, volume or length.
-  Notes come in different lengths (short stabs, held pads, Charleston and pushed rhythms, whole-bar chords), and each
+  Notes come in different lengths (short stabs, held pads, Charleston and pushed rhythms, chords that end where the chord changes), and each
   key is voiced differently from roll to roll (the progression may start on another chord; chords may be inverted).
   Sounds (or N) picks new sounds for every lane from the genre's pool; the Groove panel can also vary the current
   groove, pick one exactly as written, or move the beat to another key. Auto random has a matching "Genre" mode.

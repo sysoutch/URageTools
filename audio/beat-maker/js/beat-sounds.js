@@ -44,6 +44,9 @@
   // towards the sound's sustain level, holds there to the end of the note, then releases.
   function envelope(ctx, out, time, peak, attack, length) {
     if (!held) return engineEnvelope(ctx, out, time, peak, attack, length);
+    // Struck and plucked sounds (pianos, plucks, bells) never sustain flat: held, they ring on `ring` times longer,
+    // fading all the way like a held piano key, and the note's end damps whatever is left.
+    if (held.ring) return engineEnvelope(ctx, out, time, peak, attack, Math.max(length, Math.min(held.seconds, length * held.ring)));
     const end = time + held.seconds;
     const top = Math.max(QUIET * 2, peak), floor = Math.max(QUIET * 2, top * held.sustain);
     const risen = Math.min(time + attack, end - 0.01);
@@ -63,7 +66,7 @@
   // like a laser ignore the length, arps read it and keep arpeggiating to the end.
   function playHeld(sound, seconds, run) {
     if (!seconds || sound.holds === false) return run(seconds);
-    held = { seconds, sustain: sound.sustain != null ? sound.sustain : SUSTAIN, release: sound.release || RELEASE };
+    held = { seconds, ring: sound.ring || 0, sustain: sound.sustain != null ? sound.sustain : SUSTAIN, release: sound.release || RELEASE };
     try { return run(seconds); } finally { held = null; }
   }
 
@@ -770,18 +773,19 @@
   };
   Object.entries(MORE_SOUNDS).forEach(([key, variants]) => Object.assign(SOUNDS[key], variants));
 
-  // How each melodic sound behaves when its note is held: the level it settles to (`sustain`, of its peak), how long
-  // it takes to fade after the note (`release`), or `holds: false` for one-shots that ignore the length. Pads, organs
-  // and strings sustain fully; plucks and pianos keep ringing quietly, like a held key.
+  // How each melodic sound behaves when its note is held: the level it settles to (`sustain`, of its peak) and how long
+  // it takes to fade after the note (`release`); or, for struck and plucked sounds, `ring`: how many times longer than
+  // usual it may ring out, always fading (a held piano key, never an organ); or `holds: false` for one-shots that
+  // ignore the length. Pads, organs, strings and leads sustain.
   // A one-shot plays the same whatever its length (a laser, a horn): a long note on it would only look long.
   const ONE_SHOT = { holds: false, oneShot: true };
   const HOLD_SHAPES = {
-    bass: { sub: { sustain: 0.85 }, acid: { sustain: 0.45 }, reese: { sustain: 0.9, release: 0.1 }, wobble: { sustain: 0.9 }, pluck: { sustain: 0.35 },
-      fm: { sustain: 0.6 }, glide: { sustain: 0.85, release: 0.1 }, chip: { sustain: 0.9 }, slap: { sustain: 0.4 }, octave: { sustain: 0.7 }, organ: { sustain: 1 } },
-    chord: { pad: { sustain: 1, release: 0.35 }, pluck: { sustain: 0.3 }, organ: { sustain: 1, release: 0.08 }, supersaw: { sustain: 0.85, release: 0.18 },
-      epiano: { sustain: 0.35, release: 0.2 }, stab: { sustain: 0.4 }, brass: { sustain: 0.8, release: 0.12 }, bell: { sustain: 0.3, release: 0.35 },
+    bass: { sub: { sustain: 0.85 }, acid: { sustain: 0.45 }, reese: { sustain: 0.9, release: 0.1 }, wobble: { sustain: 0.9 }, pluck: { ring: 3 },
+      fm: { sustain: 0.6 }, glide: { sustain: 0.85, release: 0.1 }, chip: { sustain: 0.9 }, slap: { ring: 3 }, octave: { sustain: 0.7 }, organ: { sustain: 1 } },
+    chord: { pad: { sustain: 1, release: 0.35 }, pluck: { ring: 3 }, organ: { sustain: 1, release: 0.08 }, supersaw: { sustain: 0.85, release: 0.18 },
+      epiano: { ring: 2.5 }, stab: { ring: 3 }, brass: { sustain: 0.8, release: 0.12 }, bell: { ring: 2.5 },
       strings: { sustain: 1, release: 0.4 }, lead: { sustain: 0.9, release: 0.1 }, screech: { sustain: 0.8 },
-      piano: { sustain: 0.3, release: 0.3 }, housepiano: { sustain: 0.3, release: 0.2 }, feltpiano: { sustain: 0.4, release: 0.4 }, clav: { sustain: 0.25 } },
+      piano: { ring: 2 }, housepiano: { ring: 3 }, feltpiano: { ring: 2 }, clav: { ring: 3 } },
     fx: { laser: ONE_SHOT, blip: ONE_SHOT, sweep: { sustain: 1 }, riser: { sustain: 1 }, down: { sustain: 1 }, vinyl: ONE_SHOT,
       siren: { sustain: 1, release: 0.15 }, horn: ONE_SHOT, chirp: ONE_SHOT, scratch: ONE_SHOT, subdrop: ONE_SHOT },
   };
