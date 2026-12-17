@@ -73,6 +73,24 @@
   // One note of the chord, walking up it with the step: arps and leads.
   const arpNote = (hit, octave = 1) => { const notes = chordNotes(hit); return notes[hit.step % notes.length] * octave; };
 
+  // A small, bright room for the gated snare: decaying stereo noise used as a reverb impulse, made once per context.
+  const ROOM_SECONDS = 0.7;
+  // How loud the gated room plays (the convolver normalizes its impulse, so the tail needs this lift), how long the gate stays open, and how fast it shuts.
+  const GATE_LEVEL = 4.5, GATE_HOLD = 0.2, GATE_CLOSE = 0.025;
+  const roomCache = new WeakMap();
+  function roomImpulse(ctx) {
+    let buffer = roomCache.get(ctx);
+    if (buffer) return buffer;
+    const length = Math.floor(ctx.sampleRate * ROOM_SECONDS);
+    buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = buffer.getChannelData(channel);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.5);
+    }
+    roomCache.set(ctx, buffer);
+    return buffer;
+  }
+
   // A stack of detuned oscillators through one filter: supersaws, strings, brass.
   function stack(ctx, into, freqs, type, detunes, time, length) {
     freqs.forEach((freq) => detunes.forEach((cents) => {
@@ -320,15 +338,22 @@
         noiseBurst(ctx, out, time, 0.6 * level, 'white', 'bandpass', 4200 * feel.tone, 0.8, 0.13);
       } },
       // An eighties snare through a gated reverb: a big burst that stops dead.
+      // The snare is played dry, and also into a small room whose tail is held open and then shut (the gate).
       gated: { label: 'Gated', play(ctx, out, time, level, { feel }) {
-        drop(ctx, out, time, 200 * feel.pitch, 160 * feel.pitch, 0.08, 0.16, 0.4 * level);
-        const src = ctx.createBufferSource(), band = filter(ctx, 'bandpass', 2800 * feel.tone, 0.5), gate = ctx.createGain();
-        src.buffer = noise(ctx, 'long');
-        gate.gain.setValueAtTime(0.5 * level, time);
-        gate.gain.setValueAtTime(0.42 * level, time + 0.2);
-        gate.gain.linearRampToValueAtTime(0, time + 0.23);
-        src.connect(band); band.connect(gate); gate.connect(out);
-        src.start(time, Math.random() * 0.5); src.stop(time + 0.26);
+        // The hit: two drum-head modes and a crack of snare wires, gathered so the room hears all of it.
+        const hit = ctx.createGain();
+        hit.connect(out);
+        drop(ctx, hit, time, 230 * feel.pitch, 185 * feel.pitch, 0.03, 0.12, 0.45 * level);
+        drop(ctx, hit, time, 360 * feel.pitch, 330 * feel.pitch, 0.02, 0.07, 0.22 * level);
+        noiseBurst(ctx, hit, time, 0.5 * level, 'white', 'highpass', 1800 * feel.tone, 0.7, 0.11);
+        // The room, darkened a little, then the gate: full while it blooms, shut fast after GATE_HOLD.
+        const room = ctx.createConvolver(), low = filter(ctx, 'highpass', 280), high = filter(ctx, 'lowpass', 6500 * feel.tone), gate = ctx.createGain();
+        room.buffer = roomImpulse(ctx);
+        gate.gain.setValueAtTime(0, time);
+        gate.gain.linearRampToValueAtTime(GATE_LEVEL, time + 0.01);
+        gate.gain.setValueAtTime(GATE_LEVEL, time + GATE_HOLD);
+        gate.gain.linearRampToValueAtTime(0, time + GATE_HOLD + GATE_CLOSE);
+        hit.connect(room); room.connect(low); low.connect(high); high.connect(gate); gate.connect(out);
       } },
       // An 8-bit snare: crushed noise and a square blip.
       chip: { label: '8-bit', play(ctx, out, time, level, { feel }) {
