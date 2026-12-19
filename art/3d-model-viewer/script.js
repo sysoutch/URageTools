@@ -67,7 +67,7 @@ function init() {
 function setupInterface() {
     const input = document.getElementById('file-input');
     const drop = document.getElementById('drop-zone');
-    const hdrDrop = document.getElementById('hdr-drop-zone');
+    const hdrDrop = document.getElementById('hdr-zone');
     
     // Handle HDR drop zone
     if (hdrDrop) {
@@ -94,25 +94,11 @@ function setupInterface() {
     drop.onclick = () => input.click();
     input.onchange = (e) => loadModel(e.target.files[0]);
 
-    // Handle HDR drop zone
-    hdrDrop.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        hdrDrop.classList.add('drag-over');
-    });
-
-    hdrDrop.addEventListener('dragleave', () => {
-        hdrDrop.classList.remove('drag-over');
-    });
-
-    hdrDrop.addEventListener('drop', (e) => {
-        e.preventDefault();
-        hdrDrop.classList.remove('drag-over');
-        
-        const files = e.dataTransfer.files;
-        if (files.length > 0) {
-            loadHDR(files[0]);
-        }
-    });
+    const hdrInput = document.createElement('input');
+    hdrInput.type = 'file';
+    hdrInput.accept = '.hdr';
+    hdrInput.onchange = () => { if (hdrInput.files[0]) loadHDR(hdrInput.files[0]); };
+    hdrDrop.onclick = () => hdrInput.click();
 
     document.getElementById('exposure').oninput = (e) => {
         renderer.toneMappingExposure = e.target.value;

@@ -133,7 +133,7 @@ body[data-dashboard-sidebar-externalized="true"] #sidebar {
 }
 
 /* HDR Drop Zone */
-#hdr-drop-zone {
+#hdr-zone {
     background: var(--card-bg);
     border: 2px dashed var(--border);
     border-radius: 16px;
@@ -146,14 +146,14 @@ body[data-dashboard-sidebar-externalized="true"] #sidebar {
     opacity: 0.8;
 }
 
-#hdr-drop-zone:hover {
+#hdr-zone:hover {
     border-color: var(--accent);
     background: #252529;
     transform: translateY(-2px);
     opacity: 1;
 }
 
-#hdr-drop-zone.drag-over {
+#hdr-zone.drag-over {
     border-color: #00ffcc;
     background: #1a2a27;
     opacity: 1;
@@ -333,7 +333,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 @media (min-width: 901px) and (max-width: 1180px) {
   #sidebar { width: 300px; padding: 24px 18px; }
   .header { margin-bottom: 24px; }
-  .upload-area, #hdr-drop-zone { padding: 28px 16px; }
+  .upload-area, #hdr-zone { padding: 28px 16px; }
 }
 @media (max-width: 900px) {
   body { height: auto; min-height: 100dvh; overflow: auto; }
@@ -364,8 +364,8 @@ body[data-dashboard-theme] {
 }
 
 #viewport { background: radial-gradient(circle at center, color-mix(in srgb, var(--accent) 10%, var(--tool-surface-alt, #1e1e20)) 0%, var(--tool-bg, #050505) 100%); }
-.upload-area:hover, #hdr-drop-zone:hover { background: color-mix(in srgb, var(--accent) 8%, var(--card-bg)); }
-#hdr-drop-zone.drag-over { border-color: var(--tool-success, #00ffcc); background: color-mix(in srgb, var(--tool-success, #00ffcc) 12%, var(--card-bg)); }
+.upload-area:hover, #hdr-zone:hover { background: color-mix(in srgb, var(--accent) 8%, var(--card-bg)); }
+#hdr-zone.drag-over { border-color: var(--tool-success, #00ffcc); background: color-mix(in srgb, var(--tool-success, #00ffcc) 12%, var(--card-bg)); }
 .logo { box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 40%, transparent); }
 .logo-text { background: linear-gradient(to right, var(--text-main), var(--text-dim)); -webkit-background-clip: text; }
 
@@ -374,7 +374,7 @@ body[data-dashboard-theme] {
 }
 
 @media (max-width: 560px) {
-    .upload-area, #hdr-drop-zone { padding: 26px 14px; }
+    .upload-area, #hdr-zone { padding: 26px 14px; }
     .drop-zone-icon { font-size: 40px; }
     .icon-btn { min-height: 44px; }
 }

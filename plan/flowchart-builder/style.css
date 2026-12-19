@@ -48,3 +48,6 @@ body.dashboard-theme .edge-label { fill:var(--ink); stroke:var(--panel); }
   .workspace > .sidebar .scroll { height: 100%; overflow: auto; }
   .viewport { touch-action: none; }
 }
+
+/* The shared tool sidebar is as tall as the window; here it shares the window with the top bar. */
+body .workspace > .sidebar { height: 100%; }

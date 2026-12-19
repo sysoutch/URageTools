@@ -713,7 +713,9 @@ input[type="file"] {
 @media (max-width: 900px) {
   .app-shell {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(560px, 1fr);
+    height: auto;
+    min-height: 100%;
   }
 
   .side-panel {
@@ -1160,6 +1162,7 @@ kbd {
   width: min(440px, calc(100% - 32px));
   min-width: min(320px, calc(100% - 32px));
   min-height: 180px;
+  max-height: calc(100% - 32px);
   overflow: hidden;
 }
 
@@ -1560,4 +1563,9 @@ body[data-dashboard-sidebar-externalized] .app-shell {
 
 body[data-dashboard-sidebar-externalized] .side-panel[data-dashboard-tool-sidebar] {
   display: none !important;
+}
+
+/* The page scrolls in a low window, so the map keeps room for its floating panels. */
+@media (max-height: 560px) and (min-width: 901px) {
+  .app-shell { height: 560px; }
 }

@@ -15,7 +15,7 @@ body {
     --checker-b: rgba(0,0,0,0.22);
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     display: flex;
-    align-items: center;
+    align-items: safe center;
     justify-content: center;
     min-height: 100vh;
     margin: 0;

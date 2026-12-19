@@ -95,7 +95,7 @@ body[data-dashboard-sidebar-externalized="true"] .tool-sidebar {
     background: color-mix(in srgb, var(--tool-accent) 60%, transparent);
 }
 
-/* Center area: no scrolling, content fits within */
+/* Center area scrolls when the window is shorter than the book stage */
 .tool-main {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
@@ -103,7 +103,7 @@ body[data-dashboard-sidebar-externalized="true"] .tool-sidebar {
     gap: 20px;
     padding: 20px;
     height: 100%;
-    overflow: hidden;
+    overflow: hidden auto;
 }
 
 .tool-section,
@@ -760,6 +760,7 @@ canvas {
 
     .current-pages-card {
         position: static;
+        height: auto;
         max-height: none;
     }
 
@@ -789,12 +790,11 @@ canvas {
 /* ===== New UI Elements ===== */
 
 /* Workspace preview card layout */
-/* Center preview card: no scroll, fixed to container */
+/* Center preview card: grows with the book stage, .tool-main scrolls */
 .workspace-preview-card {
     display: grid;
     gap: 12px;
-    height: 100%;
-    overflow: hidden;
+    min-height: 100%;
 }
 
 .workspace-head {

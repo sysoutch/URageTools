@@ -29,6 +29,7 @@ body {
 }
 
 .game-container {
+    flex: 0 0 auto;
     width: min(100%, 460px);
     border-radius: 14px;
 }
