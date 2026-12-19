@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 let scene, camera, renderer, controls, currentModel, grid;
 let currentDashboardAsset = null;
@@ -426,6 +427,7 @@ function loadHDR(file) {
     const loader = new RGBELoader();
     loader.load(url, (texture) => {
         // Set the environment map
+        texture.mapping = THREE.EquirectangularReflectionMapping;
         scene.environment = texture;
         scene.background = texture;
         
