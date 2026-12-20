@@ -1,440 +1,276 @@
-// =========================================================
-// main.ts - Game Entry Point with 8-Ball Rules
-// =========================================================
+// Turns, controls and the page around the table.
 
-import { Vec2 } from './physics/Vec2';
-import { PhysicsWorld } from './physics/PhysicsWorld';
-import { Ball, BallType } from './physics/Ball';
-import { Renderer, GameHUDData } from './rendering/Renderer';
-import { EightBallRules } from './rules/EightBallRules';
+import { H, MAX_SPEED, R, W, World, type Vec } from './physics';
+import { Rules, groupName } from './rules';
+import { plan, place, type Level } from './bot';
+import { COLORS, Renderer } from './render';
 
-// =========================================================
-// Game State & Configuration
-// =========================================================
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const STORE = 'urage.billards.v1';
+const saved = { computer: true, level: 'medium' as Level, guide: true, sound: true };
+try { Object.assign(saved, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* blocked storage: play with the defaults */ }
 
-enum GameState {
-  AIMING = 'aiming',
-  SHOOTING = 'shooting',
-  SETTLING = 'settling',
-  GAME_OVER = 'game-over',
+type Phase = 'aim' | 'rolling' | 'bot' | 'over';
+const canvas = $<HTMLCanvasElement>('gameCanvas');
+const power = $<HTMLInputElement>('power');
+const renderer = new Renderer(canvas);
+const world = new World();
+let rules = new Rules();
+let phase: Phase = 'aim';
+let angle = 0, pull = 0, inHand = false, targets: number[] = [];
+let drag: { kind: 'aim' | 'pull' | 'cue'; from: Vec } | null = null;
+let dirty = true, game = 0, hits = 0;
+
+const debug = { cushions: false, pockets: false, speed: false, circles: false };
+const names = () => saved.computer ? ['Player 1', 'Computer'] : ['Player 1', 'Player 2'];
+const mine = () => phase === 'aim';
+
+// ---- turns ----------------------------------------------------------------
+
+function newGame(): void {
+  game++;
+  rules = new Rules();
+  world.rack();
+  inHand = false;
+  angle = 0;
+  say(`${names()[0]} breaks.`);
+  startTurn();
 }
 
-type MessageLevel = 'info' | 'foul' | 'win' | 'system';
-
-interface GameMessage {
-  text: string;
-  level: MessageLevel;
-  timestamp: number;
+function startTurn(): void {
+  phase = saved.computer && rules.turn === 1 ? 'bot' : 'aim';
+  pull = 0;
+  update();
+  if (phase === 'bot') void botTurn();
 }
 
-// =========================================================
-// Initialization
-// =========================================================
-
-function init(): void {
-  // Create physics world with default config
-  const world = new PhysicsWorld();
-
-  // Create balls (cue + rack)
-  world.createStandardRack();
-
-  // Initialize rules system
-  const rules = new EightBallRules();
-  rules.initialize(world);
-
-  // Create renderer
-  const renderer = new Renderer('gameCanvas');
-
-  // Game state
-  let currentState = GameState.AIMING;
-  let aimAngle = 0;
-  let aimPower = 0;
-  let isAiming = false;
-  let aimStartPos: Vec2 | null = null;
-
-  const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
-
-  // Game messages queue
-  const messages: GameMessage[] = [];
-  let lastWinner: number | undefined = undefined;
-
-  // =========================================================
-  // Message System
-  // =========================================================
-
-  function addMessage(text: string, level: MessageLevel = 'info'): void {
-    messages.push({ text, level, timestamp: Date.now() });
-    if (messages.length > 5) messages.shift();
-  }
-
-  function clearMessages(): void {
-    messages.length = 0;
-  }
-
-  // =========================================================
-  // Input Handling (Mouse + Touch)
-  // =========================================================
-
-  function getCanvasPosition(clientX: number, clientY: number): Vec2 {
-    const rect = canvas.getBoundingClientRect();
-    return new Vec2(
-      clientX - rect.left,
-      clientY - rect.top
-    );
-  }
-
-  function startAiming(screenPos: Vec2): void {
-    if (currentState === GameState.GAME_OVER) return;
-    const cueBall = world.getCueBall();
-    if (!cueBall || currentState !== GameState.AIMING) return;
-
-    isAiming = true;
-    aimStartPos = screenPos;
-
-    // Calculate angle from cue ball to pointer position (in world coords)
-    const cueWorldPos = new Vec2(
-      screenPos.x - renderer.bounds.width / 2,
-      -(screenPos.y - renderer.bounds.height / 2)
-    );
-    const dx = screenPos.x - cueWorldPos.x;
-    const dy = -(screenPos.y - cueWorldPos.y); // flip Y for world coords
-    aimAngle = Math.atan2(dy, dx);
-  }
-
-  function updateAiming(screenPos: Vec2): void {
-    if (!isAiming) return;
-
-    const cueBall = world.getCueBall();
-    if (!cueBall) return;
-
-    // Calculate angle from cue ball to pointer position
-    const cueWorldPos = new Vec2(
-      screenPos.x - renderer.bounds.width / 2,
-      -(screenPos.y - renderer.bounds.height / 2)
-    );
-    const dx = screenPos.x - cueWorldPos.x;
-    const dy = -(screenPos.y - cueWorldPos.y);
-    aimAngle = Math.atan2(dy, dx);
-
-    // Calculate power based on drag distance
-    if (aimStartPos) {
-      const dragDistance = screenPos.subtract(aimStartPos).length;
-      const maxDrag = canvas.getBoundingClientRect().width * 0.4;
-      aimPower = Math.min(dragDistance / maxDrag, 1);
-    }
-  }
-
-  function endAiming(): void {
-    if (!isAiming) return;
-    isAiming = false;
-    aimStartPos = null;
-
-    // Shoot if power is sufficient
-    if (aimPower > 0.05 && currentState === GameState.AIMING) {
-      world.shootCue(aimPower, aimAngle);
-      currentState = GameState.SHOOTING;
-      clearMessages();
-    }
-
-    aimPower = 0;
-  }
-
-  // Mouse events
-  canvas.addEventListener('mousedown', (e) => {
-    const pos = getCanvasPosition(e.clientX, e.clientY);
-    startAiming(pos);
-  });
-
-  canvas.addEventListener('mousemove', (e) => {
-    const pos = getCanvasPosition(e.clientX, e.clientY);
-    updateAiming(pos);
-  });
-
-  canvas.addEventListener('mouseup', () => {
-    endAiming();
-  });
-
-  // Touch events
-  canvas.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    const touch = e.touches[0];
-    const pos = getCanvasPosition(touch.clientX, touch.clientY);
-    startAiming(pos);
-  }, { passive: false });
-
-  canvas.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    const touch = e.touches[0];
-    const pos = getCanvasPosition(touch.clientX, touch.clientY);
-    updateAiming(pos);
-  }, { passive: false });
-
-  canvas.addEventListener('touchend', (e) => {
-    e.preventDefault();
-    endAiming();
-  });
-
-  // Keyboard shortcuts for debug mode and restart
-  document.addEventListener('keydown', (e) => {
-    switch (e.key.toLowerCase()) {
-      case 'r':
-        // Reset game
-        world.clear();
-        world.createStandardRack();
-        rules.reset();
-        currentState = GameState.AIMING;
-        lastWinner = undefined;
-        clearMessages();
-        addMessage('Game reset. Player 1 breaks.', 'system');
-        break;
-      case 'd':
-        // Toggle debug visualization
-        renderer.showPhysicsBounds = !renderer.showPhysicsBounds;
-        break;
-      case 'p':
-        // Toggle pocket radii
-        renderer.showPocketRadii = !renderer.showPocketRadii;
-        break;
-      case 'v':
-        // Toggle velocity vectors
-        renderer.showVelocityVectors = !renderer.showVelocityVectors;
-        break;
-      case 'c':
-        // Toggle collision circles
-        renderer.showCollisionCircles = !renderer.showCollisionCircles;
-        break;
-    }
-  });
-
-  // =========================================================
-  // Shot Resolution & Rules Integration
-  // =========================================================
-
-  function resolveShot(): void {
-    const cueBall = world.getCueBall();
-    if (!cueBall) return;
-
-    // Collect pocketed balls this shot
-    const pocketedBalls: Array<{ ballId: number; type: BallType }> = [];
-    for (const ball of world.balls) {
-      if (ball.pocketed && ball.type !== BallType.CUE) {
-        pocketedBalls.push({ ballId: ball.id, type: ball.type });
-      }
-    }
-
-    const cueBallPocketed = cueBall.pocketed;
-
-    // Determine first contact ball - use physics collision tracking
-    let firstContactBallId: number | null = null;
-    // For now, we'll track this via a simple heuristic in the future
-    // Currently set to null (no illegal first contact detection)
-
-    // Evaluate shot through rules system
-    const result = rules.evaluateShot(
-      world,
-      pocketedBalls,
-      cueBallPocketed,
-      firstContactBallId
-    );
-
-    // Apply rule results
-    rules.applyResult(result);
-
-    // Handle game over
-    if (rules.isGameOver()) {
-      lastWinner = rules.getWinner() ?? 0;
-      currentState = GameState.GAME_OVER;
-      const winnerLabel = `Player ${lastWinner + 1}`;
-      addMessage(`${winnerLabel} wins the game!`, 'win');
-      return;
-    }
-
-    // Handle eight ball pocketing outcomes
-    if (result.eightBallStatus === 'win') {
-      currentState = GameState.GAME_OVER;
-      lastWinner = rules.currentPlayer ?? 0;
-      const winnerLabel = `Player ${lastWinner + 1}`;
-      addMessage(`${winnerLabel} legally pockets the eight ball!`, 'win');
-      return;
-    } else if (result.eightBallStatus === 'loss') {
-      currentState = GameState.GAME_OVER;
-      lastWinner = rules.currentPlayer === 0 ? 1 : 0; // Safe: currentPlayer is always 0 or 1
-      const winnerLabel = `Player ${lastWinner + 1}`;
-      addMessage(`Player ${rules.currentPlayer + 1} loses on the eight ball! ${winnerLabel} wins.`, 'win');
-      return;
-    }
-
-    // Handle fouls
-    if (result.foul) {
-      const foulReason = result.foulReason || 'Unknown foul';
-      addMessage(`Foul: ${foulReason}`, 'foul');
-
-      // Reset cue ball position after scratch
-      if (cueBallPocketed) {
-        // Remove pocketed cue ball and create a new one
-        world.removeBall(cueBall.id);
-        const newCue = new Ball(
-          { id: 0, type: BallType.CUE, radius: world.getConfig().ballRadius, mass: world.getConfig().ballMass },
-          new Vec2(-world.width / 4, 0)
-        );
-        world.addBall(newCue);
-      }
-
-      // Switch player handled by rules
-    } else {
-      // Check group assignment messages
-      const p1State = rules.getPlayerState(0);
-      const p2State = rules.getPlayerState(1);
-
-      if (p1State && !p1State.group && result.assignedGroups) {
-        const p1GroupLabel = result.assignedGroups.player1Group === BallType.SOLID ? 'Solids' : 'Stripes';
-        const p2GroupLabel = result.assignedGroups.player2Group === BallType.SOLID ? 'Solids' : 'Stripes';
-        addMessage(`Player 1: ${p1GroupLabel} | Player 2: ${p2GroupLabel}`, 'info');
-      }
-
-      // Turn continuation message
-      if (result.turnContinues) {
-        addMessage(`Player ${rules.currentPlayer + 1} continues`, 'info');
-      } else {
-        const nextPlayer = rules.currentPlayer === 0 ? 2 : 1;
-        addMessage(`Player ${nextPlayer}'s turn`, 'info');
-      }
-
-      // Check if player entered eight ball phase
-      const currentPlayerState = rules.getPlayerState(rules.currentPlayer);
-      if (currentPlayerState && currentPlayerState.group) {
-        const remainingCount = currentPlayerState.ballsRemaining.size;
-        if (remainingCount === 0) {
-          addMessage(`Player ${rules.currentPlayer + 1}: All clear! Target the eight ball.`, 'info');
-        }
-      }
-    }
-
-    // Check for game over after rules processing
-    if (rules.isGameOver()) {
-      const w = rules.getWinner();
-      lastWinner = w ?? undefined;
-      currentState = GameState.GAME_OVER;
-    }
-  }
-
-  // =========================================================
-  // Game Loop (Fixed Timestep)
-  // =========================================================
-
-  const FIXED_DT = 1 / 120;
-  let accumulator = 0;
-  let lastTimestamp = 0;
-
-  function gameLoop(timestamp: number): void {
-    if (lastTimestamp === 0) {
-      lastTimestamp = timestamp;
-    }
-
-    const delta = (timestamp - lastTimestamp) / 1000; // convert to seconds
-    lastTimestamp = timestamp;
-    accumulator += Math.min(delta, 0.1); // cap accumulator to prevent spiral of death
-
-    // Fixed timestep physics updates
-    let physicsSteps = 0;
-    while (accumulator >= FIXED_DT && physicsSteps < 8) {
-      world.step(FIXED_DT);
-      accumulator -= FIXED_DT;
-      physicsSteps++;
-
-      // Check state transitions
-      if (currentState === GameState.SHOOTING && world.allStopped) {
-        currentState = GameState.SETTLING;
-      }
-      if (currentState === GameState.SETTLING && world.allStopped) {
-        // Resolve shot through rules system
-        resolveShot();
-        currentState = GameState.AIMING;
-        aimPower = 0;
-      }
-    }
-
-    // Render
-    renderer.resetFpsCounter();
-    renderer.render(world);
-
-    // Draw aiming UI elements
-    if (currentState === GameState.AIMING && isAiming) {
-      const cueBall = world.getCueBall();
-      if (cueBall) {
-        renderer.drawCueStick(world, aimAngle, aimPower, renderer.bounds);
-        renderer.drawAimGuide(world, aimAngle, renderer.bounds);
-      }
-    } else if (currentState === GameState.AIMING) {
-      // Show cue stick when hovering near cue ball
-      const cueBall = world.getCueBall();
-      if (cueBall) {
-        renderer.drawCueStick(world, aimAngle, 0, renderer.bounds);
-      }
-    }
-
-    // Draw HUD overlay
-    drawGameHUD(renderer, rules, currentState, messages, lastWinner);
-
-    requestAnimationFrame(gameLoop);
-  }
-
-  // =========================================================
-  // Game HUD Rendering (via Renderer)
-  // =========================================================
-
-  function drawGameHUD(
-    renderer: Renderer,
-    rules: EightBallRules,
-    gameState: GameState,
-    gameMessages: GameMessage[],
-    winner: number | undefined
-  ): void {
-    const p1State = rules.getPlayerState(0);
-    const p2State = rules.getPlayerState(1);
-
-    const hudData: GameHUDData = {
-      phase: gameState === GameState.GAME_OVER ? 'game-over' : rules.phase,
-      currentPlayer: rules.currentPlayer,
-      player1Group: p1State?.group ?? null,
-      player2Group: p2State?.group ?? null,
-      player1Remaining: p1State?.ballsRemaining.size ?? 0,
-      player2Remaining: p2State?.ballsRemaining.size ?? 0,
-      messages: gameMessages.map(m => ({
-        text: m.text,
-        color: m.level === 'foul' ? '#ff4444' :
-               m.level === 'win' ? '#ffcc00' :
-               m.level === 'system' ? '#88ff88' : '#ffffff',
-      })),
-      gameOver: gameState === GameState.GAME_OVER,
-      winner,
-    };
-
-    renderer.drawGameHUD(hudData);
-  }
-
-  // =========================================================
-  // Start the game loop
-  // =========================================================
-
-  addMessage('Game started. Player 1 breaks.', 'system');
-
-  requestAnimationFrame(gameLoop);
-
-  console.log('%c 8-Ball Billiards ', 'background: #1a6b3c; color: #fff; font-size: 14px; padding: 4px 8px;');
-  console.log('Controls:');
-  console.log('  Mouse/Touch drag to aim and set power');
-  console.log('  Release to shoot');
-  console.log('  R - Reset game');
-  console.log('  D - Toggle physics bounds debug');
-  console.log('  P - Toggle pocket radii debug');
-  console.log('  V - Toggle velocity vectors debug');
-  console.log('  C - Toggle collision circles debug');
+function shoot(strength: number): void {
+  targets = rules.targets(world);
+  inHand = false;
+  drag = null;
+  hits = 0;
+  phase = 'rolling';
+  world.shoot(angle, strength);
+  sound(strength * MAX_SPEED, 'cue');
+  update();
 }
 
-// Start when DOM is ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
-} else {
-  init();
+function settle(): void {
+  const verdict = rules.judge(world.shot, targets, names());
+  if (verdict.respotEight) world.respot(8, W / 4);
+  if (world.cue.potted) world.respot(0, -W / 4);
+  inHand = verdict.foul;
+  say(verdict.text, verdict.foul);
+  if (rules.winner === null) return startTurn();
+  phase = 'over';
+  inHand = false;
+  $('overTitle').textContent = `${names()[rules.winner]} wins`;
+  $('overText').textContent = verdict.text;
+  update();
 }
+
+async function botTurn(): Promise<void> {
+  const current = game, pause = (ms: number) => new Promise(done => setTimeout(done, ms));
+  await pause(500);
+  if (current !== game) return;
+  if (inHand) { Object.assign(world.cue, place(world, rules)); dirty = true; await pause(400); }
+  if (current !== game) return;
+  const shot = plan(world, rules, saved.level);
+  const from = angle, turn = Math.atan2(Math.sin(shot.angle - from), Math.cos(shot.angle - from));
+  for (let t = 0; t <= 1; t += 0.05) {
+    angle = from + turn * Math.min(1, t * 1.6);
+    pull = shot.power * Math.max(0, t * 2 - 1);
+    dirty = true;
+    await pause(32);
+    if (current !== game) return;
+  }
+  angle = shot.angle;
+  shoot(shot.power);
+}
+
+// ---- page -----------------------------------------------------------------
+
+function say(text: string, foul = false): void {
+  $('message').textContent = text;
+  $('message').dataset.tone = foul ? 'error' : '';
+}
+
+function update(): void {
+  dirty = true;
+  names().forEach((name, player) => {
+    const box = $(`player${player}`), group = rules.groups[player], left = rules.left(world, player);
+    box.classList.toggle('active', rules.turn === player && phase !== 'over');
+    box.querySelector('strong')!.textContent = name;
+    const ids = group ? [1, 2, 3, 4, 5, 6, 7].map(i => group === 'solid' ? i : i + 8) : [];
+    box.querySelector('.bil-balls')!.innerHTML = ids.length
+      ? ids.map(id => `<i class="${left.includes(id) ? '' : 'gone'} ${id > 8 ? 'stripe' : ''}" style="--ball:${COLORS[id > 8 ? id - 8 : id]}"></i>`).join('')
+      : 'Open table';
+    box.title = group ? `${name} plays ${groupName(group)}, ${left.length} left` : `${name}: no group yet`;
+  });
+  $('over').hidden = phase !== 'over';
+  for (const id of ['shootBtn', 'aimLeft', 'aimRight', 'power']) ($(id) as HTMLButtonElement).disabled = !mine();
+  $('hint').textContent = inHand && mine() ? 'Ball in hand: drag the white ball where you want it.' : 'Drag on the table to aim. Pull the cue back to shoot, or set the power and press Shoot.';
+  $('powerValue').textContent = `${power.value}%`;
+  $('level').hidden = !saved.computer;
+  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.mode === 'computer') === saved.computer)));
+  document.querySelectorAll<HTMLButtonElement>('[data-level]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.level === saved.level)));
+}
+
+function save(): void {
+  try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch { /* nothing to do */ }
+}
+
+// ---- aiming ---------------------------------------------------------------
+
+function turnCue(by: number): void {
+  if (!mine()) return;
+  angle += by;
+  dirty = true;
+}
+
+function moveCue(x: number, y: number): void {
+  x = Math.max(R - W / 2, Math.min(W / 2 - R, x));
+  y = Math.max(R - H / 2, Math.min(H / 2 - R, y));
+  if (!world.fits(x, y)) return;
+  Object.assign(world.cue, { x, y });
+  dirty = true;
+}
+
+function fire(): void { if (mine()) shoot(Number(power.value) / 100); }
+
+canvas.addEventListener('pointerdown', event => {
+  if (!mine() || event.button) return;
+  const at = renderer.toTable(event.clientX, event.clientY), cue = world.cue;
+  const dx = at.x - cue.x, dy = at.y - cue.y, reach = Math.max(R * 1.6, R * 22 / renderer.pixels(R));
+  const behind = -(dx * Math.cos(angle) + dy * Math.sin(angle)), off = Math.abs(dx * Math.sin(angle) - dy * Math.cos(angle));
+  const kind = inHand && Math.hypot(dx, dy) < reach ? 'cue' : behind > 0 && off < reach ? 'pull' : 'aim';
+  drag = { kind, from: at };
+  canvas.setPointerCapture(event.pointerId);
+  if (kind === 'aim') { angle = Math.atan2(dy, dx); dirty = true; }
+});
+
+canvas.addEventListener('pointermove', event => {
+  if (!drag) return;
+  const at = renderer.toTable(event.clientX, event.clientY), cue = world.cue;
+  if (drag.kind === 'cue') moveCue(at.x, at.y);
+  else if (drag.kind === 'aim') angle = Math.atan2(at.y - cue.y, at.x - cue.x);
+  else {
+    const back = (drag.from.x - at.x) * Math.cos(angle) + (drag.from.y - at.y) * Math.sin(angle);
+    pull = Math.max(0, Math.min(1, back / 0.5));
+    power.value = String(Math.max(5, Math.round(pull * 100)));
+    $('powerValue').textContent = `${power.value}%`;
+  }
+  dirty = true;
+});
+
+canvas.addEventListener('pointerup', () => {
+  const release = drag?.kind === 'pull' ? pull : 0;
+  drag = null;
+  pull = 0;
+  dirty = true;
+  if (release >= 0.05 && mine()) shoot(release);
+});
+canvas.addEventListener('pointercancel', () => { drag = null; pull = 0; dirty = true; });
+
+for (const [id, by] of [['aimLeft', -1], ['aimRight', 1]] as const) {
+  let timer = 0;
+  const stop = () => clearInterval(timer);
+  $(id).addEventListener('pointerdown', () => { stop(); timer = window.setInterval(() => turnCue(by * 0.004), 40); });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(type, stop);
+  $(id).addEventListener('click', () => turnCue(by * 0.004));
+}
+
+const KEYS: Record<string, (fine: boolean) => void> = {
+  arrowleft: fine => turnCue(fine ? -0.002 : -0.02),
+  arrowright: fine => turnCue(fine ? 0.002 : 0.02),
+  arrowup: () => setPower(5),
+  arrowdown: () => setPower(-5),
+  ' ': fire, enter: fire,
+  i: () => nudge(0, -0.02), k: () => nudge(0, 0.02), j: () => nudge(-0.02, 0), l: () => nudge(0.02, 0),
+  r: newGame,
+  d: () => flip('cushions'), p: () => flip('pockets'), v: () => flip('speed'), c: () => flip('circles'),
+};
+function nudge(x: number, y: number): void { if (mine() && inHand) moveCue(world.cue.x + x, world.cue.y + y); }
+function setPower(by: number): void { if (mine()) { power.value = String(Number(power.value) + by); update(); } }
+function flip(key: keyof typeof debug): void {
+  debug[key] = !debug[key];
+  $<HTMLInputElement>(`debug-${key}`).checked = debug[key];
+  dirty = true;
+}
+document.addEventListener('keydown', event => {
+  const key = event.key.toLowerCase(), target = event.target as HTMLElement;
+  if (!KEYS[key] || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^( |enter|arrow)/.test(key) && target.closest('button, input, summary, a')) return;
+  event.preventDefault();
+  if (phase === 'over' && (key === ' ' || key === 'enter')) return newGame();
+  KEYS[key](event.shiftKey);
+});
+
+power.addEventListener('input', update);
+$('shootBtn').addEventListener('click', fire);
+for (const id of ['newBtn', 'againBtn']) $(id).addEventListener('click', newGame);
+document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b => b.addEventListener('click', () => {
+  const computer = b.dataset.mode === 'computer';
+  if (computer === saved.computer) return;
+  saved.computer = computer;
+  save();
+  newGame();
+}));
+document.querySelectorAll<HTMLButtonElement>('[data-level]').forEach(b => b.addEventListener('click', () => { saved.level = b.dataset.level as Level; save(); update(); }));
+for (const key of ['guide', 'sound'] as const) {
+  const box = $<HTMLInputElement>(`${key}Toggle`);
+  box.checked = saved[key];
+  box.addEventListener('change', () => { saved[key] = box.checked; save(); dirty = true; });
+}
+(Object.keys(debug) as (keyof typeof debug)[]).forEach(key => $(`debug-${key}`).addEventListener('change', () => { debug[key] = $<HTMLInputElement>(`debug-${key}`).checked; dirty = true; }));
+
+// ---- sound ----------------------------------------------------------------
+
+let audio: AudioContext | null = null;
+function sound(speed: number, kind: 'ball' | 'cushion' | 'pocket' | 'cue'): void {
+  if (kind === 'ball') hits++;
+  if (!saved.sound || speed < 0.05 || !navigator.userActivation?.hasBeenActive) return;
+  audio ||= new AudioContext();
+  const now = audio.currentTime, tone = audio.createOscillator(), gain = audio.createGain();
+  const [from, to, length] = { ball: [1900, 1300, 0.04], cushion: [240, 120, 0.07], pocket: [170, 55, 0.24], cue: [900, 380, 0.05] }[kind];
+  tone.type = kind === 'ball' ? 'triangle' : 'sine';
+  tone.frequency.setValueAtTime(from, now);
+  tone.frequency.exponentialRampToValueAtTime(to, now + length);
+  gain.gain.setValueAtTime(Math.min(0.25, 0.03 + speed * 0.06), now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
+  tone.connect(gain).connect(audio.destination);
+  tone.start(now);
+  tone.stop(now + length);
+}
+world.onHit = sound;
+
+// ---- frames ---------------------------------------------------------------
+
+let last = 0, frames = 0, since = 0;
+function frame(now: number): void {
+  const delta = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  if (phase === 'rolling') {
+    world.advance(delta);
+    dirty = true;
+    if (!world.moving) settle();
+  }
+  frames++;
+  if (now - since > 500) {
+    const on = Object.values(debug).some(Boolean);
+    $('debugInfo').textContent = on ? `${Math.round(frames * 1000 / (now - since))} frames per second, ${world.balls.filter(b => !b.potted).length} balls on the table, ${hits} ball hits in this shot.` : '';
+    frames = 0;
+    since = now;
+  }
+  if (dirty) {
+    dirty = false;
+    renderer.draw({ world, guide: saved.guide && mine(), inHand: inHand && mine(), debug, aim: phase === 'aim' || phase === 'bot' ? { angle, power: pull } : null });
+  }
+  requestAnimationFrame(frame);
+}
+
+new ResizeObserver(() => { renderer.resize(); dirty = true; }).observe(canvas);
+renderer.resize();
+newGame();
+requestAnimationFrame(frame);
+Object.assign(window, { billards: { world, get rules() { return rules; }, get phase() { return phase; }, plan, place, World, Rules } });

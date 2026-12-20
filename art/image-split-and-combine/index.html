@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <link rel="stylesheet" href="../../shared/css/upload-btn.css">
-  <link rel="stylesheet" href="style.css?v=2">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<script src="../../shared/dashboard-tool-bridge.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css?v=3">
 <title>Image Split And Combine | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/image-split-and-combine/">
 <meta name="description" content="This tool allows you to split images into smaller pieces and combine them back together. It&#39;s useful for creating image puzzles, tile-based graphics, or preparing images for specific applications.">
@@ -21,207 +22,159 @@
 <meta name="twitter:description" content="This tool allows you to split images into smaller pieces and combine them back together. It&#39;s useful for creating image puzzles, tile-based graphics, or preparing images for specific applications.">
 <meta name="twitter:image" content="https://urage.net/tools/art/image-split-and-combine/thumbnail.png">
 </head>
-<body class="image-split-tool" data-dashboard-theme="fire">
-  <div class="tool-shell">
-    <aside class="tool-sidebar" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Split + Combine Controls">
-      <div class="tool-header">
-        <div>
-          <div class="tool-kicker">Art</div>
-          <h1>Image Split + Combine</h1>
-          <p>Split sprite sheets cleanly or rebuild atlases from multiple source images.</p>
-        </div>
-      </div>
-      <div class="tool-tabs" role="tablist" aria-label="Split or combine mode">
-        <button class="tool-tab active" id="tab-split" data-mode-tab="split" type="button" aria-selected="true">Split</button>
-        <button class="tool-tab" id="tab-combine" data-mode-tab="combine" type="button" aria-selected="false">Combine</button>
-      </div>
-      <section class="sidebar-section" data-mode-panel="split">
-        <label class="section-label" for="texture-upload">Source image</label>
-        <label class="upload-card" id="split-upload-card" for="texture-upload">
-          <input type="file" id="texture-upload" accept="image/*" hidden>
-          <span class="upload-card-icon">+</span>
-          <strong>Upload sheet or pasted image</strong>
-          <span>PNG, JPG, WebP</span>
-        </label>
-        <div class="hint-text">Paste also works while this tab is active.</div>
-        <div class="field-stack">
-          <label class="section-label" for="split-x">Grid</label>
-          <div class="grid-two">
-            <div class="field">
-              <span>Columns</span>
-              <input type="number" id="split-x" min="1" max="64" value="4">
-            </div>
-            <div class="field">
-              <span>Rows</span>
-              <input type="number" id="split-y" min="1" max="64" value="4">
-            </div>
+<body data-dashboard-theme="fire">
+<div class="tool-app">
+  <header class="tool-head">
+    <div class="tool-title">
+      <h1>Image Split and Combine</h1>
+      <p>Cut a sheet into tiles, or put many pictures into one sheet.</p>
+    </div>
+  </header>
+  <div class="tool-editor">
+    <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Split and combine settings">
+      <div class="tool-side-scroll">
+        <section class="tool-section" aria-label="Mode">
+          <div class="tool-segments" role="tablist" aria-label="Split or combine">
+            <button class="active" id="tab-split" data-mode-tab="split" type="button" role="tab" aria-selected="true">Split</button>
+            <button id="tab-combine" data-mode-tab="combine" type="button" role="tab" aria-selected="false">Combine</button>
           </div>
+          <label class="tool-drop compact" id="split-upload-card" for="texture-upload" data-mode-panel="split">
+            <input type="file" id="texture-upload" class="visually-hidden" accept="image/*">
+            <i class="bi bi-image" aria-hidden="true"></i>
+            <strong>Open a sheet</strong>
+          </label>
+          <label class="tool-drop compact" id="combine-upload-card" for="combine-upload" data-mode-panel="combine" hidden>
+            <input type="file" id="combine-upload" class="visually-hidden" accept="image/*" multiple>
+            <i class="bi bi-images" aria-hidden="true"></i>
+            <strong>Add images</strong>
+          </label>
+        </section>
+
+        <div data-mode-panel="split">
+          <section class="tool-section" aria-labelledby="split-grid-title">
+            <h2 id="split-grid-title">Grid</h2>
+            <div class="tool-grid">
+              <label class="tool-field" for="split-x"><span>Columns</span><input type="number" id="split-x" min="1" max="64" value="4"></label>
+              <label class="tool-field" for="split-y"><span>Rows</span><input type="number" id="split-y" min="1" max="64" value="4"></label>
+            </div>
+          </section>
+          <section class="tool-section" aria-labelledby="split-space-title">
+            <h2 id="split-space-title">Space around the tiles</h2>
+            <div class="split-three">
+              <label class="tool-field" for="split-offset-x"><span>Left</span><input type="number" id="split-offset-x" min="0" max="5000" value="0"></label>
+              <label class="tool-field" for="split-offset-y"><span>Top</span><input type="number" id="split-offset-y" min="0" max="5000" value="0"></label>
+              <label class="tool-field" for="split-padding"><span>Gap</span><input type="number" id="split-padding" min="0" max="128" value="0"></label>
+            </div>
+            <label class="tool-check" for="padding-edge-only"><input type="checkbox" id="padding-edge-only"> Gap only around the outside</label>
+            <p class="tool-hint">All in pixels of the sheet.</p>
+          </section>
+          <section class="tool-section" aria-labelledby="split-anim-title">
+            <h2 id="split-anim-title">Animation from the tiles</h2>
+            <label class="tool-field" for="split-frame-delay"><span>Time per frame (ms)</span><input type="number" id="split-frame-delay" min="20" max="2000" step="10" value="140"></label>
+            <div class="tool-row fill">
+              <button id="download-split-gif-btn" type="button"><i class="bi bi-download" aria-hidden="true"></i>GIF</button>
+              <button id="download-split-frames-btn" type="button"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>PNG frames</button>
+            </div>
+          </section>
         </div>
-        <div class="field-stack">
-          <label class="section-label">Offsets and padding</label>
-          <div class="grid-two">
-            <div class="field">
-              <span>Offset X</span>
-              <input type="number" id="split-offset-x" min="0" max="5000" value="0">
+
+        <div data-mode-panel="combine" hidden>
+          <section class="tool-section" aria-labelledby="queue-title">
+            <div class="tool-panel-head">
+              <h2 id="queue-title">Images, in order</h2>
+              <button class="small ghost" id="clear-combine-btn" type="button">Remove all</button>
             </div>
-            <div class="field">
-              <span>Offset Y</span>
-              <input type="number" id="split-offset-y" min="0" max="5000" value="0">
+            <p class="tool-hint" id="combine-queue-empty">They fill the sheet row by row.</p>
+            <ol class="queue" id="combine-queue-list" hidden></ol>
+          </section>
+          <section class="tool-section" aria-labelledby="combine-grid-title">
+            <h2 id="combine-grid-title">Sheet</h2>
+            <div class="split-three">
+              <label class="tool-field" for="combine-cols"><span>Columns</span><input type="number" id="combine-cols" min="1" max="64" value="3"></label>
+              <label class="tool-field" for="combine-rows"><span>Rows</span><input type="number" id="combine-rows" min="1" max="64" value="3"></label>
+              <label class="tool-field" for="combine-padding"><span>Gap (px)</span><input type="number" id="combine-padding" min="0" max="128" value="0"></label>
             </div>
-            <div class="field">
-              <span>Padding</span>
-              <input type="number" id="split-padding" min="0" max="128" value="0">
-            </div>
-            <label class="check-field">
-              <input type="checkbox" id="padding-edge-only">
-              <span>Padding only at edges</span>
-            </label>
-          </div>
-        </div>
-        <div class="field-stack">
-          <label class="section-label" for="split-output">Export</label>
-          <select id="split-output">
-            <option value="png">PNG</option>
-            <option value="jpeg">JPEG</option>
-            <option value="webp">WebP</option>
-          </select>
-        </div>
-        <div class="button-stack">
-          <button class="primary-button" id="split-btn" type="button">Split Image</button>
-          <button class="secondary-button" id="download-splits-btn" type="button">Download Split Images (ZIP)</button>
-          <button class="secondary-button" id="preview-split-gif-btn" type="button">Preview Split GIF</button>
-          <button class="secondary-button" id="download-split-gif-btn" type="button">Download Split GIF</button>
-          <button class="secondary-button" id="download-split-frames-btn" type="button">Export Split Frames (ZIP)</button>
-        </div>
-        <div class="field-stack">
-          <label class="section-label" for="split-frame-delay">Animation delay</label>
-          <div class="field">
-            <span>Frame delay (ms)</span>
-            <input type="number" id="split-frame-delay" min="20" max="2000" step="10" value="140">
-          </div>
-        </div>
-      </section>
-      <section class="sidebar-section hidden" data-mode-panel="combine">
-        <label class="section-label" for="combine-upload">Source images</label>
-        <label class="upload-card" id="combine-upload-card" for="combine-upload">
-          <input type="file" id="combine-upload" accept="image/*" multiple hidden>
-          <span class="upload-card-icon">+</span>
-          <strong>Add images to combine</strong>
-          <span>Use multiple files or paste image files</span>
-        </label>
-        <div class="hint-text">Images are filled row by row into the combined atlas.</div>
-        <div class="field-stack">
-          <label class="section-label">Layout</label>
-          <div class="grid-two">
-            <div class="field">
-              <span>Columns</span>
-              <input type="number" id="combine-cols" min="1" max="64" value="3">
-            </div>
-            <div class="field">
-              <span>Rows</span>
-              <input type="number" id="combine-rows" min="1" max="64" value="3">
-            </div>
-            <div class="field">
-              <span>Padding</span>
-              <input type="number" id="combine-padding" min="0" max="128" value="0">
-            </div>
-            <div class="field">
+            <label class="tool-field" for="combine-cell-mode">
               <span>Cell size</span>
               <select id="combine-cell-mode">
-                <option value="largest">Use largest source image</option>
-                <option value="first">Use first source image</option>
+                <option value="largest">Like the largest image</option>
+                <option value="first">Like the first image</option>
               </select>
+            </label>
+          </section>
+          <section class="tool-section" aria-labelledby="combine-anim-title">
+            <h2 id="combine-anim-title">Animation from the images</h2>
+            <label class="tool-field" for="combine-frame-delay"><span>Time per frame (ms)</span><input type="number" id="combine-frame-delay" min="20" max="2000" step="10" value="140"></label>
+            <div class="tool-row fill">
+              <button id="download-combine-gif-btn" type="button"><i class="bi bi-download" aria-hidden="true"></i>GIF</button>
+              <button id="download-combine-frames-btn" type="button"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>PNG frames</button>
             </div>
-          </div>
+          </section>
         </div>
-        <div class="field-stack">
-          <label class="section-label" for="combine-output">Export</label>
-          <select id="combine-output">
-            <option value="png">PNG</option>
-            <option value="jpeg">JPEG</option>
-            <option value="webp">WebP</option>
-          </select>
-        </div>
-        <div class="button-stack">
-          <button class="primary-button" id="combine-btn" type="button">Combine Images</button>
-          <button class="secondary-button" id="download-combined-btn" type="button">Download Combined Image</button>
-          <button class="secondary-button" id="preview-combine-gif-btn" type="button">Preview Queue GIF</button>
-          <button class="secondary-button" id="download-combine-gif-btn" type="button">Download Queue GIF</button>
-          <button class="secondary-button" id="download-combine-frames-btn" type="button">Export Queue Frames</button>
-          <button class="ghost-button" id="clear-combine-btn" type="button">Clear Image Queue</button>
-        </div>
-        <div class="field-stack">
-          <label class="section-label" for="combine-frame-delay">Animation delay</label>
-          <div class="field">
-            <span>Frame delay (ms)</span>
-            <input type="number" id="combine-frame-delay" min="20" max="2000" step="10" value="140">
-          </div>
-        </div>
-        <div class="queue-block">
-          <div class="section-label">Queued images</div>
-          <div class="combine-queue" id="combine-queue-empty">No images queued yet.</div>
-          <div class="combine-queue-list hidden" id="combine-queue-list"></div>
-        </div>
-      </section>
+      </div>
+      <div class="tool-side-foot split-foot" data-mode-panel="split">
+        <select id="split-output" aria-label="File type of the tiles" title="File type">
+          <option value="png">PNG</option>
+          <option value="jpeg">JPEG</option>
+          <option value="webp">WebP</option>
+        </select>
+        <button class="primary" id="download-splits-btn" type="button"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>Download tiles</button>
+      </div>
+      <div class="tool-side-foot split-foot" data-mode-panel="combine" hidden>
+        <select id="combine-output" aria-label="File type of the sheet" title="File type">
+          <option value="png">PNG</option>
+          <option value="jpeg">JPEG</option>
+          <option value="webp">WebP</option>
+        </select>
+        <button class="primary" id="download-combined-btn" type="button"><i class="bi bi-download" aria-hidden="true"></i>Download sheet</button>
+      </div>
     </aside>
-    <main class="tool-main">
-      <section class="workspace-card" data-mode-panel="split">
-        <div class="workspace-head">
-          <div>
-            <div class="tool-kicker">Preview</div>
-            <h2>Split Workflow</h2>
-          </div>
-          <div class="hint-text" id="split-status">Waiting for source image.</div>
+
+    <main class="tool-stage">
+      <div class="tool-stage-bar" data-mode-panel="split">
+        <div class="tool-segments" role="group" aria-label="View">
+          <button class="active" type="button" data-view="grid" aria-pressed="true">Grid</button>
+          <button id="split-btn" type="button" data-view="tiles" aria-pressed="false">Tiles</button>
+          <button type="button" data-view="source" aria-pressed="false">Original</button>
+          <button id="preview-split-gif-btn" type="button" data-view="gif" aria-pressed="false">Animation</button>
         </div>
-        <div class="preview-grid preview-grid-split">
-          <div class="preview-panel">
-            <div class="preview-label">Source image</div>
-            <canvas id="texture-preview" width="300" height="300"></canvas>
-          </div>
-          <div class="preview-panel">
-            <div class="preview-label">Original canvas</div>
-            <canvas id="original-canvas" width="300" height="300"></canvas>
-          </div>
-          <div class="preview-panel preview-panel-wide preview-panel-fit">
-            <div class="preview-label">Split preview</div>
-            <canvas id="split-canvas" class="canvas-fit" width="300" height="300"></canvas>
-          </div>
+        <p class="tool-status" id="split-status" role="status"></p>
+      </div>
+      <div class="tool-stage-bar" data-mode-panel="combine" hidden>
+        <div class="tool-segments" role="group" aria-label="View">
+          <button id="combine-btn" class="active" type="button" data-view="sheet" aria-pressed="true">Sheet</button>
+          <button type="button" data-view="strip" aria-pressed="false">Images</button>
+          <button id="preview-combine-gif-btn" type="button" data-view="gif" aria-pressed="false">Animation</button>
         </div>
-        <div class="preview-panel preview-panel-wide gif-preview-panel hidden" id="split-gif-preview-panel">
-          <div class="preview-label">GIF preview</div>
-          <img id="split-gif-preview" class="gif-preview-image" alt="Split GIF preview">
-        </div>
-      </section>
-      <section class="workspace-card hidden" data-mode-panel="combine">
-        <div class="workspace-head">
-          <div>
-            <div class="tool-kicker">Preview</div>
-            <h2>Combine Workflow</h2>
-          </div>
-          <div class="hint-text" id="combine-status">Add source images to build an atlas.</div>
-        </div>
-        <div class="preview-grid preview-grid-combine">
-          <div class="preview-panel">
-            <div class="preview-label">Queued image strip</div>
-            <canvas id="input-canvas" width="300" height="300"></canvas>
-          </div>
-          <div class="preview-panel preview-panel-wide">
-            <div class="preview-label">Combined result</div>
-            <canvas id="combined-canvas" width="300" height="300"></canvas>
-          </div>
-        </div>
-        <div class="preview-panel preview-panel-wide gif-preview-panel hidden" id="combine-gif-preview-panel">
-          <div class="preview-label">GIF preview</div>
-          <img id="combine-gif-preview" class="gif-preview-image" alt="Combine GIF preview">
-        </div>
-      </section>
+        <p class="tool-status" id="combine-status" role="status"></p>
+      </div>
+      <label class="tool-empty split-empty" id="split-empty" for="texture-upload">
+        <i class="bi bi-grid-3x3" aria-hidden="true"></i>
+        <strong>Drop, paste or choose a sheet</strong>
+        <span>The grid lies over it, so you see every cut before you download.</span>
+      </label>
+      <label class="tool-empty split-empty" id="combine-empty" for="combine-upload" hidden>
+        <i class="bi bi-images" aria-hidden="true"></i>
+        <strong>Drop, paste or choose images</strong>
+        <span>They are put into one sheet in the order you add them.</span>
+      </label>
+      <div class="tool-canvas tool-checker split-canvas" id="split-stage" hidden>
+        <canvas id="split-canvas" data-pane="grid" aria-label="Sheet with the cuts"></canvas>
+        <canvas id="tiles-canvas" data-pane="tiles" aria-label="Single tiles" hidden></canvas>
+        <canvas id="texture-preview" data-pane="source" aria-label="Original sheet" hidden></canvas>
+        <div id="split-gif-preview-panel" data-pane="gif" hidden><img id="split-gif-preview" alt="Animation from the tiles"></div>
+      </div>
+      <div class="tool-canvas tool-checker split-canvas" id="combine-stage" hidden>
+        <canvas id="combined-canvas" data-pane="sheet" aria-label="Combined sheet"></canvas>
+        <canvas id="input-canvas" data-pane="strip" aria-label="All images in a row" hidden></canvas>
+        <div id="combine-gif-preview-panel" data-pane="gif" hidden><img id="combine-gif-preview" alt="Animation from the images"></div>
+      </div>
     </main>
   </div>
-  <script src="../../shared/dashboard-theme.js"></script>
-  <script src="../spritesheet-utility/vendor/gif.js"></script>
-  <script src="../../shared/zip-writer.js"></script>
-  <script src="script.js?v=2"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+</div>
+<script src="../image-to-ascii/gifenc.js"></script>
+<script src="../../shared/zip-writer.js"></script>
+<script src="script.js?v=3"></script>
+<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

@@ -1,93 +1,53 @@
-function getSidebarSectionStorageKey(section) {
-      return "mapGenerator.sidebar." + String(section && section.dataset.sidebarSection || "");
-    }
-
-    function setSidebarSectionCollapsed(section, collapsed) {
-      if (!section) {
-        return;
-      }
-      section.classList.toggle("collapsed", !!collapsed);
-      var button = section.querySelector(".sidebar-section-toggle");
-      if (button) {
-        button.setAttribute("aria-expanded", collapsed ? "false" : "true");
-      }
+// Remembers which settings groups and sprite cards are folded.
+function rememberFold(details, key) {
       try {
-        localStorage.setItem(getSidebarSectionStorageKey(section), collapsed ? "1" : "0");
-      } catch (error) {}
-    }
-
-    function initSidebarSections() {
-      var sections = Array.from(document.querySelectorAll(".side > .sprite-upload-panel, .mode-panel > .sprite-upload-panel"));
-      sections.forEach(function(section, index) {
-        var heading = section.querySelector(":scope > h5");
-        if (!heading || section.dataset.sidebarEnhanced === "true") {
-          return;
+        var saved = localStorage.getItem(key);
+        if (saved !== null) {
+          details.open = saved !== "1";
         }
-        section.dataset.sidebarEnhanced = "true";
-        section.dataset.sidebarSection = section.dataset.sidebarSection || ("section-" + index);
-        section.classList.add("sidebar-section");
-
-        var body = document.createElement("div");
-        body.className = "sidebar-section-body";
-        Array.from(section.children).forEach(function(child) {
-          if (child !== heading) {
-            body.appendChild(child);
-          }
-        });
-
-        var toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.className = "sidebar-section-toggle";
-        toggle.innerHTML = "<span class='sidebar-section-toggle-text'><h5>" + heading.textContent + "</h5></span><span class='sidebar-section-toggle-icon' aria-hidden='true'>▾</span>";
-        toggle.addEventListener("click", function() {
-          setSidebarSectionCollapsed(section, !section.classList.contains("collapsed"));
-        });
-
-        section.innerHTML = "";
-        section.appendChild(toggle);
-        section.appendChild(body);
-
-        var collapsed = false;
+      } catch (error) {}
+      details.addEventListener("toggle", function() {
         try {
-          collapsed = localStorage.getItem(getSidebarSectionStorageKey(section)) === "1";
+          localStorage.setItem(key, details.open ? "0" : "1");
         } catch (error) {}
-        setSidebarSectionCollapsed(section, collapsed);
       });
     }
 
-    function getSpriteToolCardStorageKey(typeId) {
-      return "mapGenerator.spriteCard." + String(typeId || "");
-    }
-
-    function setSpriteToolCardCollapsed(card, collapsed) {
-      if (!card) {
-        return;
-      }
-      card.classList.toggle("collapsed", !!collapsed);
-      var button = card.querySelector(".tool-card-toggle");
-      if (button) {
-        button.setAttribute("aria-expanded", collapsed ? "false" : "true");
-      }
-      try {
-        localStorage.setItem(getSpriteToolCardStorageKey(card.dataset.spriteTypeId), collapsed ? "1" : "0");
-      } catch (error) {}
+    function initSidebarSections() {
+      document.querySelectorAll("[data-sidebar-section]").forEach(function(section) {
+        rememberFold(section, "mapGenerator.sidebar." + section.dataset.sidebarSection);
+      });
     }
 
     function initSpriteToolCards() {
-      var cards = Array.from(document.querySelectorAll(".tool-card-wrap[data-sprite-type-id]"));
-      cards.forEach(function(card) {
-        var button = card.querySelector(".tool-card-toggle");
-        if (!button || button.dataset.bound === "true") {
-          return;
+      document.querySelectorAll(".sprite-card[data-sprite-type-id]").forEach(function(card) {
+        rememberFold(card, "mapGenerator.spriteCard." + card.dataset.spriteTypeId);
+      });
+    }
+
+    // A file button shows the name of the file it was given.
+    function showFileName(input, name) {
+      var label = input && input.closest(".tool-drop");
+      if (!label) {
+        return;
+      }
+      var text = label.querySelector("strong");
+      text.dataset.empty = text.dataset.empty || text.textContent;
+      text.textContent = name || text.dataset.empty;
+      label.title = name || "";
+    }
+
+    function setStatus(id, message, tone) {
+      var status = document.getElementById(id);
+      status.textContent = message;
+      status.dataset.tone = tone || "";
+      status.hidden = !message;
+    }
+
+    function initFileButtons() {
+      document.querySelector(".tool-side").addEventListener("change", function(event) {
+        if (event.target.type === "file" && event.target.files[0]) {
+          showFileName(event.target, event.target.files[0].name);
         }
-        button.dataset.bound = "true";
-        button.addEventListener("click", function() {
-          setSpriteToolCardCollapsed(card, !card.classList.contains("collapsed"));
-        });
-        var collapsed = false;
-        try {
-          collapsed = localStorage.getItem(getSpriteToolCardStorageKey(card.dataset.spriteTypeId)) === "1";
-        } catch (error) {}
-        setSpriteToolCardCollapsed(card, collapsed);
       });
     }

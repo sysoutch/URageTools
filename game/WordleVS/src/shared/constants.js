@@ -1,5 +1,8 @@
-export const OLLAMA_GENERATE_PATH = '/api/generate';
-export const OLLAMA_TAGS_PATH = '/api/tags';
+// Only this tool's own server.js has a proxy. Inside the app Ollama is asked directly.
+const OLLAMA_ORIGIN = globalThis.location?.pathname.startsWith('/tools/') ? 'http://127.0.0.1:11434' : '';
+export const CAN_REACH_OLLAMA = !OLLAMA_ORIGIN || ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname);
+export const OLLAMA_GENERATE_PATH = `${OLLAMA_ORIGIN}/api/generate`;
+export const OLLAMA_TAGS_PATH = `${OLLAMA_ORIGIN}/api/tags`;
 export const DEFAULT_WORD_MODEL = 'llama3.1:8b';
 export const DEFAULT_AI_MODEL = 'llama3.1:8b';
 export const DEFAULT_WORD_LENGTH = 5;

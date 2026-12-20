@@ -169,7 +169,10 @@
         compareCanvas: $('compareCanvas'),
         originalWrap: $('originalWrap'),
         pixelWrap: $('pixelWrap'),
-        compareWrap: $('compareWrap')
+        compareWrap: $('compareWrap'),
+        emptyState: $('emptyState'),
+        moreDownloads: $('moreDownloads'),
+        status: $('status')
     };
 
     const state = {
@@ -197,21 +200,42 @@
         activeBatchImageId: ''
     };
 
-    if (els.revealSlider) {
-        els.revealSlider.hidden = true;
-        els.revealSlider.style.display = 'none';
-        els.revealSlider.setAttribute('aria-hidden', 'true');
-        els.revealSlider.tabIndex = -1;
-    }
-
     const defaults = {};
     const UI_PRESETS = window.PAS_PIXEL_ART_UI_PRESETS || {};
     const PALETTE_PRESETS = UI_PRESETS.palettePresets || {};
 
+    function setStatus(text, tone) {
+        if (!els.status) return;
+        els.status.textContent = text;
+        els.status.dataset.tone = tone || '';
+    }
     function setCanvasHidden(canvas, hidden) {
         if (!canvas) return;
         if (hidden) canvas.classList.add('hidden');
         else canvas.classList.remove('hidden');
+    }
+    // Shows a canvas as large as its pane allows; enlarged pixels stay sharp.
+    function fitCanvas(canvas, wrap, sizeFrom) {
+        const source = sizeFrom || canvas;
+        if (!canvas || !wrap || !wrap.clientWidth || !source.width) return;
+        const scale = Math.min(wrap.clientWidth / source.width, wrap.clientHeight / source.height);
+        canvas.style.width = `${Math.floor(source.width * scale)}px`;
+        canvas.style.height = `${Math.floor(source.height * scale)}px`;
+        canvas.classList.toggle('crisp', scale > 1);
+    }
+    function fitCanvases() {
+        const view = $('view');
+        if (view && state.imageLoaded) {
+            // Wide pictures get more room above each other than next to each other.
+            const { width, height } = els.originalCanvas;
+            const room = (w, h) => Math.min((w - 32) / width, (h - 60) / height);
+            const stacked = room(view.clientWidth, view.clientHeight / 2) > room(view.clientWidth / 2, view.clientHeight) * 1.1;
+            view.classList.toggle('stacked', stacked);
+        }
+        fitCanvas(els.originalCanvas, els.originalWrap);
+        fitCanvas(els.pixelCanvas, els.pixelWrap);
+        fitCanvas(els.overlayCanvas, els.pixelWrap, els.pixelCanvas);
+        fitCanvas(els.compareCanvas, els.compareWrap);
     }
     function setDashboardRevealOnlyMode(enabled) {
         if (!document || !document.body) return;
@@ -237,6 +261,7 @@
             revealButton.classList.toggle('active', active);
             revealButton.setAttribute('aria-selected', active ? 'true' : 'false');
         }
+        fitCanvases();
     }
     function getContainDrawRect(srcWidth, srcHeight, dstWidth, dstHeight) {
         const sourceW = Math.max(1, Number(srcWidth) || 1);
@@ -263,44 +288,43 @@
         setText(els.revealValue, String(revealPercent));
         if (!options || options.render !== false) renderRevealComparison();
     }
+    let shownFrames = null;
     function renderGifFrameStrip() {
         if (!els.gifFrameStripCard || !els.gifFrameStrip || !els.gifFrameStripMeta) return;
-        const hasFrames = Array.isArray(state.animationFrames) && state.animationFrames.length > 1;
-        els.gifFrameStripCard.classList.toggle('hidden', !hasFrames);
-        els.gifFrameStrip.innerHTML = '';
+        const frames = Array.isArray(state.animationFrames) ? state.animationFrames : [];
+        const hasFrames = frames.length > 1;
+        els.gifFrameStripCard.hidden = !hasFrames;
         syncGifPreviewPlaybackButton();
-        if (!hasFrames) {
-            els.gifFrameStripMeta.textContent = 'Frame 1 / 1';
-            return;
+        if (shownFrames !== state.animationFrames) {
+            shownFrames = state.animationFrames;
+            els.gifFrameStrip.replaceChildren(...(hasFrames ? frames.map(createFrameButton) : []));
         }
-        const activeIndex = clampInt(state.animationPreviewIndex, 0, state.animationFrames.length - 1);
-        els.gifFrameStripMeta.textContent = `Frame ${activeIndex + 1} / ${state.animationFrames.length}`;
-        state.animationFrames.forEach((frame, index) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'gif-frame-thumb' + (index === activeIndex ? ' active' : '');
-            button.title = `Show frame ${index + 1}`;
-            const canvas = document.createElement('canvas');
-            const maxThumb = 64;
-            const scale = Math.min(maxThumb / Math.max(1, frame.canvas.width), maxThumb / Math.max(1, frame.canvas.height), 1);
-            canvas.width = Math.max(1, Math.round(frame.canvas.width * scale));
-            canvas.height = Math.max(1, Math.round(frame.canvas.height * scale));
-            const ctx = canvas.getContext('2d');
-            ctx.imageSmoothingEnabled = false;
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(frame.canvas, 0, 0, canvas.width, canvas.height);
-            const label = document.createElement('div');
-            label.className = 'gif-frame-thumb-label';
-            label.textContent = `${index + 1} · ${Math.max(20, frame.delay || 100)}ms`;
-            button.appendChild(canvas);
-            button.appendChild(label);
-            button.addEventListener('click', () => {
-                const shouldResumePlayback = state.animationPreviewPaused !== true;
-                stopGifPreviewPlayback();
-                showAnimationPreviewFrame(index, { restartPlayback: shouldResumePlayback });
-            });
-            els.gifFrameStrip.appendChild(button);
+        if (!hasFrames) return;
+        const activeIndex = clampInt(state.animationPreviewIndex, 0, frames.length - 1);
+        els.gifFrameStripMeta.textContent = `${activeIndex + 1} of ${frames.length}`;
+        Array.from(els.gifFrameStrip.children).forEach((button, index) => {
+            button.setAttribute('aria-pressed', index === activeIndex ? 'true' : 'false');
         });
+    }
+    function createFrameButton(frame, index) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'pac-frame';
+        button.title = `Show frame ${index + 1}`;
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(64 / Math.max(1, frame.canvas.width), 64 / Math.max(1, frame.canvas.height), 1);
+        canvas.width = Math.max(1, Math.round(frame.canvas.width * scale));
+        canvas.height = Math.max(1, Math.round(frame.canvas.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(frame.canvas, 0, 0, canvas.width, canvas.height);
+        button.append(canvas, `${Math.max(20, frame.delay || 100)} ms`);
+        button.addEventListener('click', () => {
+            const shouldResumePlayback = state.animationPreviewPaused !== true;
+            stopGifPreviewPlayback();
+            showAnimationPreviewFrame(index, { restartPlayback: shouldResumePlayback });
+        });
+        return button;
     }
     function showAnimationPreviewFrame(index, options) {
         if (!Array.isArray(state.animationFrames) || state.animationFrames.length === 0) return;
@@ -364,14 +388,29 @@
         const revealPercent = clampInt(els.revealSlider ? els.revealSlider.value : state.revealPercent, 0, 100);
         setRevealPercent(revealPercent, { render: false });
 
-        if (els.advancedSamplingPanel && els.advancedSamplingCheckbox) {
-            els.advancedSamplingPanel.style.display = els.advancedSamplingCheckbox.checked ? 'block' : 'none';
-        }
+        setText(els.partialPositionValue, `${els.partialPositionSlider ? els.partialPositionSlider.value : 50}%`);
+        setText(els.partialFeatherValue, `${els.partialFeatherSlider ? els.partialFeatherSlider.value : 6}%`);
+        syncControls();
 
         // Link/disable Y scale when requested.
         if (els.preResizeYSlider && els.preResizeLinkCheckbox) {
             els.preResizeYSlider.disabled = !!els.preResizeLinkCheckbox.checked;
         }
+    }
+
+    // Which buttons can be used right now.
+    function syncControls() {
+        const loaded = state.imageLoaded;
+        const ready = loaded && !!state.lastPreviewMeta;
+        const palette = (state.lastPreviewMeta && state.lastPreviewMeta.palette) || (PAS.State.paletteCache && PAS.State.paletteCache.palette);
+        if (els.emptyState) els.emptyState.hidden = loaded;
+        for (const el of [els.convertBtn, els.pickColorBtn, els.detectGridBtn, els.snapToBlocksBtn]) if (el) el.disabled = !loaded;
+        for (const el of [els.downloadBtn, els.downloadAllBtn, els.downloadScaledBtn, els.exportIndexedBtn]) if (el) el.disabled = !ready;
+        if (els.exportPaletteBtn) els.exportPaletteBtn.disabled = !(palette && palette.length);
+        if (els.downloadAllBtn) els.downloadAllBtn.hidden = state.batchImages.length < 2;
+        if (els.convertBtn) els.convertBtn.hidden = !els.autoConvertCheckbox || els.autoConvertCheckbox.checked;
+        if (els.applyPresetBtn) els.applyPresetBtn.disabled = !els.quickPresetSelect || els.quickPresetSelect.value === 'none';
+        if (els.overlayOpacitySlider) els.overlayOpacitySlider.disabled = !els.overlayModeSelect || els.overlayModeSelect.value === 'none';
     }
 
     function getPreResizeSettings() {
@@ -433,8 +472,9 @@
         if (!palette || !palette.length) return;
         for (const c of palette) {
             const d = document.createElement('div');
-            d.className = 'palette-swatch';
+            d.className = 'pac-swatch';
             d.style.background = `rgb(${c.r},${c.g},${c.b})`;
+            d.title = rgbToHex(c.r, c.g, c.b);
             els.paletteSwatches.appendChild(d);
         }
     }
@@ -468,7 +508,7 @@
             if (els.paletteMethodSelect) els.paletteMethodSelect.disabled = false;
             if (els.paletteSizeSlider) els.paletteSizeSlider.disabled = false;
             if (els.lockPaletteCheckbox) els.lockPaletteCheckbox.disabled = false;
-            if (els.palettePresetHint) els.palettePresetHint.textContent = 'Presets force a fixed palette (useful for perfecting AI pixel art).';
+            if (els.palettePresetHint) els.palettePresetHint.textContent = 'Picking a fixed palette also turns the color limit on.';
             return;
         }
 
@@ -485,7 +525,7 @@
         if (els.paletteMethodSelect) { els.paletteMethodSelect.value = 'kmeans'; els.paletteMethodSelect.disabled = true; }
 
         if (els.palettePresetHint) {
-            els.palettePresetHint.textContent = `${PALETTE_PRESETS[id].name} preset loaded (${pal.length} colors). Palette is locked.`;
+            els.palettePresetHint.textContent = `${PALETTE_PRESETS[id].name} has ${pal.length} fixed colors.`;
         }
     }
 
@@ -500,7 +540,7 @@
         defaults._captured = true;
 
         const controls = [
-            'pixelSizeSlider', 'autoScaleCheckbox', 'autoConvertCheckbox',
+            'pixelSizeSlider', 'autoScaleCheckbox', 'autoPixelSizeBasisSelect', 'autoConvertCheckbox',
             'blockSizeSlider', 'advancedSamplingCheckbox', 'colorToleranceSlider', 'blockInsetSlider', 'alphaCutoffSlider', 'sampleStepSlider',
             'offsetXSlider', 'offsetYSlider', 'lockGridCheckbox',
             'preResizeCheckbox', 'preResizeLinkCheckbox', 'preResizeXSlider', 'preResizeYSlider', 'preResizeMethodSelect',
@@ -512,13 +552,14 @@
             'aaRemoveCheckbox', 'aaStrengthSlider',
             'ditherCleanupCheckbox', 'ditherStrengthSlider',
             'applyDitherCheckbox', 'applyDitherModeSelect', 'applyDitherSlider',
-            'outlineCheckbox', 'outlineColorPicker', 'outlineModeSelect',
+            'outlineCheckbox', 'outlineColorPicker', 'outlineModeSelect', 'outlineThicknessSlider', 'outlineDetectionSelect',
             'spriteSheetCheckbox', 'cellWSlider', 'cellHSlider', 'gapXSlider', 'gapYSlider',
             'bgColorPicker', 'removeBgCheckbox', 'bgMatchSlider',
             'forceOpaqueBlocksCheckbox', 'preserveTransparencyCheckbox', 'minOpaqueSlider',
             'fastPreviewCheckbox', 'targetResCheckbox', 'targetMaxSlider', 'targetResampleSelect',
             'outputResolutionSelect', 'previewMaxSlider', 'exportQualitySelect',
-            'overlayModeSelect', 'overlayOpacitySlider'
+            'overlayModeSelect', 'overlayOpacitySlider',
+            'partialModeCheckbox', 'partialDirectionSelect', 'partialPositionSlider', 'partialFeatherSlider', 'partialGlowCheckbox'
         ];
 
         for (const k of controls) {
@@ -528,9 +569,9 @@
         }
     }
 
-    function restoreDefaults() {
+    function restoreControls(keep) {
         for (const k of Object.keys(defaults)) {
-            if (k === '_captured') continue;
+            if (k === '_captured' || (keep && keep.includes(k))) continue;
             const el = els[k];
             const d = defaults[k];
             if (!el || !d) continue;
@@ -542,10 +583,16 @@
         // Clear any preset palette cache.
         PAS.State.paletteCache.key = null;
         PAS.State.paletteCache.palette = null;
+        renderPaletteSwatches(null);
+    }
 
+    function restoreDefaults() {
+        restoreControls();
         updateReadouts();
         applyPalettePresetIfAny();
+        setAutoPixelSizeForLargeImages();
         forceRerender();
+        setStatus('Settings are back to the start.');
     }
 
     function applyQuickPresetConfig(config) {
@@ -560,15 +607,6 @@
         }
     }
 
-    function openPresetSections(presetId) {
-        const commonSections = ['gridDetails', 'samplingDetails', 'paletteDetails', 'cleanupDetails', 'exportDetails'];
-        const optionalSections = presetId === 'sprite_clean' ? ['spriteSheetDetails'] : [];
-        for (const id of [...commonSections, ...optionalSections]) {
-            const section = document.getElementById(id);
-            if (section && section.tagName === 'DETAILS') section.open = true;
-        }
-    }
-
     function applyQuickPreset(presetId) {
         const id = String(presetId || 'none');
         if (id === 'none') return;
@@ -576,12 +614,15 @@
         if (!preset) {
             return;
         }
+        // Start clean, so nothing of an earlier preset stays behind.
+        restoreControls(['autoConvertCheckbox', 'fastPreviewCheckbox', 'previewMaxSlider', 'bgColorPicker']);
         applyQuickPresetConfig(UI_PRESETS.commonQuickPreset);
         applyQuickPresetConfig(preset);
-        openPresetSections(id);
         applyPalettePresetIfAny();
         updateReadouts();
+        setAutoPixelSizeForLargeImages();
         forceRerender();
+        setStatus(`Preset applied: ${els.quickPresetSelect.selectedOptions[0].textContent}.`, 'success');
     }
 
     function getSamplingParams() {
@@ -594,7 +635,7 @@
             colorTolerance: clampInt(els.colorToleranceSlider.value, 0, 64),
             inset: clampInt(els.blockInsetSlider.value, 0, 256),
             alphaCutoff: clampInt(els.alphaCutoffSlider.value, 0, 255),
-            sampleStep: clampInt(els.sampleStepSlider.value, 1, 32),
+            sampleStep: clampInt(els.sampleStepSlider.value, 1, 16),
             minOpaquePct
         };
     }
@@ -754,7 +795,7 @@
             colorTolerance: samplingRaw.colorTolerance,
             inset: size(samplingRaw.inset),
             alphaCutoff: samplingRaw.alphaCutoff,
-            sampleStep: clampInt(samplingRaw.sampleStep, 1, 32) // keep relative to output density
+            sampleStep: clampInt(samplingRaw.sampleStep, 1, 16) // keep relative to output density
         };
 
         const pixelSize = size(clampInt(els.pixelSizeSlider.value, 1, 2048));
@@ -782,16 +823,11 @@
             els.previewInfo.textContent = '';
             return;
         }
-        const p = [];
-        p.push(`${meta.width}x${meta.height}`);
-        if (srcCanvas && workCanvas && srcCanvas !== workCanvas) {
-            p.push(`work: ${workCanvas.width}x${workCanvas.height}`);
-        }
-        if (scaleToOrig && Math.abs(scaleToOrig - 1) > 1e-3) {
-            p.push(`scale: ${scaleToOrig.toFixed(3)}`);
-        }
-        if (meta.palette && meta.palette.length) p.push(`palette: ${meta.palette.length}`);
-        els.previewInfo.textContent = p.join(' • ');
+        const p = [`${meta.width} × ${meta.height} px`];
+        if (srcCanvas && workCanvas && srcCanvas !== workCanvas) p.push(`worked at ${workCanvas.width} × ${workCanvas.height}`);
+        if (meta.palette && meta.palette.length) p.push(`${meta.palette.length} colors`);
+        if (scaleToOrig && Math.abs(scaleToOrig - 1) > 1e-3) p.push(`${Math.round(scaleToOrig * 100)}% of the original`);
+        els.previewInfo.textContent = p.join(' · ');
     }
 
     function renderRevealComparison() {
@@ -814,8 +850,6 @@
         const splitX = Math.round((outW * revealPercent) / 100);
         const ctx = els.compareCanvas.getContext('2d');
         ctx.clearRect(0, 0, outW, outH);
-        ctx.fillStyle = '#05070c';
-        ctx.fillRect(0, 0, outW, outH);
         ctx.imageSmoothingEnabled = false;
         const sourceRect = getContainDrawRect(els.originalCanvas.width, els.originalCanvas.height, outW, outH);
         const pixelRect = getContainDrawRect(els.pixelCanvas.width, els.pixelCanvas.height, outW, outH);
@@ -846,6 +880,7 @@
         ctx.stroke();
         ctx.restore();
         setCanvasHidden(els.compareCanvas, false);
+        fitCanvas(els.compareCanvas, els.compareWrap);
     }
 
     function renderPreview() {
@@ -862,7 +897,10 @@
             w: workCanvas.width,
             h: workCanvas.height,
             params,
-            sheet: getSpriteSheetParams()
+            sheet: getSpriteSheetParams(),
+            partial: els.partialModeCheckbox && els.partialModeCheckbox.checked
+                ? [els.partialDirectionSelect.value, els.partialPositionSlider.value, els.partialFeatherSlider.value, els.partialGlowCheckbox.checked]
+                : null
         });
 
         // Avoid re-render if nothing relevant changed (common when just moving overlay opacity).
@@ -901,9 +939,8 @@
         updatePreviewInfo(meta, previewInput, workCanvas, scaleX);
         renderRevealComparison();
 
-        if (els.downloadBtn) els.downloadBtn.style.display = meta ? 'flex' : 'none';
-        if (els.downloadAllBtn) els.downloadAllBtn.style.display = meta && state.batchImages.length > 1 ? 'flex' : 'none';
-        if (els.downloadScaledBtn) els.downloadScaledBtn.style.display = meta ? 'flex' : 'none';
+        fitCanvases();
+        syncControls();
     }
 
     function applyPartialConversion(source, output) {
@@ -980,15 +1017,14 @@
 
     function syncAnimationButtons() {
         const hasAnimation = state.animationFrames.length > 1;
-        if (els.downloadGifBtn) els.downloadGifBtn.style.display = hasAnimation ? 'flex' : 'none';
-        if (els.downloadFramesBtn) els.downloadFramesBtn.style.display = hasAnimation ? 'flex' : 'none';
+        if (els.downloadGifBtn) els.downloadGifBtn.hidden = !hasAnimation;
+        if (els.downloadFramesBtn) els.downloadFramesBtn.hidden = !hasAnimation;
     }
     function syncGifPreviewPlaybackButton() {
         if (!els.gifPlaybackToggleBtn) return;
         const hasAnimation = state.animationFrames.length > 1;
-        els.gifPlaybackToggleBtn.classList.toggle('hidden', !hasAnimation);
+        els.gifPlaybackToggleBtn.hidden = !hasAnimation;
         els.gifPlaybackToggleBtn.textContent = state.animationPreviewPaused === true ? 'Play' : 'Pause';
-        els.gifPlaybackToggleBtn.setAttribute('aria-pressed', state.animationPreviewPaused === true ? 'false' : 'true');
     }
     function setGifPreviewPlaybackPaused(paused) {
         state.animationPreviewPaused = paused === true;
@@ -1059,15 +1095,18 @@
         state.lastPreviewMeta = null;
         state.lastPreviewParamsKey = '';
         setCanvasHidden(els.originalCanvas, false);
-        setCanvasHidden(els.pixelCanvas, true);
-        setCanvasHidden(els.overlayCanvas, true);
-        setCanvasHidden(els.compareCanvas, true);
+        // While a GIF plays the last result stays until the next one is drawn.
+        if (!(options && options.keepAnimationTimer)) {
+            setCanvasHidden(els.pixelCanvas, true);
+            setCanvasHidden(els.overlayCanvas, true);
+            setCanvasHidden(els.compareCanvas, true);
+        }
+        fitCanvas(els.originalCanvas, els.originalWrap);
         if (!(options && options.preserveReveal === true)) setRevealPercent(50, { render: false });
-        if (els.downloadBtn) els.downloadBtn.style.display = 'none';
-        if (els.downloadScaledBtn) els.downloadScaledBtn.style.display = 'none';
         syncAnimationButtons();
         if (!(options && options.skipAutoScale === true)) setAutoPixelSizeForLargeImages();
         if (shouldRender) renderPreview();
+        else syncControls();
     }
 
     async function loadStaticImageFile(file, options) {
@@ -1079,7 +1118,7 @@
 
         await new Promise((resolve, reject) => {
             img.onload = () => resolve();
-            img.onerror = (e) => reject(e);
+            img.onerror = () => reject(new Error('This file is not an image the browser can read.'));
             img.src = url;
         }).finally(() => URL.revokeObjectURL(url));
 
@@ -1142,7 +1181,7 @@
         if (frames.length <= 1) {
             state.animationFrames = [];
             await loadStaticImageFile(file);
-            setImagePoolHint('Animated GIF decoding is unavailable here, loaded the first frame.');
+            setStatus(`${file.name || 'GIF'}: only one frame could be read, so it is treated as a still image.`);
             return;
         }
         state.animationFrames = frames;
@@ -1151,7 +1190,7 @@
         setOriginalCanvasFromCanvas(frames[0].canvas, state.imageName);
         renderGifFrameStrip();
         startGifPreviewPlayback();
-        setImagePoolHint(`Loaded GIF with ${frames.length} frames. Save GIF returns an animated pixel-art GIF; Save Frames exports PNG frames.`);
+        setStatus(`${file.name || 'GIF'}, ${frames.length} frames`);
     }
 
     function createBatchImageDescriptor(file) {
@@ -1173,10 +1212,19 @@
 
     async function loadBatchImageById(batchImageId) {
         const entry = state.batchImages.find(item => item.id === batchImageId) || null;
-        if (!entry || !entry.file) return;
+        if (!entry || !entry.file) return false;
         state.activeBatchImageId = entry.id;
         renderBatchQueue();
-        await loadImageFile(entry.file, { fromBatchQueue: true });
+        try {
+            await loadImageFile(entry.file, { fromBatchQueue: true });
+            return true;
+        } catch (error) {
+            state.batchImages = state.batchImages.filter(item => item !== entry);
+            state.activeBatchImageId = '';
+            renderBatchQueue();
+            setStatus(`Could not open ${entry.name}. ${error && error.message ? error.message : ''}`, 'error');
+            return false;
+        }
     }
 
     function renderBatchQueue() {
@@ -1184,31 +1232,28 @@
         els.batchQueue.innerHTML = '';
         for (const entry of state.batchImages) {
             const item = document.createElement('div');
-            item.className = 'batch-item' + (entry.id === state.activeBatchImageId ? ' active' : '');
-            const main = document.createElement('div');
-            main.className = 'batch-item-main';
-            const name = document.createElement('div');
-            name.className = 'batch-item-name';
-            name.textContent = entry.name;
-            const meta = document.createElement('div');
-            meta.className = 'batch-item-meta';
-            meta.textContent = `${formatBatchSize(entry.size)}${entry.type ? ' • ' + entry.type : ''}`;
-            main.appendChild(name);
-            main.appendChild(meta);
-            const actions = document.createElement('div');
-            actions.className = 'batch-item-actions';
+            item.className = 'pac-item';
             const useButton = document.createElement('button');
             useButton.type = 'button';
-            useButton.className = 'batch-mini-btn';
-            useButton.textContent = 'Use';
+            useButton.className = 'small';
+            useButton.title = entry.name;
+            useButton.setAttribute('aria-pressed', entry.id === state.activeBatchImageId ? 'true' : 'false');
+            const name = document.createElement('span');
+            name.className = 'pac-item-name';
+            name.textContent = entry.name;
+            const size = document.createElement('span');
+            size.className = 'pac-item-size';
+            size.textContent = formatBatchSize(entry.size);
+            useButton.append(name, size);
             useButton.addEventListener('click', () => {
                 void loadBatchImageById(entry.id);
             });
             const removeButton = document.createElement('button');
             removeButton.type = 'button';
-            removeButton.className = 'batch-mini-btn';
-            removeButton.textContent = '×';
-            removeButton.title = 'Remove from batch';
+            removeButton.className = 'small icon ghost';
+            removeButton.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+            removeButton.title = 'Remove from the list';
+            removeButton.setAttribute('aria-label', `Remove ${entry.name} from the list`);
             removeButton.addEventListener('click', () => {
                 state.batchImages = state.batchImages.filter(item => item.id !== entry.id);
                 if (state.activeBatchImageId === entry.id) {
@@ -1219,13 +1264,11 @@
                 }
                 renderBatchQueue();
             });
-            actions.appendChild(useButton);
-            actions.appendChild(removeButton);
-            item.appendChild(main);
-            item.appendChild(actions);
+            item.append(useButton, removeButton);
             els.batchQueue.appendChild(item);
         }
-        if (els.clearBatchBtn) els.clearBatchBtn.style.display = state.batchImages.length > 0 ? 'flex' : 'none';
+        if (els.clearBatchBtn) els.clearBatchBtn.hidden = state.batchImages.length < 2;
+        syncControls();
     }
 
     function clearBatchQueue() {
@@ -1242,11 +1285,7 @@
         state.batchImages = append ? state.batchImages.concat(descriptors) : descriptors;
         if (!state.activeBatchImageId) state.activeBatchImageId = state.batchImages[0] ? state.batchImages[0].id : '';
         renderBatchQueue();
-        const firstToLoad = descriptors[0] && descriptors[0].file ? descriptors[0] : null;
-        if (firstToLoad && (!append || !state.imageLoaded)) {
-            state.activeBatchImageId = firstToLoad.id;
-            await loadImageFile(firstToLoad.file, { fromBatchQueue: true });
-        }
+        await loadBatchImageById(descriptors[0].id);
     }
 
     async function loadImageFile(file, options) {
@@ -1264,6 +1303,7 @@
         state.animationPreviewPaused = false;
         renderGifFrameStrip();
         await loadStaticImageFile(file);
+        setStatus(`${file.name || 'Image'}, ${els.originalCanvas.width} × ${els.originalCanvas.height} px`);
     }
 
     function setImagePoolHint(text) {
@@ -1308,17 +1348,18 @@
         if (!els.imagePoolSelect || !els.imagePoolImageSelect) return;
         els.imagePoolSelect.innerHTML = '';
         if (state.dashboardImagePools.length === 0) {
-            els.imagePoolSelect.appendChild(new Option('No dashboard pools loaded', ''));
+            els.imagePoolSelect.appendChild(new Option('No pools loaded', ''));
             els.imagePoolImageSelect.innerHTML = '';
-            els.imagePoolImageSelect.appendChild(new Option('Select a pool first', ''));
-            setImagePoolHint('No image pools are available from the dashboard yet.');
+            els.imagePoolImageSelect.appendChild(new Option('Pick a pool first', ''));
+            setImagePoolHint('No image pools found. They come from URage NOW.');
             return;
         }
         for (const pool of state.dashboardImagePools) {
             els.imagePoolSelect.appendChild(new Option(`${pool.name} (${pool.images.length})`, pool.id));
         }
         renderDashboardImagePoolImages();
-        setImagePoolHint('Loaded dashboard image pools. Pick a pool image and load it into the converter.');
+        if (els.loadPoolImageBtn) els.loadPoolImageBtn.disabled = false;
+        setImagePoolHint('Pick an image and open it.');
     }
 
     function renderDashboardImagePoolImages() {
@@ -1338,11 +1379,11 @@
     }
 
     async function requestDashboardImagePools() {
-        setImagePoolHint('Requesting dashboard image pools...');
+        setImagePoolHint('Loading pools…');
         postDashboardMessage('pixel-art:request-image-pools', {});
         try {
             const response = await fetch('/api/image-pools');
-            if (!response.ok) return;
+            if (!response.ok) throw new Error('No pools');
             const pools = await response.json();
             const fallbackPools = normalizeDashboardImagePools(pools).map(pool => ({
                 ...pool,
@@ -1355,7 +1396,9 @@
             if (state.dashboardImagePools.length === 0) {
                 renderDashboardImagePools(fallbackPools);
             }
-        } catch {}
+        } catch {
+            if (state.dashboardImagePools.length === 0) renderDashboardImagePools([]);
+        }
     }
 
     async function loadImageUrl(url, fileName) {
@@ -1373,14 +1416,14 @@
         const imageIndex = Number.parseInt(String(els.imagePoolImageSelect.value || ''), 10);
         const image = pool && Number.isFinite(imageIndex) ? pool.images[imageIndex] : null;
         if (!image) {
-            setImagePoolHint('Select an image pool entry first.');
+            setImagePoolHint('Pick an image first.');
             return;
         }
         try {
             await loadImageUrl(image.url || image.source || '', image.fileName || `pool-image-${imageIndex + 1}.png`);
-            setImagePoolHint('Loaded pool image into the converter.');
+            setImagePoolHint('Image opened.');
         } catch (error) {
-            setImagePoolHint('Pool image load failed: ' + (error && error.message ? error.message : String(error)));
+            setImagePoolHint('Could not open the image. ' + (error && error.message ? error.message : String(error)));
         }
     }
 
@@ -1560,7 +1603,7 @@
                 quality: 10,
                 width,
                 height,
-                workerScript: '/vendor/gif.worker.js'
+                workerScript: '../spritesheet-utility/vendor/gif.worker.js'
             });
             frames.forEach(frame => {
                 const composed = document.createElement('canvas');
@@ -1680,12 +1723,11 @@
             return;
         }
         const originalBatchId = state.activeBatchImageId;
-        const originalAnimationFrames = state.animationFrames.slice();
-        const shouldRestartPreview = state.animationPreviewPaused !== true && state.animationFrames.length > 1;
         stopGifPreviewPlayback();
-        for (const entry of state.batchImages) {
+        for (const entry of state.batchImages.slice()) {
             if (!entry || !entry.file) continue;
-            await loadBatchImageById(entry.id);
+            if (!await loadBatchImageById(entry.id)) continue;
+            stopGifPreviewPlayback();
             const rendered = await renderForExport();
             if (!rendered || !rendered.canvas) continue;
             await downloadPngFromCanvas(rendered.canvas, `${state.imageName}-pixel`);
@@ -1693,8 +1735,6 @@
         if (originalBatchId) {
             await loadBatchImageById(originalBatchId);
         }
-        state.animationFrames = originalAnimationFrames;
-        if (shouldRestartPreview && state.animationFrames.length > 1) startGifPreviewPlayback();
     }
 
     async function onDownload4kScale() {
@@ -1732,10 +1772,7 @@
         const ctx = r.canvas.getContext('2d');
         const imageData = ctx.getImageData(0, 0, r.canvas.width, r.canvas.height);
         const extracted = PAS.png.extractUniquePaletteAndIndices(imageData, 256);
-        if (!extracted) {
-            alert('Indexed export failed: more than 256 unique colors.');
-            return;
-        }
+        if (!extracted) throw new Error('An indexed PNG holds 256 colors at most. Turn on "Limit the colors" first.');
         const bytes = PAS.png.encodeIndexedPng(r.canvas.width, r.canvas.height, extracted.palette, extracted.indices);
         downloadBytes(`${state.imageName}-indexed.png`, bytes, 'image/png');
     }
@@ -1748,10 +1785,12 @@
     function setPickingMode(on) {
         state.isPickingColor = !!on;
         if (els.pickColorBtn) {
-            els.pickColorBtn.textContent = state.isPickingColor ? 'Click image...' : 'Sample Eye-dropper';
+            els.pickColorBtn.setAttribute('aria-pressed', state.isPickingColor ? 'true' : 'false');
+            els.pickColorBtn.lastElementChild.textContent = state.isPickingColor ? 'Click the original' : 'Pick from image';
         }
+        if (state.isPickingColor) setPreviewViewMode('two');
         if (els.originalCanvas) {
-            els.originalCanvas.style.cursor = state.isPickingColor ? 'crosshair' : '';
+            els.originalCanvas.classList.toggle('picking', state.isPickingColor);
         }
     }
 
@@ -1765,7 +1804,10 @@
         const y = Math.floor((ev.clientY - rect.top) * (els.originalCanvas.height / rect.height));
         const ctx = els.originalCanvas.getContext('2d');
         const d = ctx.getImageData(clampInt(x, 0, els.originalCanvas.width - 1), clampInt(y, 0, els.originalCanvas.height - 1), 1, 1).data;
-        if (d[3] === 0) return; // ignore fully transparent samples
+        if (d[3] === 0) {
+            setStatus('That spot is already transparent. Click a colored one.');
+            return;
+        }
         if (els.bgColorPicker) els.bgColorPicker.value = rgbToHex(d[0], d[1], d[2]);
         setPickingMode(false);
         scheduleConvert();
@@ -1822,6 +1864,24 @@
         };
     }
 
+    // Shows that a download is being made, and why it failed.
+    function withStatus(action) {
+        return async event => {
+            const button = event.currentTarget;
+            const before = els.status ? els.status.textContent : '';
+            button.disabled = true;
+            setStatus('Preparing the download…');
+            try {
+                await action();
+                setStatus(before);
+            } catch (error) {
+                setStatus(error && error.message ? error.message : 'The download failed. Please try again.', 'error');
+            }
+            button.disabled = false;
+            syncControls();
+        };
+    }
+
     function bind(el, ev, fn) {
         if (!el) return;
         el.addEventListener(ev, fn);
@@ -1846,16 +1906,17 @@
         bind(els.loadPoolImageBtn, 'click', loadSelectedDashboardPoolImage);
         bind(els.applyPresetBtn, 'click', () => applyQuickPreset(els.quickPresetSelect ? els.quickPresetSelect.value : 'none'));
         bind(els.resetPresetBtn, 'click', restoreDefaults);
+        bind(els.quickPresetSelect, 'change', syncControls);
         bind(els.quickPresetSelect, 'change', () => {
             if (!els.quickPresetHint || !els.quickPresetSelect) return;
             const id = String(els.quickPresetSelect.value || 'none');
             const hints = {
-                none: 'One-click starting points for common AI pixel-art issues.',
-                true_pixel: 'Downsamples, palette-snaps, removes fake anti-aliasing, and exports a real low-resolution pixel image.',
-                ai_mild: 'Mild cleanup + palette snapping. Good first try for AI pixel art.',
-                ai_strong: 'Aggressive cleanup for messy AI images. Expect loss of detail.',
-                palette_only: 'Only snaps colors to a palette (kills near-duplicates).',
-                sprite_clean: 'Sprite-friendly cleanup with no added dithering.'
+                none: 'Starting points for common pictures. For AI images that only look like pixel art, take the first one.',
+                true_pixel: 'Shrinks to 128 px, limits the colors and removes blurry edges. Saves a real small pixel image.',
+                ai_mild: 'A light clean-up and fewer colors. A good first try for AI pixel art.',
+                ai_strong: 'For messy AI pictures. Some detail gets lost.',
+                palette_only: 'Keeps the shapes and only removes almost equal colors.',
+                sprite_clean: 'Cleans edges and specks of a sprite without adding dithering.'
             };
             els.quickPresetHint.textContent = hints[id] || hints.none;
         });
@@ -1896,13 +1957,13 @@
         renderOnInput(els.partialPositionSlider);
         renderOnInput(els.partialFeatherSlider);
         renderOnInput(els.partialGlowCheckbox);
-        if (els.partialPositionSlider) els.partialPositionSlider.addEventListener('input', () => setText(els.partialPositionValue, `${els.partialPositionSlider.value}%`));
-        if (els.partialFeatherSlider) els.partialFeatherSlider.addEventListener('input', () => setText(els.partialFeatherValue, `${els.partialFeatherSlider.value}%`));
-        bind(els.revealSlider, 'input', () => {
-            updateReadouts();
-            setRevealPercent(els.revealSlider ? els.revealSlider.value : state.revealPercent);
+        // These switches do nothing at strength 0, so start them with a visible amount.
+        const startWith = (checkbox, slider, value) => checkbox && slider && checkbox.addEventListener('change', () => {
+            if (checkbox.checked && slider.value === '0') { slider.value = String(value); scheduleConvert(); }
         });
-        bind(els.revealSlider, 'change', () => {
+        startWith(els.applyDitherCheckbox, els.applyDitherSlider, 40);
+        startWith(els.gradientCrushCheckbox, els.valueStepsSlider, 6);
+        bind(els.revealSlider, 'input', () => {
             updateReadouts();
             setRevealPercent(els.revealSlider ? els.revealSlider.value : state.revealPercent);
         });
@@ -1993,13 +2054,46 @@
             renderPreview();
         });
 
-        bind(els.downloadBtn, 'click', onDownload);
-        bind(els.downloadAllBtn, 'click', onDownloadAll);
-        bind(els.downloadScaledBtn, 'click', onDownload4kScale);
-        bind(els.downloadGifBtn, 'click', onDownloadGif);
-        bind(els.downloadFramesBtn, 'click', onDownloadFrames);
+        bind(els.downloadBtn, 'click', withStatus(onDownload));
+        bind(els.downloadAllBtn, 'click', withStatus(onDownloadAll));
+        bind(els.downloadScaledBtn, 'click', withStatus(onDownload4kScale));
+        bind(els.downloadGifBtn, 'click', withStatus(onDownloadGif));
+        bind(els.downloadFramesBtn, 'click', withStatus(onDownloadFrames));
         bind(els.exportPaletteBtn, 'click', onExportPalette);
-        bind(els.exportIndexedBtn, 'click', onExportIndexedPng);
+        bind(els.exportIndexedBtn, 'click', withStatus(onExportIndexedPng));
+        document.addEventListener('click', event => {
+            if (els.moreDownloads && !event.target.closest('#moreDownloads > summary')) els.moreDownloads.open = false;
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            if (els.moreDownloads) els.moreDownloads.open = false;
+            if (state.isPickingColor) setPickingMode(false);
+        });
+
+        const stage = document.querySelector('.tool-stage');
+        const imagesFrom = transfer => Array.from(transfer ? transfer.files : []).filter(file => file.type.startsWith('image/'));
+        const hasFiles = event => event.dataTransfer && event.dataTransfer.types.includes('Files');
+        document.addEventListener('dragover', event => {
+            if (!hasFiles(event)) return;
+            event.preventDefault();
+            stage.classList.add('dragging');
+        });
+        document.addEventListener('dragleave', event => {
+            if (!event.relatedTarget) stage.classList.remove('dragging');
+        });
+        document.addEventListener('drop', event => {
+            stage.classList.remove('dragging');
+            if (!hasFiles(event)) return;
+            event.preventDefault();
+            const images = imagesFrom(event.dataTransfer);
+            if (images.length) void loadImageFiles(images, { append: true });
+            else setStatus('That is not an image. Use PNG, JPEG, WebP or GIF.', 'error');
+        });
+        document.addEventListener('paste', event => {
+            const images = imagesFrom(event.clipboardData);
+            if (images.length) void loadImageFiles(images, { append: true });
+        });
+        new ResizeObserver(fitCanvases).observe($('view'));
 
         bind(els.autoScaleCheckbox, 'change', () => setAutoPixelSizeForLargeImages());
         bind(els.autoPixelSizeBasisSelect, 'change', () => setAutoPixelSizeForLargeImages());
@@ -2019,7 +2113,7 @@
     captureDefaultsOnce();
     applyPalettePresetIfAny();
     updateReadouts();
-    setImagePoolHint('Dashboard image pools load on demand. Use Refresh pools when you need them.');
+    setImagePoolHint('Works when this tool runs inside URage NOW.');
     window.__pixelArtToolReady = true;
     postDashboardMessage('pixel-art:ready', {});
 })();

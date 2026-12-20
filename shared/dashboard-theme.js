@@ -161,7 +161,13 @@
 
     const themeCallbacks = []
 
+    let switchTimer = 0
+
     function applySyncedTheme(themeName, syncedTokens) {
+        // Colors change at once instead of every control fading from the old theme.
+        document.documentElement.setAttribute('data-tool-switching', '')
+        clearTimeout(switchTimer)
+        switchTimer = setTimeout(() => document.documentElement.removeAttribute('data-tool-switching'), 60)
         const resolvedTheme = themeName || (document.body && document.body.getAttribute('data-dashboard-theme')) || document.documentElement.getAttribute('data-dashboard-theme') || 'fire'
         const tokens = applyBodyTheme(resolvedTheme, syncedTokens)
         lastSyncedThemeName = resolvedTheme
@@ -201,7 +207,10 @@
         try { stored = JSON.parse(localStorage.getItem('urage-tool-website-theme')) } catch (_) {}
         applySyncedTheme(stored?.theme, stored?.tokens)
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializeTheme, { once: true })
+    if (document.readyState === 'loading') {
+        initializeTheme() // before the first paint
+        document.addEventListener('DOMContentLoaded', initializeTheme, { once: true })
+    }
     else initializeTheme()
     scheduleSharedToolStyleRefresh()
     postThemeReady()

@@ -544,7 +544,7 @@
   const TOKEN_RE = /[A-Za-z]+|[^A-Za-z]+/g;
   const BREEDS = [
     { id: 'kitten', name: 'Baby kitten', note: 'Squeaky, wobbly mews' },
-    { id: 'house', name: 'House cat', note: 'Classic grey tabby' },
+    { id: 'house', name: 'House cat', note: 'Classic gray tabby' },
     { id: 'siamese', name: 'Siamese', note: 'Loud and nasal' },
     { id: 'tom', name: 'Tomcat', note: 'Low, grumpy, rough' }
   ];
@@ -601,7 +601,7 @@
 
   function setStatus(text, isError) {
     ui.status.textContent = text;
-    ui.status.classList.toggle('is-error', !!isError);
+    ui.status.classList.toggle('error', !!isError);
   }
 
   // ---- Rendering ----
@@ -613,7 +613,7 @@
     lastUrl = URL.createObjectURL(new Blob([encodeWav(lastSamples)], { type: 'audio/wav' }));
     peaks = null;
     const sounds = ui.tokens.querySelectorAll('.mm-token').length;
-    ui.summary.textContent = `${sounds} sound${sounds === 1 ? '' : 's'} · ${formatTime(lastSamples.length / SR)}`;
+    ui.summary.textContent = `${sounds} sound${sounds === 1 ? '' : 's'}, ${formatTime(lastSamples.length / SR)}`;
     setStatus('');
     drawWave(0);
     updateTime(0);
@@ -654,7 +654,7 @@
       const mark = (tokens[index + 1] || '').match(/[?!]/);
       parts.push(`<button type="button" class="mm-token k-${KIND_CLASS[kind]}" data-index="${index}" data-say="${token}${mark ? mark[0] : ''}">${token}<small>${KIND_LABEL[kind] || kind}</small></button>`);
     });
-    ui.tokens.innerHTML = parts.join('') || '<span class="mm-meta">Type meow, purr, mrrp, hiss…</span>';
+    ui.tokens.innerHTML = parts.join('') || '<span class="tool-hint">Type meow, purr, mrrp or hiss.</span>';
   }
 
   // ---- Waveform timeline ----
@@ -663,7 +663,7 @@
     const get = name => style.getPropertyValue(name).trim();
     colors = {
       accent: get('--cat-accent') || '#ff9ac4',
-      idle: get('--cat-line-strong') || '#4a5170',
+      idle: get('--cat-idle') || '#4a5170',
       moods: [null, get('--k-meow'), get('--k-purr'), get('--k-hiss'), get('--k-growl'), get('--k-chirp')]
     };
   }
@@ -710,6 +710,11 @@
     return audioCtx.currentTime - playing.startedAt + playing.offset - (audioCtx.outputLatency || 0);
   }
 
+  function showPlaying(on) {
+    ui.play.firstElementChild.className = `bi bi-${on ? 'stop' : 'play'}-fill`;
+    ui.play.setAttribute('aria-label', on ? 'Stop' : 'Play');
+  }
+
   async function playSamples(samples, offset, main) {
     stop();
     const Context = window.AudioContext || window.webkitAudioContext;
@@ -726,8 +731,7 @@
     // A replaced source still fires onended after its successor starts; only the current one may finish playback.
     source.onended = () => { if (playing && playing.source === source) stop(); };
     playing = { source, samples, startedAt, offset, main };
-    ui.play.classList.add('is-playing');
-    ui.play.setAttribute('aria-label', 'Stop');
+    showPlaying(true);
     ui.timeline.classList.toggle('is-playing', main);
     if (!animFrame) animFrame = requestAnimationFrame(animate);
   }
@@ -738,8 +742,7 @@
     playing = null;
     try { source.stop(); } catch { /* already stopped */ }
     source.disconnect();
-    ui.play.classList.remove('is-playing');
-    ui.play.setAttribute('aria-label', 'Play');
+    showPlaying(false);
     ui.timeline.classList.remove('is-playing');
     drawWave(0);
     updateTime(0);
@@ -780,7 +783,7 @@
     if (ui.figure.dataset.mood !== mood) {
       ui.figure.dataset.mood = mood;
       ui.badge.dataset.mood = mood;
-      ui.badge.textContent = mood;
+      ui.badge.textContent = mood[0].toUpperCase() + mood.slice(1);
     }
     ui.figure.dataset.question = question ? '1' : '0';
     if (word !== shownWord) {
@@ -831,7 +834,7 @@
 
   function updateBreedMeta() {
     const hz = Math.round(VOICES[voice].f0 * +$('pitch').value / 10) * 10;
-    $('breedMeta').textContent = `~${hz} Hz voice`;
+    $('breedMeta').textContent = `About ${hz} Hz`;
   }
 
   function selectVoice(id, audition) {
@@ -865,8 +868,8 @@
   function syncSlider(name) {
     const input = $(name), spec = SLIDERS[name];
     $(name + 'Val').textContent = spec.format(input.value);
-    input.style.setProperty('--fill', ((input.value - input.min) / (input.max - input.min) * 100) + '%');
     input.closest('.mm-slider').classList.toggle('is-modified', +input.value !== spec.value);
+    $('resetAll').disabled = !document.querySelector('.mm-slider.is-modified');
   }
 
   for (const name of Object.keys(SLIDERS)) {
@@ -942,7 +945,7 @@
     document.body.append(a);
     a.click();
     a.remove();
-    setStatus('WAV exported.');
+    setStatus('Saved meow-machine.wav.');
   });
   window.addEventListener('resize', () => { peaks = null; drawWave(0); });
   // Dashboard themes arrive after load and can change live; repaint with the new colors.

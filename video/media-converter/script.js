@@ -28,6 +28,15 @@
   const framesPanel = document.getElementById("media-frames-panel");
   const framesGrid = document.getElementById("media-frames-grid");
   const frameCountNode = document.getElementById("media-frame-count");
+  const stageNode = document.querySelector(".tool-stage");
+  const stageBar = document.getElementById("media-stage-bar");
+  const emptyNode = document.getElementById("media-empty");
+  const sourceShell = document.getElementById("media-source-preview-shell");
+  const resultShell = document.getElementById("media-result-preview-shell");
+  const sourceNameNode = document.getElementById("media-source-name");
+  const sourceInfoNode = document.getElementById("media-source-info");
+  const estimateNode = document.getElementById("media-estimate");
+  const browserFrameLimit = 480;
 
   function applyDashboardTheme(themeName) {
     document.body.setAttribute("data-dashboard-theme", themeName || "fire");
@@ -97,10 +106,49 @@
     return Array.isArray(described) ? described[0] || null : described || null;
   }
 
-  function setStatus(text) {
-    if (statusNode) {
-      statusNode.textContent = String(text || "").trim() || "Ready.";
-    }
+  function setStatus(text, tone = "") {
+    statusNode.textContent = String(text || "").trim() || "Ready.";
+    statusNode.dataset.tone = tone;
+  }
+
+  function showView(view) {
+    const result = view === "result" && Boolean(state.result);
+    sourceShell.hidden = result;
+    resultShell.hidden = !result;
+    framesPanel.hidden = !result || !framesGrid.children.length;
+    if (result) sourceVideoNode.pause();
+    document.querySelectorAll("[data-view]").forEach(button => {
+      button.setAttribute("aria-pressed", String((button.dataset.view === "result") === result));
+      if (button.dataset.view === "result") button.disabled = !state.result;
+    });
+  }
+
+  function updateControls() {
+    const hasSource = Boolean(state.sourceFile);
+    [inputNode, fpsNode, widthNode, ...document.querySelectorAll("[data-mode]")].forEach(node => { node.disabled = state.converting; });
+    convertButton.disabled = clearButton.disabled = state.converting || !hasSource;
+    stageBar.hidden = !hasSource;
+    emptyNode.hidden = hasSource;
+    sourceNameNode.textContent = hasSource ? state.sourceFile.name : "Open a video or GIF";
+  }
+
+  function updateEstimate() {
+    const seconds = sourceVideoNode.hidden ? 0 : sourceVideoNode.duration;
+    const known = Boolean(state.sourceFile) && Number.isFinite(seconds) && seconds > 0;
+    sourceInfoNode.hidden = !known;
+    estimateNode.hidden = !known;
+    if (!known) return;
+    const frames = Math.ceil(seconds * conversionOptions().fps);
+    sourceInfoNode.textContent = `${seconds.toFixed(1)} s, ${sourceVideoNode.videoWidth} × ${sourceVideoNode.videoHeight} px`;
+    estimateNode.textContent = frames > browserFrameLimit
+      ? `About ${frames} frames. The browser handles ${browserFrameLimit}, so lower the frames per second or use a shorter clip.`
+      : `About ${frames} frames`;
+    estimateNode.dataset.tone = frames > browserFrameLimit ? "warning" : "";
+  }
+
+  function setPlaying(playing) {
+    previewFramesButton.querySelector("span").textContent = playing ? "Stop" : "Play frames";
+    previewFramesButton.querySelector(".bi").className = "bi " + (playing ? "bi-stop-fill" : "bi-play-fill");
   }
 
   function postDashboardMessage(type, payload, requestId) {
@@ -127,29 +175,17 @@
     state.result?.localUrls?.forEach(url => URL.revokeObjectURL(url));
     state.result = null;
     state.framePreviewIndex = 0;
-    if (resultTitleNode) resultTitleNode.textContent = "Converted Output";
-    if (resultMetaNode) resultMetaNode.textContent = "No conversion has run yet.";
-    if (resultImageNode) {
-      resultImageNode.hidden = true;
-      resultImageNode.removeAttribute("src");
+    resultMetaNode.textContent = "";
+    resultImageNode.hidden = true;
+    resultImageNode.removeAttribute("src");
+    for (const link of [downloadResultLink, downloadArchiveLink]) {
+      link.hidden = true;
+      link.removeAttribute("href");
+      link.removeAttribute("download");
     }
-    if (downloadResultLink) {
-      downloadResultLink.classList.add("hidden");
-      downloadResultLink.removeAttribute("href");
-      downloadResultLink.removeAttribute("download");
-    }
-    if (downloadArchiveLink) {
-      downloadArchiveLink.classList.add("hidden");
-      downloadArchiveLink.removeAttribute("href");
-      downloadArchiveLink.removeAttribute("download");
-    }
-    if (previewFramesButton) {
-      previewFramesButton.classList.add("hidden");
-      previewFramesButton.textContent = "Preview Frames";
-    }
-    if (framesPanel) framesPanel.classList.add("hidden");
-    if (framesGrid) framesGrid.innerHTML = "";
-    if (frameCountNode) frameCountNode.textContent = "0 frames";
+    previewFramesButton.hidden = true;
+    framesGrid.replaceChildren();
+    showView("source");
   }
 
   function resetSourcePreview() {
@@ -219,37 +255,37 @@
 
   function updateModeUi() {
     document.querySelectorAll("[data-mode]").forEach(button => {
-      button.classList.toggle("active", button.getAttribute("data-mode") === state.mode);
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-mode") === state.mode));
     });
     if (resultTitleNode) {
-      resultTitleNode.textContent = state.mode === "video-to-gif" ? "GIF Result" : "PNG Frames Result";
+      resultTitleNode.textContent = state.mode === "video-to-gif" ? "GIF result" : "PNG frames result";
     }
   }
 
   function renderFrameGrid(frameUrls) {
-    if (!framesGrid || !framesPanel || !frameCountNode) {
-      return;
-    }
-    framesGrid.innerHTML = "";
     frameCountNode.textContent = `${frameUrls.length} frame${frameUrls.length === 1 ? "" : "s"}`;
-    if (frameUrls.length === 0) {
-      framesPanel.classList.add("hidden");
-      return;
-    }
-    frameUrls.forEach((frameUrl, index) => {
-      const tile = document.createElement("article");
-      tile.className = "frame-tile";
+    framesGrid.replaceChildren(...frameUrls.map((frameUrl, index) => {
+      const tile = document.createElement("button");
+      tile.type = "button";
+      tile.setAttribute("aria-label", `Show frame ${index + 1}`);
       const image = document.createElement("img");
       image.src = frameUrl;
-      image.alt = `Frame ${index + 1}`;
+      image.alt = "";
       image.loading = "lazy";
-      const label = document.createElement("span");
-      label.textContent = `Frame ${index + 1}`;
-      tile.appendChild(image);
-      tile.appendChild(label);
-      framesGrid.appendChild(tile);
-    });
-    framesPanel.classList.remove("hidden");
+      tile.append(image, String(index + 1));
+      tile.addEventListener("click", () => {
+        clearFramePreviewTimer();
+        setPlaying(false);
+        state.framePreviewIndex = index;
+        resultImageNode.src = frameUrl;
+        markFrame(index);
+      });
+      return tile;
+    }));
+  }
+
+  function markFrame(index) {
+    [...framesGrid.children].forEach((tile, position) => tile.setAttribute("aria-pressed", String(position === index)));
   }
 
   function startFramePreview() {
@@ -265,9 +301,11 @@
       }
       resultImageNode.hidden = false;
       resultImageNode.src = frameUrls[state.framePreviewIndex] || frameUrls[0];
+      markFrame(state.framePreviewIndex);
       state.framePreviewIndex = (state.framePreviewIndex + 1) % frameUrls.length;
       state.framePreviewTimerId = window.setTimeout(nextFrame, 1000 / Math.max(1, Number(fpsNode && fpsNode.value) || 12));
     };
+    setPlaying(true);
     nextFrame();
   }
 
@@ -275,51 +313,26 @@
     clearFramePreviewTimer();
     state.result = result;
     state.framePreviewIndex = 0;
-    if (result.mode === "video-to-gif") {
-      if (resultTitleNode) resultTitleNode.textContent = "GIF Result";
-      if (resultMetaNode) resultMetaNode.textContent = `Created GIF from ${result.sourceFileName}.`;
-      if (resultImageNode) {
-        resultImageNode.hidden = false;
-        resultImageNode.src = result.resultUrl;
-      }
-      if (downloadResultLink) {
-        downloadResultLink.classList.remove("hidden");
-        downloadResultLink.href = result.resultUrl;
-        downloadResultLink.download = result.resultFileName || "converted.gif";
-        downloadResultLink.textContent = "Download GIF";
-      }
-      if (downloadArchiveLink) {
-        downloadArchiveLink.classList.add("hidden");
-      }
-      if (previewFramesButton) {
-        previewFramesButton.classList.add("hidden");
-      }
-      if (framesPanel) {
-        framesPanel.classList.add("hidden");
-      }
-      return;
-    }
-    if (resultTitleNode) resultTitleNode.textContent = "PNG Frames Result";
-    if (resultMetaNode) resultMetaNode.textContent = `Extracted ${result.frameUrls.length} frames from ${result.sourceFileName}.`;
-    renderFrameGrid(Array.isArray(result.frameUrls) ? result.frameUrls : []);
-    if (downloadResultLink) {
-      downloadResultLink.classList.add("hidden");
-    }
-    if (downloadArchiveLink) {
+    const isGif = result.mode === "video-to-gif";
+    const frameUrls = Array.isArray(result.frameUrls) ? result.frameUrls : [];
+    resultTitleNode.textContent = isGif ? "GIF result" : "PNG frames result";
+    resultMetaNode.textContent = isGif ? result.resultFileName || "converted.gif" : `${frameUrls.length} frames`;
+    downloadResultLink.hidden = !isGif;
+    downloadArchiveLink.hidden = isGif || !result.archiveUrl;
+    previewFramesButton.hidden = isGif || !frameUrls.length;
+    if (isGif) {
+      resultImageNode.hidden = false;
+      resultImageNode.src = downloadResultLink.href = result.resultUrl;
+      downloadResultLink.download = result.resultFileName || "converted.gif";
+    } else {
+      renderFrameGrid(frameUrls);
       if (result.archiveUrl) {
-        downloadArchiveLink.classList.remove("hidden");
         downloadArchiveLink.href = result.archiveUrl;
         downloadArchiveLink.download = result.archiveFileName || "frames.zip";
-        downloadArchiveLink.textContent = "Download Frame ZIP";
-      } else {
-        downloadArchiveLink.classList.add("hidden");
       }
+      startFramePreview();
     }
-    if (previewFramesButton) {
-      previewFramesButton.classList.remove("hidden");
-      previewFramesButton.textContent = "Preview Frames";
-    }
-    startFramePreview();
+    showView("result");
   }
 
   function clearSourceObjectUrl() {
@@ -328,6 +341,11 @@
   }
 
   function handleFileSelection(file) {
+    if (state.converting) return;
+    if (!/^(video\/|image\/gif)/i.test(file.type) && !/\.(mp4|m4v|webm|mov|mkv|gif)$/i.test(file.name)) {
+      setStatus(`${file.name} is not a video or GIF.`, "error");
+      return;
+    }
     state.sourceVersion++;
     clearSourceObjectUrl();
     state.sourceFile = file;
@@ -335,14 +353,13 @@
     state.sourceDataUrl = "";
     resetResultUi();
     renderSourcePreview();
-    setStatus(`Loaded ${file.name}.`);
+    updateControls();
+    setStatus("Ready to convert.");
   }
 
   function setConversionBusy(busy) {
     state.converting = busy;
-    [inputNode, convertButton, clearButton, fpsNode, widthNode, ...document.querySelectorAll('[data-mode]')].forEach(node => {
-      node.disabled = busy;
-    });
+    updateControls();
   }
 
   function conversionOptions() {
@@ -357,11 +374,11 @@
   async function convertLocally(options) {
     const { convertInBrowser } = await import('./browser-convert.js');
     const blob = state.sourceFile instanceof Blob ? state.sourceFile : await (await fetch(state.sourceDataUrl)).blob();
-    return convertInBrowser(blob, { ...options, onProgress: count => setStatus(`Converted ${count} frames locally…`) });
+    return convertInBrowser(blob, { ...options, onProgress: count => setStatus(`Converted ${count} frames…`) });
   }
 
   async function convertWithService(options) {
-    setStatus("Converting media with the ffmpeg service…");
+    setStatus("Converting on the local service…");
     const sourceDataUrl = state.sourceDataUrl || await readFileAsDataUrl(state.sourceFile);
     return requestJson("/api/media-convert", {
       method: "POST",
@@ -372,21 +389,23 @@
 
   function renderCompleted(result) {
     renderConversionResult(result);
-    setStatus(result.mode === "video-to-gif" ? "GIF created successfully." : "PNG frames created successfully.");
+    setStatus(result.mode === "video-to-gif" ? "The GIF is ready." : "The frames are ready.", "success");
     return result;
   }
 
   async function handleConvert() {
     if (state.converting) return;
     if (!state.sourceFile) {
-      setStatus("Upload a video or GIF first.");
+      setStatus("Open a video or GIF first.", "error");
       return;
     }
     try {
       setConversionBusy(true);
-      setStatus("Reading media in your browser…");
+      setStatus("Reading the file…");
       resetResultUi();
       const options = conversionOptions();
+      fpsNode.value = options.fps;
+      widthNode.value = options.width;
       try {
         renderCompleted(await convertLocally(options));
       } catch (error) {
@@ -398,7 +417,7 @@
         }
       }
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Media conversion failed.");
+      setStatus(error instanceof Error ? error.message : "The conversion failed. Try another file.", "error");
     } finally {
       setConversionBusy(false);
     }
@@ -422,7 +441,8 @@
     updateModeUi();
     resetResultUi();
     renderSourcePreview();
-    setStatus("Loaded " + sourceFileName + ".");
+    updateControls();
+    setStatus("Ready to convert.");
   }
 
   async function convertAutomationSource(payload) {
@@ -453,7 +473,9 @@
     }
     resetSourcePreview();
     resetResultUi();
-    setStatus("Upload a video or GIF to begin.");
+    updateControls();
+    updateEstimate();
+    setStatus("Open a video or GIF to start.");
   }
 
   document.querySelectorAll("[data-mode]").forEach(button => {
@@ -464,38 +486,39 @@
     });
   });
 
-  if (inputNode) {
-    inputNode.addEventListener("change", event => {
-      const nextFile = event.currentTarget && event.currentTarget.files ? event.currentTarget.files[0] : null;
-      if (!nextFile) {
-        return;
-      }
-      handleFileSelection(nextFile);
+  inputNode.addEventListener("change", () => {
+    const file = inputNode.files[0];
+    if (file) handleFileSelection(file);
+    inputNode.value = "";
+  });
+  for (const type of ["dragover", "dragleave", "drop"]) {
+    document.addEventListener(type, event => {
+      event.preventDefault();
+      stageNode.classList.toggle("dragging", type === "dragover");
+      if (type === "drop" && event.dataTransfer.files[0]) handleFileSelection(event.dataTransfer.files[0]);
     });
   }
-
-  if (convertButton) {
-    convertButton.addEventListener("click", () => {
-      void handleConvert();
-    });
-  }
-
-  if (clearButton) {
-    clearButton.addEventListener("click", clearAll);
-  }
-
-  if (previewFramesButton) {
-    previewFramesButton.addEventListener("click", () => {
-      if (state.framePreviewTimerId) {
-        clearFramePreviewTimer();
-        previewFramesButton.textContent = "Preview Frames";
-        return;
-      }
-      previewFramesButton.textContent = "Stop Preview";
-      state.framePreviewIndex = 0;
+  convertButton.addEventListener("click", () => void handleConvert());
+  clearButton.addEventListener("click", clearAll);
+  document.querySelectorAll("[data-view]").forEach(button => {
+    button.addEventListener("click", () => showView(button.dataset.view));
+  });
+  previewFramesButton.addEventListener("click", () => {
+    showView("result");
+    if (state.framePreviewTimerId) {
+      clearFramePreviewTimer();
+      setPlaying(false);
+    } else {
       startFramePreview();
-    });
-  }
+    }
+  });
+  fpsNode.addEventListener("input", updateEstimate);
+  sourceVideoNode.addEventListener("loadedmetadata", updateEstimate);
+  sourceVideoNode.addEventListener("durationchange", updateEstimate);
+  sourceVideoNode.addEventListener("error", () => {
+    if (sourceVideoNode.hidden) return;
+    setStatus("This browser cannot play the file. Converting may still work if the conversion service is running.", "error");
+  });
 
   window.__URAGE_MEDIA_CONVERTER_AUTOMATION_RECEIVE__ = async payload => {
     try {
@@ -504,7 +527,7 @@
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Media conversion failed.";
-      setStatus(message);
+      setStatus(message, "error");
       postDashboardMessage("media-converter:error", { error: message }, payload && payload.requestId);
       throw error;
     }
@@ -519,7 +542,7 @@
     if (message.type === "tool:load-asset") {
       if (state.converting) return;
       void loadAutomationSource(message.payload || {}).catch(error => {
-        setStatus(error instanceof Error ? error.message : "Failed to load dashboard media.");
+        setStatus(error instanceof Error ? error.message : "The file could not be loaded.", "error");
       });
       return;
     }
@@ -530,6 +553,7 @@
   });
 
   updateModeUi();
+  updateControls();
   if (typeof window.registerDashboardToolBridge === "function") {
     window.registerDashboardToolBridge({
       onDescribeCurrentAssets: describeCurrentAssets,
@@ -537,21 +561,11 @@
       onTheme: applyDashboardTheme
     });
   } else {
+    window.__urageToolDescribeCurrentAssets = describeCurrentAssets;
     window.__urageToolDescribeCurrentAsset = describeCurrentAsset;
   }
   if (typeof window.registerDashboardThemeSync === "function") {
-    window.registerDashboardThemeSync((themeName, tokens) => {
-      document.documentElement.style.setProperty("--tool-bg", tokens.bg);
-      document.documentElement.style.setProperty("--tool-surface", tokens.surface);
-      document.documentElement.style.setProperty("--tool-surface-strong", tokens.surfaceStrong);
-      document.documentElement.style.setProperty("--tool-line", tokens.line);
-      document.documentElement.style.setProperty("--tool-line-strong", tokens.lineStrong);
-      document.documentElement.style.setProperty("--tool-text", tokens.text);
-      document.documentElement.style.setProperty("--tool-muted", tokens.muted);
-      document.documentElement.style.setProperty("--tool-accent", tokens.accent);
-      document.documentElement.style.setProperty("--tool-accent-strong", tokens.accentStrong);
-      applyDashboardTheme(themeName);
-    });
+    window.registerDashboardThemeSync();
   } else {
     applyDashboardTheme(document.body.getAttribute("data-dashboard-theme") || "fire");
   }

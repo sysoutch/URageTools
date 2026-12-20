@@ -1,13 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="../../shared/css/components/upload-card.css">
-    <link rel="stylesheet" href="style.css">
-    <script src="../../shared/dashboard-tool-bridge.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<script src="../../shared/dashboard-tool-bridge.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css">
 <title>Image Transparency Tool | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/image-transparency-tool/">
 <meta name="description" content="A simple and intuitive web-based tool for adjusting image transparency and downloading transparent PNG files.">
@@ -24,75 +23,77 @@
 <meta name="twitter:image" content="https://urage.net/tools/art/image-transparency-tool/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-    <main class="container">
-        <section class="hero">
-            <p class="eyebrow">PNG alpha editor</p>
-            <h1>Image Transparency Tool</h1>
-            <p class="subtitle">Adjust opacity, clean semi-transparent pixels, and export a polished PNG.</p>
+<div class="tool-app">
+  <header class="tool-head">
+    <div class="tool-title">
+      <h1>Image Transparency</h1>
+      <p>Make a picture see-through, clean up half-transparent pixels and save it as PNG.</p>
+    </div>
+  </header>
+  <div class="tool-editor">
+    <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Transparency Controls">
+      <div class="tool-side-scroll">
+        <section class="tool-section" id="transparency-upload-wrapper">
+          <label class="tool-drop compact" for="upload">
+            <input type="file" id="upload" class="visually-hidden" accept="image/*">
+            <i class="bi bi-image" aria-hidden="true"></i>
+            <strong>Open an image</strong>
+          </label>
         </section>
-
-        <div id="transparency-upload-wrapper">
-            <label class="upload-card" for="upload">
-                <span class="upload-card-icon arrow-icon">&#8595;</span>
-                <strong>Choose an image</strong>
-                <span>or drag & drop it here.</span>
-                <input type="file" id="upload" accept="image/*" hidden>
-            </label>
+        <section class="tool-section" aria-label="Opacity">
+          <label class="tool-field" for="opacityRange">
+            <span>Opacity <output id="opacityValue">100%</output></span>
+            <input type="range" id="opacityRange" min="0" max="100" value="100">
+            <small class="tool-hint">The most solid pixel gets this value. Softer pixels follow in proportion.</small>
+          </label>
+        </section>
+        <section class="tool-section" aria-labelledby="cleanupTitle">
+          <h2 id="cleanupTitle">Half-transparent pixels</h2>
+          <label class="tool-field" for="cleanupMode">
+            <span>What to do with them</span>
+            <select id="cleanupMode">
+              <option value="none">Keep them</option>
+              <option value="transparent">Remove them</option>
+              <option value="color">Fill them with a color</option>
+            </select>
+          </label>
+          <label class="tool-field" for="alphaThreshold" id="thresholdField" hidden>
+            <span>Only pixels below <output id="alphaThresholdValue">254 of 255</output></span>
+            <input type="range" id="alphaThreshold" min="1" max="254" value="254">
+            <small class="tool-hint">0 is invisible, 255 is solid.</small>
+          </label>
+          <label class="tool-field" for="replacementColor" id="replacementColorField" hidden>
+            <span>Fill color</span>
+            <input type="color" id="replacementColor" value="#000000">
+          </label>
+        </section>
+      </div>
+      <div class="tool-side-foot">
+        <button class="primary" id="download" type="button" disabled><i class="bi bi-download" aria-hidden="true"></i>Download PNG</button>
+      </div>
+    </aside>
+    <main class="tool-stage" id="dropZone">
+      <div class="tool-stage-bar">
+        <div class="tool-segments" role="group" aria-label="Preview background">
+          <button type="button" class="active" aria-pressed="true" data-backdrop="checker">Checker</button>
+          <button type="button" aria-pressed="false" data-backdrop="dark">Dark</button>
+          <button type="button" aria-pressed="false" data-backdrop="light">Light</button>
         </div>
-
-        <section class="panel controls-panel" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Transparency Controls">
-            <div class="control-row">
-                <div>
-                    <label for="opacityRange">Opacity</label>
-                    <p>Normalize the strongest alpha pixel to this value.</p>
-                </div>
-                <div class="range-wrap">
-                    <input type="range" id="opacityRange" min="0" max="100" value="100">
-                    <span id="opacityValue">100%</span>
-                </div>
-            </div>
-
-            <div class="control-row">
-                <div>
-                    <label for="alphaThreshold">Non-opaque pixel cleanup</label>
-                    <p>Pixels with alpha below this threshold can be removed or replaced.</p>
-                </div>
-                <div class="range-wrap">
-                    <input type="range" id="alphaThreshold" min="1" max="254" value="254">
-                    <span id="alphaThresholdValue">&lt; 254</span>
-                </div>
-            </div>
-
-            <div class="control-grid">
-                <label class="field">
-                    <span>Cleanup action</span>
-                    <select id="cleanupMode">
-                        <option value="none">Keep pixels</option>
-                        <option value="transparent">Make fully transparent</option>
-                        <option value="color">Replace with color</option>
-                    </select>
-                </label>
-
-                <label class="field color-field" id="replacementColorField">
-                    <span>Replacement color</span>
-                    <input type="color" id="replacementColor" value="#000000">
-                </label>
-            </div>
-        </section>
-
-        <section class="preview-card">
-            <div class="preview-header">
-                <span>Preview</span>
-                <small id="imageInfo">No image loaded</small>
-            </div>
-            <div class="tool-status" id="toolStatus" data-status-tone="idle">Ready. Load an image to begin.</div>
-            <canvas id="canvas"></canvas>
-        </section>
-
-        <button id="download" disabled>Download PNG</button>
+        <p class="tool-status" id="toolStatus" role="status">Open an image to start.</p>
+        <span class="tool-badge" id="imageInfo" hidden></span>
+      </div>
+      <div class="tool-canvas alpha-canvas" data-backdrop="checker" id="canvasWrap" hidden>
+        <canvas id="canvas" aria-label="Preview"></canvas>
+      </div>
+      <label class="tool-empty alpha-empty" id="emptyState" for="upload">
+        <i class="bi bi-transparency" aria-hidden="true"></i>
+        <strong>Drop, paste or choose an image</strong>
+        <span>It stays on your computer.</span>
+      </label>
     </main>
-    <script type="module" src="script.js?v=2"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+  </div>
+</div>
+<script type="module" src="script.js?v=3"></script>
+<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

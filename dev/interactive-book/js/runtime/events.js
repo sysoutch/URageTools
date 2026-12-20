@@ -6,7 +6,7 @@ export function registerEventModule(app) {
             const type = String(file.type || '').toLowerCase();
             return type.startsWith('image/') || type.startsWith('video/');
         });
-        if (files.length === 0) return app.setStatus('Choose an image, GIF, or video file first.');
+        if (files.length === 0) return app.setStatus('Only pictures, GIFs and videos can be pages.', 'error');
         const nextPages = files.map(file => {
             const objectUrl = URL.createObjectURL(file);
             state.objectUrls.add(objectUrl);
@@ -29,7 +29,7 @@ export function registerEventModule(app) {
             insertAt = Number.isInteger(options.insertAction.insertAt) ? options.insertAction.insertAt : null;
         }
         app.addDynamicPages(nextPages, Number.isInteger(insertAt) ? { insertAt } : undefined);
-        app.setStatus(`Added ${nextPages.length} uploaded image page${nextPages.length === 1 ? '' : 's'} to the book.`);
+        app.setStatus(`Added ${nextPages.length} page${nextPages.length === 1 ? '' : 's'}.`, 'success');
     }
 
     function updateClosedBookHover(event) {
@@ -69,6 +69,39 @@ export function registerEventModule(app) {
             void addUploadedFiles(event.target.files);
             event.target.value = '';
         });
+        // Files can be dropped anywhere in the tool.
+        const hasFiles = event => event.dataTransfer?.types.includes('Files');
+        document.addEventListener('dragover', event => {
+            if (!hasFiles(event)) return;
+            event.preventDefault();
+            els.pageDrop?.classList.add('dragging');
+        });
+        document.addEventListener('dragleave', event => {
+            if (!event.relatedTarget) els.pageDrop?.classList.remove('dragging');
+        });
+        document.addEventListener('drop', event => {
+            els.pageDrop?.classList.remove('dragging');
+            if (!hasFiles(event)) return;
+            event.preventDefault();
+            void addUploadedFiles(event.dataTransfer.files);
+        });
+        document.querySelector('label[for="context-file-upload"]')?.addEventListener('click', () => { state.pendingUploadAction = null; });
+        [els.pageContextMenu, els.mediaContextMenu].forEach(menu => menu?.addEventListener('keydown', event => {
+            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+            event.preventDefault();
+            event.stopPropagation();
+            const items = [...menu.querySelectorAll('button:not(:disabled)')];
+            const step = event.key === 'ArrowDown' ? 1 : items.length - 1;
+            items[(items.indexOf(document.activeElement) + step) % items.length]?.focus();
+        }));
+        els.previousPageButton?.addEventListener('click', () => app.queuePageFlip(-1));
+        els.nextPageButton?.addEventListener('click', () => app.queuePageFlip(1));
+        // Zoomed in, the part under the mouse stays in view.
+        els.bookStage?.addEventListener('pointermove', event => {
+            if (state.zoomLevel <= 1 || state.isDragging) return;
+            const box = els.bookStage.getBoundingClientRect();
+            els.canvas.style.transformOrigin = `${(event.clientX - box.left) / box.width * 100}% ${(event.clientY - box.top) / box.height * 100}%`;
+        });
         els.contextFileUpload?.addEventListener('change', event => {
             void addUploadedFiles(event.target.files, { insertAction: state.pendingUploadAction });
             state.pendingUploadAction = null;
@@ -81,8 +114,7 @@ export function registerEventModule(app) {
             state.isPreparingFlip = false;
             state.preparingFlipDirection = 0;
             state.queuedPageFlips = [];
-            app.render();
-            app.setStatus('Book view reset to the beginning.');
+            void app.initBook();
         });
         els.clearAddedPagesButton?.addEventListener('click', () => {
             state.dynamicPages.forEach(page => {
@@ -96,7 +128,7 @@ export function registerEventModule(app) {
             state.currentPage = 0;
             void app.initBook();
             app.scheduleBookStateSave();
-            app.setStatus('Cleared all custom image pages from the book.');
+            app.setStatus('Removed all added pages.');
         });
         els.openMediaTrayButton?.addEventListener('click', () => app.setMediaTrayOpen(true));
         els.mediaTrayTabs.forEach(button => {
@@ -155,7 +187,7 @@ export function registerEventModule(app) {
             state.prerenderedPages = [];
             state.prerenderedPageKeys = [];
             app.scheduleBookStateSave();
-            app.setStatus(`Page background set to ${val}.`);
+            app.setStatus('Page color changed.');
             app.scheduleInitBook(50);
         });
         els.zoomInButton?.addEventListener('click', () => app.adjustZoom(0.15));
@@ -196,19 +228,22 @@ export function registerEventModule(app) {
         }, true);
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape') {
+                const menuOpen = [els.pageContextMenu, els.mediaContextMenu].some(menu => menu && !menu.hidden);
                 app.closeContextMenus();
-                app.setMediaTrayOpen(false);
+                if (!menuOpen) app.setMediaTrayOpen(false);
                 return;
             }
             const tag = event.target?.tagName;
-            if (tag === 'INPUT' || tag === 'TEXTAREA' || event.target.isContentEditable) return;
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || event.target.isContentEditable || document.querySelector('dialog[open]')) return;
+            if (event.key === ' ' && event.target.closest?.('button, summary, label')) return;
+            if ((event.ctrlKey || event.metaKey || event.altKey) && event.key.toLowerCase() !== 's') return;
             const pagesData = state.pagesData?.length ? state.pagesData : app.buildPagesData();
             switch (event.key.toLowerCase()) {
                 case 'arrowleft':
-                    void app.beginPageFlip(-1);
+                    app.queuePageFlip(-1);
                     break;
                 case 'arrowright':
-                    void app.beginPageFlip(1);
+                    app.queuePageFlip(1);
                     break;
                 case 'home':
                     event.preventDefault();
@@ -220,7 +255,7 @@ export function registerEventModule(app) {
                     break;
                 case ' ':
                     event.preventDefault();
-                    void app.beginPageFlip(1);
+                    app.queuePageFlip(1);
                     break;
                 case 'z':
                     app.adjustZoom(event.shiftKey ? -0.15 : 0.15);
@@ -375,7 +410,7 @@ export function registerEventModule(app) {
                     app.startDragReleaseFlip(releaseDirection, releaseProgress);
                 } else {
                     app.requestBookRender();
-                    app.setStatus('Drag cancelled.');
+                    app.setStatus('Page not turned.');
                 }
             } else if (!wasDragging && !state.isAnimating && !state.isPreparingFlip && state.mouseHoldStartTime) {
                 const pagesData = app.buildPagesData();

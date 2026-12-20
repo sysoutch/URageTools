@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="style.css">
 <title>Meta Og Tag Generator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/meta-og-tag-generator/">
 <meta name="description" content="This tool generates Open Graph (OG) tags for web pages to improve social media sharing. It helps create rich previews when links are shared on platforms like Facebook, Twitter, and LinkedIn.">
@@ -22,52 +22,72 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/meta-og-tag-generator/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Meta Tag Generator</h1>
+        <p>Fill in your page's details, check how a shared link looks and copy the tags.</p>
+      </div>
+    </header>
+    <main class="og-layout">
+      <section class="tool-panel og-form" aria-labelledby="formTitle" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Meta Controls">
+        <h2 id="formTitle">Your page</h2>
+        <label class="tool-field" for="metaTitle">
+          <span>Page title <output id="titleCount"></output></span>
+          <input type="text" id="metaTitle" placeholder="URage Tools | Pro web utilities">
+        </label>
+        <label class="tool-field" for="metaDesc">
+          <span>Description <output id="descCount"></output></span>
+          <textarea id="metaDesc" rows="4" placeholder="One or two sentences about the page"></textarea>
+        </label>
+        <label class="tool-field" for="metaUrl">
+          <span>Page address</span>
+          <input type="url" id="metaUrl" placeholder="https://urage.net/tools" aria-describedby="urlError">
+          <small class="tool-status" id="urlError" data-tone="error" hidden></small>
+        </label>
+        <label class="tool-field" for="metaImg">
+          <span>Image address</span>
+          <input type="url" id="metaImg" placeholder="https://urage.net/og-image.png" aria-describedby="imgError">
+          <small class="tool-hint">1200 × 630 px works on every site.</small>
+          <small class="tool-status" id="imgError" data-tone="error" hidden></small>
+        </label>
+      </section>
 
-<div class="container">
-    <div class="input-section" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Meta Controls">
-        <h3>SEO Configurator</h3>
-        <div class="control-group">
-            <label>Page Title</label>
-            <input type="text" id="metaTitle" placeholder="e.g. URage Tools | Pro Web Utilities" oninput="updateMeta()">
-        </div>
-        <div class="control-group">
-            <label>Description</label>
-            <textarea id="metaDesc" placeholder="Describe your page for search engines and social media..." oninput="updateMeta()"></textarea>
-        </div>
-        <div class="control-group">
-            <label>Canonical URL</label>
-            <input type="text" id="metaUrl" placeholder="https://urage.net/tools" oninput="updateMeta()">
-        </div>
-        <div class="control-group">
-            <label>OG Image URL (Thumbnail)</label>
-            <input type="text" id="metaImg" placeholder="https://urage.net/og-image.png" oninput="updateMeta()">
-        </div>
-    </div>
-
-    <div class="preview-section">
-        <h3>Live Embed Preview</h3>
-        
-        
-        <div class="social-card">
-            <div class="card-site-name">Website Preview</div>
-            <div class="card-title" id="previewTitle">Page Title Goes Here</div>
-            <div class="card-desc" id="previewDesc">Your site description will appear here when you share your link on Discord, Slack, or Facebook. Make it catchy!</div>
-            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='315' viewBox='0 0 600 315'%3E%3Crect width='600' height='315' fill='%23202225'/%3E%3Ctext x='300' y='160' text-anchor='middle' fill='%235865f2' font-family='sans-serif' font-size='28'%3EOG Image Preview%3C/text%3E%3C/svg%3E" id="previewImg" class="card-image">
-        </div>
-
-        <div class="code-container">
-            <div class="code-header">
-                <span style="font-size: 12px; font-weight: bold;">HTML META TAGS</span>
-                <button id="copyBtn" onclick="copyCode()">Copy Code</button>
+      <section class="tool-panel og-preview" aria-labelledby="previewHeading">
+        <h2 id="previewHeading">Preview</h2>
+        <div class="og-sample">
+          <h3>Shared link</h3>
+          <div class="social-card">
+            <div class="card-site-name" data-preview-host>yoursite.com</div>
+            <div class="card-title" id="previewTitle"></div>
+            <div class="card-desc" id="previewDesc"></div>
+            <div class="og-image">
+              <div class="tool-empty" id="previewImgEmpty"><i class="bi bi-image" aria-hidden="true"></i><span>Your image shows here</span></div>
+              <img id="previewImg" class="card-image" alt="Share image" hidden>
             </div>
-            <pre id="metaOutput"></pre>
+          </div>
         </div>
-    </div>
-</div>
+        <div class="og-sample">
+          <h3>Search result</h3>
+          <div class="og-search">
+            <div class="card-site-name" data-preview-host>yoursite.com</div>
+            <div class="og-search-title" data-preview-title></div>
+            <div class="card-desc" data-preview-desc></div>
+          </div>
+        </div>
+      </section>
 
-<script src="script.js?v=2"></script>
+      <section class="tool-panel og-code" aria-labelledby="codeTitle">
+        <div class="tool-panel-head">
+          <h2 id="codeTitle">HTML tags</h2>
+          <button class="primary" id="copyBtn" type="button" disabled><i class="bi bi-copy" aria-hidden="true"></i><span>Copy tags</span></button>
+        </div>
+        <p class="tool-status" id="metaStatus" role="status"></p>
+        <pre class="tool-code tool-fill" id="metaOutput" tabindex="0" aria-label="Generated tags"></pre>
+      </section>
+    </main>
+  </div>
+  <script src="script.js?v=3"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
-
 </body>
 </html>

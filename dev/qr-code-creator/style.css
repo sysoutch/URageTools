@@ -1,0 +1,16 @@
+/* Layout and controls come from shared/css/tool-ui.css. */
+.tool-side-foot > button { flex: 1 1 auto; padding-inline: 10px; }
+#qr-input { min-height: 84px; }
+.tool-section .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tool-grid .tool-switch { min-height: var(--ui-control); font-size: 13px; font-weight: 500; }
+.tool-field input[type="range"] { height: var(--ui-control); }
+.tool-field:has(input:disabled) { opacity: .55; }
+.tool-field:has(input:disabled) input { opacity: 1; }
+.qr-thumb { width: 32px; height: 32px; object-fit: contain; border-radius: 5px; }
+#upload-zone { grid-template-columns: auto minmax(0, auto); }
+#file-name-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-remove { justify-self: start; }
+#qr-preview { overflow: hidden; container-type: size; }
+#qr-preview canvas { width: min(100cqw, 100cqh, 860px); height: auto; border-radius: 6px; box-shadow: 0 0 0 1px var(--ui-line); }
+.qr-message { min-height: 40px; padding: 8px var(--ui-gap); border-top: 1px solid var(--ui-line); text-align: center; }
+.qr-message[data-tone="warning"] { color: var(--ui-warning); }

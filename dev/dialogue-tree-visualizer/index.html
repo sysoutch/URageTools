@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css">
 <title>Dialogue Tree Visualizer | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/dialogue-tree-visualizer/">
 <meta name="description" content="This tool helps visualize dialogue trees for games, interactive stories, or any application that requires branching narrative structures. It allows you to create, edit, and visualize complex dialogue systems.">
@@ -22,36 +22,72 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/dialogue-tree-visualizer/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Dialogue Tree Visualizer</h1>
+        <p>Write branching conversations as connected lines and choices, then export them for your game.</p>
+      </div>
+    </header>
 
-<div class="app-wrapper">
-    <aside id="sidebar">
-        <div class="sidebar-header">VARIABLE MANAGER</div>
-        <div class="var-list" id="varList">
+    <div class="tool-editor">
+      <aside class="tool-side" id="sidebar" aria-label="Story settings">
+        <div class="tool-side-scroll">
+          <section class="tool-section" aria-labelledby="varTitle">
+            <div class="tool-panel-head">
+              <h2 id="varTitle">Variables</h2>
+              <button id="addVariable" class="small" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add</button>
             </div>
-        <div style="padding:15px; border-top: 1px solid #333;">
-            <button onclick="addVariable()" style="width:100%">+ Add Variable</button>
+            <p class="tool-hint">Names your lines can check or change, for example gold &gt; 10.</p>
+            <div class="var-list" id="varList"></div>
+          </section>
+          <section class="tool-section" aria-labelledby="castTitle">
+            <div class="tool-panel-head">
+              <h2 id="castTitle">Characters</h2>
+              <button id="addCharacter" class="small" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add</button>
+            </div>
+            <div class="var-list" id="castList"></div>
+          </section>
+          <details class="tool-section">
+            <summary>How it works</summary>
+            <ul class="tool-fields tree-help">
+              <li>Drag from the dot on the right of a line to another line to connect them.</li>
+              <li>Click a connection, then the cross on it, to remove it.</li>
+              <li>Drag the background to move around, turn the mouse wheel to zoom.</li>
+              <li>A choice is something the player picks. It has a dashed edge.</li>
+            </ul>
+          </details>
         </div>
-    </aside>
+        <div class="tool-side-foot">
+          <label class="btn" for="openFile"><input id="openFile" type="file" class="visually-hidden" accept=".json,application/json"><i class="bi bi-folder2-open" aria-hidden="true"></i>Open</label>
+          <button id="exportData" class="primary" type="button"><i class="bi bi-download" aria-hidden="true"></i>Export JSON</button>
+        </div>
+      </aside>
 
-    <main id="main">
-        <header>
-            <div><strong>URAGE</strong> ENGINE <span id="zoomDisplay" style="margin-left:15px; color:#666; font-size:12px;">100%</span></div>
-            <div style="display: flex; gap: 10px;">
-                <button class="btn-add" onclick="addNode()">+ NEW NODE</button>
-                <button class="btn-export" onclick="exportData()">EXPORT ENGINE DATA</button>
-            </div>
-        </header>
-
+      <main class="tool-stage" id="main" aria-label="Dialogue tree">
+        <div class="tool-stage-bar">
+          <button id="addNode" class="small" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add line</button>
+          <p id="status" class="tool-status" role="status" aria-live="polite"></p>
+          <button id="undo" class="small" type="button" hidden><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Undo</button>
+          <div class="tree-zoom" role="group" aria-label="Zoom">
+            <button id="zoomOut" class="small icon ghost" type="button" aria-label="Zoom out" title="Zoom out"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+            <output id="zoomDisplay">100%</output>
+            <button id="zoomIn" class="small icon ghost" type="button" aria-label="Zoom in" title="Zoom in"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+            <button id="zoomFit" class="small ghost" type="button" title="Show the whole tree" aria-label="Show the whole tree"><i class="bi bi-arrows-angle-contract" aria-hidden="true"></i><span class="wide-only">Show all</span></button>
+          </div>
+        </div>
         <div id="viewport">
-            <div id="canvas-content">
-                <svg id="svg-layer"></svg>
-            </div>
+          <div id="canvas-content">
+            <svg id="svg-layer" aria-hidden="true"></svg>
+          </div>
+          <div id="emptyTree" class="tool-empty" hidden><i class="bi bi-chat-square-text" aria-hidden="true"></i><strong>No lines yet</strong><span>Press Add line to write the first one, or open an exported JSON file.</span></div>
         </div>
-    </main>
-</div>
+      </main>
+    </div>
+  </div>
+  <datalist id="varNames"></datalist>
 
-<script src="script.js"></script>
+  <script src="script.js"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
 </body>
 </html>

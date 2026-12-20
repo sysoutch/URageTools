@@ -10,6 +10,8 @@
 .backdrop-dark { background: #111; }
 .backdrop-light { background: #f4f1ea; }
 .backdrop-accent { background: var(--ui-accent); }
+/* A fixed row, so a tall picture shrinks to the space on phones. */
+#canvasWrap { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .tool-canvas.dragging { outline: 2px dashed var(--ui-accent); outline-offset: -8px; }
 #preview { cursor: crosshair; }
 

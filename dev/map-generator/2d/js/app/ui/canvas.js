@@ -1,31 +1,60 @@
 var canvasPreviewZoom = 1;
+    var canvasPreviewFit = true;
+
+    function getFitZoom() {
+      var wrap = document.getElementById("canvasScrollWrap");
+      var width = Number(canvas.dataset.baseWidth || canvas.width);
+      var height = Number(canvas.dataset.baseHeight || canvas.height);
+      if (!wrap || !wrap.clientWidth || !wrap.clientHeight) {
+        return 1;
+      }
+      var style = getComputedStyle(wrap);
+      var padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      var padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      return Math.max(0.02, Math.min(4, (wrap.clientWidth - padX) / width, (wrap.clientHeight - padY) / height));
+    }
 
     function setCanvasStyleSize(width, height) {
       canvas.dataset.baseWidth = width;
       canvas.dataset.baseHeight = height;
-      canvas.style.width = Math.max(1, Math.round(width * canvasPreviewZoom)) + "px";
-      canvas.style.height = Math.max(1, Math.round(height * canvasPreviewZoom)) + "px";
+      if (canvasPreviewFit) {
+        canvasPreviewZoom = getFitZoom();
+      }
+      canvas.style.width = Math.max(1, Math.floor(width * canvasPreviewZoom)) + "px";
+      canvas.style.height = Math.max(1, Math.floor(height * canvasPreviewZoom)) + "px";
+      updateZoomControls();
+    }
+
+    function updateZoomControls() {
+      var wrap = document.getElementById("canvasScrollWrap");
+      document.getElementById("zoomValue").textContent = Math.round(canvasPreviewZoom * 100) + "%";
+      document.getElementById("fitButton").setAttribute("aria-pressed", String(canvasPreviewFit));
+      document.getElementById("panButtons").hidden = wrap.scrollWidth <= wrap.clientWidth + 1;
+      wrap.classList.toggle("can-pan", wrap.scrollWidth > wrap.clientWidth + 1 || wrap.scrollHeight > wrap.clientHeight + 1);
+    }
+
+    function fitCanvasPreview() {
+      canvasPreviewFit = true;
+      setCanvasStyleSize(Number(canvas.dataset.baseWidth || canvas.width), Number(canvas.dataset.baseHeight || canvas.height));
+    }
+
+    function zoomCanvasPreview(factor) {
+      var rect = document.getElementById("canvasScrollWrap").getBoundingClientRect();
+      applyCanvasPreviewZoom(canvasPreviewZoom * factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
     }
 
     function applyCanvasPreviewZoom(newZoom, focusX, focusY) {
       var wrap = document.getElementById("canvasScrollWrap");
-      var oldZoom = canvasPreviewZoom;
-      canvasPreviewZoom = Math.min(4, Math.max(0.25, newZoom));
-
-      var baseWidth = Number(canvas.dataset.baseWidth || canvas.width || canvasBaseWidth);
-      var baseHeight = Number(canvas.dataset.baseHeight || canvas.height || canvasBaseHeight);
-
+      var before = canvas.getBoundingClientRect();
+      canvasPreviewFit = false;
+      canvasPreviewZoom = Math.min(4, Math.max(0.1, newZoom));
+      setCanvasStyleSize(Number(canvas.dataset.baseWidth || canvas.width), Number(canvas.dataset.baseHeight || canvas.height));
       if (wrap && focusX !== undefined && focusY !== undefined) {
-        var rect = wrap.getBoundingClientRect();
-        var beforeX = (wrap.scrollLeft + focusX - rect.left) / oldZoom;
-        var beforeY = (wrap.scrollTop + focusY - rect.top) / oldZoom;
-        setCanvasStyleSize(baseWidth, baseHeight);
-        wrap.scrollLeft = beforeX * canvasPreviewZoom - (focusX - rect.left);
-        wrap.scrollTop = beforeY * canvasPreviewZoom - (focusY - rect.top);
-        return;
+        // Keep the point under the pointer where it is.
+        var after = canvas.getBoundingClientRect();
+        wrap.scrollLeft += after.left + (focusX - before.left) / before.width * after.width - focusX;
+        wrap.scrollTop += after.top + (focusY - before.top) / before.height * after.height - focusY;
       }
-
-      setCanvasStyleSize(baseWidth, baseHeight);
     }
 
     function setCanvasScale() {
@@ -71,7 +100,7 @@ var canvasPreviewZoom = 1;
       if (!wrap) {
         return;
       }
-      wrap.scrollTo({ left: Math.max(0, (wrap.scrollWidth - wrap.clientWidth) / 2), behavior: "smooth" });
+      wrap.scrollTo({ left: Math.max(0, (wrap.scrollWidth - wrap.clientWidth) / 2), top: Math.max(0, (wrap.scrollHeight - wrap.clientHeight) / 2), behavior: "smooth" });
     }
 
     function setupCanvasDragPan() {
@@ -143,15 +172,30 @@ var canvasPreviewZoom = 1;
 
       wrap.addEventListener("wheel", function(e) {
         if (e.ctrlKey || e.metaKey) {
-          var zoomStep = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-          applyCanvasPreviewZoom(canvasPreviewZoom * zoomStep, e.clientX, e.clientY);
+          applyCanvasPreviewZoom(canvasPreviewZoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY);
           e.preventDefault();
           return;
         }
 
-        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        // A wide map scrolls sideways with a normal wheel, unless it also scrolls up and down.
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && wrap.scrollHeight <= wrap.clientHeight + 1 && wrap.scrollWidth > wrap.clientWidth + 1) {
           wrap.scrollLeft += e.deltaY;
           e.preventDefault();
         }
       }, { passive: false });
+
+      new ResizeObserver(function() {
+        if (canvasPreviewFit) {
+          fitCanvasPreview();
+        } else {
+          updateZoomControls();
+        }
+      }).observe(wrap);
+    }
+
+    window.__urageMapGeneratorBecameVisible = fitCanvasIfNeeded;
+    function fitCanvasIfNeeded() {
+      if (canvasPreviewFit) {
+        fitCanvasPreview();
+      }
     }

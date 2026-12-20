@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-<script src="../../shared/dashboard-theme.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-
-<link rel="stylesheet" href="style.css">
+    <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <title>Sprite Animator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/sprite-animator/">
 <meta name="description" content="Animate a single sprite with procedural idle and jump motions in your browser.">
@@ -22,66 +22,96 @@
 <meta name="twitter:image" content="https://urage.net/tools/shared/tool-cover.png">
 </head>
 <body data-dashboard-theme="fire">
-<div class="app">
-<aside>
-  <h1>Sprite Animator</h1>
-  <p>Upload one sprite, then fake an idle or jump animation using clean canvas transforms.</p>
-
-  <label>Sprite image</label>
-  <input id="file" type="file" accept="image/png,image/webp,image/gif,image/jpeg">
-
-  <div class="group">
-    <label>Animation</label>
-    <select id="mode">
-      <option value="idle">Idle</option>
-      <option value="jump">Jump</option>
-    </select>
-
-
-    <label>Frames</label>
-    <div class="row"><input id="frames" type="range" min="4" max="24" value="8"><input id="framesN" type="number" min="4" max="24" value="8"></div>
-
-    <label>FPS</label>
-    <div class="row"><input id="fps" type="range" min="4" max="30" value="10"><input id="fpsN" type="number" min="4" max="30" value="10"></div>
-  </div>
-
-  <div class="group">
-    <label>Motion amount</label>
-    <div class="row"><input id="motion" type="range" min="0" max="40" value="12"><input id="motionN" type="number" min="0" max="40" value="12"></div>
-
-    <label>Squash / stretch</label>
-    <div class="row"><input id="squash" type="range" min="0" max="30" value="8"><input id="squashN" type="number" min="0" max="30" value="8"></div>
-
-    <label>Lean / rotation</label>
-    <div class="row"><input id="lean" type="range" min="0" max="20" value="3"><input id="leanN" type="number" min="0" max="20" value="3"></div>
-  </div>
-
-  <div class="group">
-    <label><input id="shadow" type="checkbox" checked style="width:auto"> Ground shadow</label>
-    <label><input id="checker" type="checkbox" checked style="width:auto"> Transparency checkerboard</label>
-    <label><input id="pixelArt" type="checkbox" style="width:auto"> Pixel art (redrawn)</label>
-    <div class="small">When enabled, both Idle and Jump redraw source pixels on a sharp, integer-aligned grid in the preview and PNG export.</div>
-
-    <label>Sheet layout</label>
-    <select id="layout">
-      <option value="grid">Grid</option>
-      <option value="row">Sideways</option>
-    </select>
-    <div class="buttons">
-      <button id="play" class="primary">Pause</button>
-      <button id="reset">Reset</button>
+<div class="tool-app">
+  <header class="tool-head">
+    <div class="tool-title">
+      <h1>Sprite Animator</h1>
+      <p>Turn one sprite into an idle or jump animation and export it as a sprite sheet.</p>
     </div>
-    <div class="buttons">
-      <button id="export">Export PNG sheet</button>
-      <button id="downloadHtml">Save tool</button>
-    </div>
-    <div class="small">Export layout follows the Sheet layout select: Grid = cells filled left to right, top to bottom (default); Sideways = one horizontal row.</div>
-  </div>
-</aside>
+  </header>
+  <div class="tool-editor">
+    <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Sprite Animator">
+      <div class="tool-side-scroll">
+        <section class="tool-section">
+          <label class="tool-drop compact" for="file">
+            <input id="file" class="visually-hidden" type="file" accept="image/png,image/webp,image/gif,image/jpeg">
+            <i class="bi bi-image" aria-hidden="true"></i>
+            <strong id="fileLabel">Open a sprite</strong>
+          </label>
+        </section>
 
-<main>
-  <div class="stage"><canvas id="canvas" width="900" height="562"></canvas></div>
-</main>
+        <section class="tool-section" aria-labelledby="animationTitle">
+          <h2 id="animationTitle">Animation</h2>
+          <label class="tool-field" for="mode"><span>Type</span>
+            <select id="mode">
+              <option value="idle">Idle</option>
+              <option value="jump">Jump</option>
+            </select>
+          </label>
+          <div class="tool-field"><label for="frames">Frames</label>
+            <div class="spr-pair"><input id="frames" type="range" min="4" max="24" value="8"><input id="framesN" aria-label="Frames" type="number" min="4" max="24" value="8"></div>
+          </div>
+          <div class="tool-field"><label for="fps">Frames per second</label>
+            <div class="spr-pair"><input id="fps" type="range" min="4" max="30" value="10"><input id="fpsN" aria-label="Frames per second" type="number" min="4" max="30" value="10"></div>
+          </div>
+        </section>
+
+        <section class="tool-section" aria-labelledby="moveTitle">
+          <h2 id="moveTitle">Movement</h2>
+          <div class="tool-field"><label for="motion">Height</label>
+            <div class="spr-pair"><input id="motion" type="range" min="0" max="40" value="12"><input id="motionN" aria-label="Height" type="number" min="0" max="40" value="12"></div>
+          </div>
+          <div class="tool-field"><label for="squash">Squash and stretch</label>
+            <div class="spr-pair"><input id="squash" type="range" min="0" max="30" value="8"><input id="squashN" aria-label="Squash and stretch" type="number" min="0" max="30" value="8"></div>
+          </div>
+          <div class="tool-field"><label for="lean">Lean</label>
+            <div class="spr-pair"><input id="lean" type="range" min="0" max="20" value="3"><input id="leanN" aria-label="Lean" type="number" min="0" max="20" value="3"></div>
+          </div>
+        </section>
+
+        <section class="tool-section" aria-labelledby="lookTitle">
+          <h2 id="lookTitle">Sprite sheet</h2>
+          <label class="tool-field" for="layout"><span>Layout</span>
+            <select id="layout">
+              <option value="grid">Grid</option>
+              <option value="row">One row</option>
+            </select>
+          </label>
+          <div>
+            <label class="tool-check"><input id="shadow" type="checkbox" checked> Ground shadow</label>
+            <label class="tool-check" title="Redraws every frame on a sharp pixel grid"><input id="pixelArt" type="checkbox"> Keep pixel art sharp</label>
+          </div>
+        </section>
+      </div>
+      <div class="tool-side-foot">
+        <button id="downloadHtml" type="button" title="Download this tool as one HTML file that works offline">Save tool</button>
+        <button id="export" class="primary" type="button" disabled><i class="bi bi-download" aria-hidden="true"></i>Export PNG sheet</button>
+      </div>
+    </aside>
+
+    <main class="tool-stage">
+      <div class="tool-stage-bar" role="toolbar" aria-label="Preview">
+        <div class="tool-row">
+          <button id="play" class="small" type="button" aria-label="Pause" disabled><i class="bi bi-pause-fill" aria-hidden="true"></i><span class="wide-only">Pause</span></button>
+          <button id="reset" class="small" type="button" aria-label="Restart" title="Restart" disabled><i class="bi bi-skip-start-fill" aria-hidden="true"></i><span class="wide-only">Restart</span></button>
+          <div class="tool-segments" role="group" aria-label="Show">
+            <button type="button" data-view="animation" aria-pressed="true">Animation</button>
+            <button type="button" data-view="sheet" aria-pressed="false">Sheet</button>
+          </div>
+        </div>
+        <p class="tool-status" id="status" role="status" aria-live="polite">Open a sprite to start.</p>
+        <label class="tool-check" title="Checkerboard"><input id="checker" type="checkbox" aria-label="Checkerboard" checked><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><span class="wide-only">Checkerboard</span></label>
+      </div>
+      <div class="tool-canvas checkered" id="stage">
+        <canvas id="canvas" aria-label="Animation preview"></canvas>
+        <label class="tool-empty" id="empty" for="file">
+          <i class="bi bi-person-arms-up" aria-hidden="true"></i>
+          <strong>Drop, paste or choose a sprite</strong>
+          <span>PNG, WebP, GIF or JPEG. A transparent background works best.</span>
+        </label>
+      </div>
+    </main>
+  </div>
 </div>
 
 <script src="script.js"></script>

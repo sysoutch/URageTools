@@ -109,11 +109,14 @@ export async function buildZipBlob() {
 }
 
 function buildMapJsonPayload() {
+  // Every sprite image is stored once; the layers name the one they use.
+  const layers = state.spriteLayers || [];
   return {
     tool: "map-generator",
     version: 2,
     mode: "3d",
-    settings: { ...state, map: undefined },
+    settings: { ...state, map: undefined, spriteLayers: layers.map(({ src, ...layer }) => layer) },
+    sprites: Object.fromEntries(layers.map(layer => [layer.sprite, layer.src])),
     map: state.map
   };
 }

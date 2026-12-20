@@ -1,13 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-<script src="../../shared/dashboard-theme.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+    <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E🎲%3C/text%3E%3C/svg%3E">
-
-<link rel="stylesheet" href="style.css">
 <title>Pixel Poker Chip Generator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/poker-chip-generator/">
 <meta name="description" content="Procedural pixel-art poker chips with K-Means palette quantization, image color extraction, seeded reproducibility and shareable links.">
@@ -23,144 +22,129 @@
 <meta name="twitter:description" content="Procedural pixel-art poker chips with K-Means palette quantization, image color extraction, seeded reproducibility and shareable links.">
 <meta name="twitter:image" content="https://urage.net/tools/art/poker-chip-generator/thumbnail.png">
 </head>
-
 <body data-dashboard-theme="fire">
-
-<header>
-    <h1>Pixel Poker Chips</h1>
-    <p>Procedural pixel-art chips with k-means palette quantization</p>
-</header>
-
-<div class="app">
-
-    <section class="controls">
-
-        <div class="control">
-            <label>Number of Chips</label>
-            <input id="count" type="number" min="1" max="20" value="8">
+<div class="tool-app">
+    <header class="tool-head">
+        <div class="tool-title">
+            <h1>Pixel Poker Chip Generator</h1>
+            <p>Make a set of pixel-art poker chips. The same seed always gives the same set.</p>
         </div>
+    </header>
+    <div class="tool-editor">
+        <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Poker chips">
+            <div class="tool-side-scroll">
+                <section class="tool-section" aria-labelledby="setTitle">
+                    <h2 id="setTitle">Set</h2>
+                    <div class="tool-grid">
+                        <label class="tool-field" for="count"><span>Chips</span>
+                            <input id="count" type="number" min="1" max="20" value="8">
+                        </label>
+                        <label class="tool-field" for="values"><span>Values</span>
+                            <select id="values">
+                                <option value="standard">Poker</option>
+                                <option value="money">Money</option>
+                                <option value="casino">Casino</option>
+                                <option value="random">Random</option>
+                            </select>
+                        </label>
+                    </div>
+                    <label class="tool-field" for="seed"><span>Seed</span>
+                        <input id="seed" type="text" placeholder="Any word" spellcheck="false" autocomplete="off">
+                    </label>
+                </section>
 
-        <div class="control">
-            <label>Pixel Resolution</label>
-            <select id="resolution">
-                <option value="32">32 × 32</option>
-                <option value="40" selected>40 × 40</option>
-                <option value="48">48 × 48</option>
-                <option value="64">64 × 64</option>
-            </select>
-        </div>
+                <section class="tool-section" aria-labelledby="lookTitle">
+                    <h2 id="lookTitle">Look</h2>
+                    <label class="tool-field" for="style"><span>Style</span>
+                        <select id="style">
+                            <option value="random">Random</option>
+                            <option value="classic">Classic casino</option>
+                            <option value="neon">Neon</option>
+                            <option value="arcade">Retro arcade</option>
+                            <option value="royal">Royal</option>
+                            <option value="cyber">Cyberpunk</option>
+                            <option value="mono">Monochrome</option>
+                            <option value="gold">Gold</option>
+                        </select>
+                    </label>
+                    <label class="tool-field" for="pattern"><span>Pattern</span>
+                        <select id="pattern">
+                            <option value="random">Random</option>
+                            <option value="dots">Dots</option>
+                            <option value="diamonds">Diamonds</option>
+                            <option value="stars">Stars</option>
+                            <option value="bars">Bars</option>
+                            <option value="cross">Cross</option>
+                            <option value="none">None</option>
+                        </select>
+                    </label>
+                    <label class="tool-field" for="notchThickness"><span>Edge marks <output id="notchThicknessLabel">20%</output></span>
+                        <input id="notchThickness" type="range" min="0" max="100" step="5" value="20">
+                    </label>
+                </section>
 
-        <div class="control">
-            <label>Style</label>
-            <select id="style">
-                <option value="random">Completely Random</option>
-                <option value="classic">Classic Casino</option>
-                <option value="neon">Neon</option>
-                <option value="arcade">Retro Arcade</option>
-                <option value="royal">Royal</option>
-                <option value="cyber">Cyberpunk</option>
-                <option value="mono">Monochrome</option>
-                <option value="gold">Gold</option>
-            </select>
-        </div>
+                <section class="tool-section" aria-labelledby="colorTitle">
+                    <h2 id="colorTitle">Colors</h2>
+                    <label class="tool-field" for="palette"><span>Colors per chip</span>
+                        <select id="palette">
+                            <option value="off">No limit</option>
+                            <option value="4">4</option>
+                            <option value="6">6</option>
+                            <option value="8" selected>8</option>
+                            <option value="12">12</option>
+                        </select>
+                    </label>
+                    <label class="tool-drop compact" for="paletteFile">
+                        <input id="paletteFile" class="visually-hidden" type="file" accept="image/*">
+                        <i class="bi bi-palette" aria-hidden="true"></i>
+                        <strong>Take colors from an image</strong>
+                    </label>
+                    <div id="paletteBar" class="palette-bar" hidden></div>
+                </section>
 
-        <div class="control">
-            <label>Pattern</label>
-            <select id="pattern">
-                <option value="random">Random</option>
-                <option value="dots">Dots</option>
-                <option value="diamonds">Diamonds</option>
-                <option value="stars">Stars</option>
-                <option value="bars">Bars</option>
-                <option value="cross">Cross</option>
-                <option value="none">None</option>
-            </select>
-        </div>
+                <section class="tool-section" aria-labelledby="sizeTitle">
+                    <h2 id="sizeTitle">Size and sheet</h2>
+                    <div class="tool-grid">
+                        <label class="tool-field" for="resolution"><span>Chip size</span>
+                            <select id="resolution">
+                                <option value="32">32 × 32</option>
+                                <option value="40" selected>40 × 40</option>
+                                <option value="48">48 × 48</option>
+                                <option value="64">64 × 64</option>
+                            </select>
+                        </label>
+                        <label class="tool-field" for="sheetScale"><span>Sheet scale</span>
+                            <select id="sheetScale">
+                                <option value="1" selected>1×</option>
+                                <option value="2">2×</option>
+                                <option value="4">4×</option>
+                                <option value="8">8×</option>
+                            </select>
+                        </label>
+                    </div>
+                    <label class="tool-check"><input id="transparentSheet" type="checkbox"> Transparent sheet background</label>
+                </section>
+            </div>
+            <div class="tool-side-foot">
+                <button type="button" onclick="copyShareLink()" title="Copy a link that opens this set"><i class="bi bi-link-45deg" aria-hidden="true"></i>Copy link</button>
+                <button class="primary" type="button" onclick="downloadSheet()"><i class="bi bi-download" aria-hidden="true"></i>Download sheet</button>
+            </div>
+        </aside>
 
-        <div class="control">
-            <label for="notchThickness" id="notchThicknessLabel">Notch Thickness</label>
-            <input id="notchThickness" type="range" min="0" max="100" step="5" value="20">
-        </div>
-
-        <div class="control">
-            <label>Seed</label>
-            <input id="seed" type="text" placeholder="Random seed">
-        </div>
-
-        <div class="control">
-            <label>Chip Values</label>
-            <select id="values">
-                <option value="standard">Standard Poker</option>
-                <option value="money">Money</option>
-                <option value="casino">Casino</option>
-                <option value="random">Random Values</option>
-            </select>
-        </div>
-
-        <div class="control">
-            <label>K-Means Palette</label>
-            <select id="palette">
-                <option value="off">Off</option>
-                <option value="4">4 Colors</option>
-                <option value="6">6 Colors</option>
-                <option value="8" selected>8 Colors</option>
-                <option value="12">12 Colors</option>
-            </select>
-        </div>
-
-        <div class="control">
-            <label for="paletteFile">Image Palette (K-Means)</label>
-            <input id="paletteFile" type="file" accept="image/*">
-        </div>
-
-        <div id="paletteBar" class="palette-bar" hidden></div>
-
-        <div class="control">
-            <label>Sheet Scale</label>
-            <select id="sheetScale">
-                <option value="1" selected>1×</option>
-                <option value="2">2×</option>
-                <option value="4">4×</option>
-                <option value="8">8×</option>
-            </select>
-        </div>
-
-        <div class="control">
-            <label for="transparentSheet">Transparent Sheet BG</label>
-            <input id="transparentSheet" type="checkbox">
-        </div>
-
-        <div class="actions">
-            <button class="primary" onclick="generateAll()">🎲 Generate Chips</button>
-            <button onclick="randomSeed()">🔀 New Random Set</button>
-            <button onclick="downloadSheet()">⬇ Download PNG</button>
-            <button onclick="copyShareLink()">🔗 Copy Share Link</button>
-        </div>
-
-    </section>
-
-    <section id="chips" class="chips"></section>
-
-    <div id="status" class="status"></div>
-
-    <div class="legend">
-        <strong>Tip:</strong>
-        Change the seed to reproduce a particular set.
-        Every chip is generated procedurally, so there are thousands of possible
-        combinations of colors, patterns, markings and styles.
-        K-Means quantization snaps each render to a small flat-color palette for
-        crisp pixel-art edges — try 4 colors for a chunky retro look.
-        Every chip is shown in three views: exact top (flat, no lighting),
-        diagonal front and dead-front edge-on — download any view as PNG.
+        <main class="tool-stage">
+            <div class="tool-stage-bar">
+                <div class="tool-row">
+                    <button class="small" type="button" onclick="randomSeed()"><i class="bi bi-shuffle" aria-hidden="true"></i>New random set</button>
+                    <button class="small" id="undoRerolls" type="button" onclick="generateAll()" title="Show the chips the seed gives" disabled><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Undo rerolls</button>
+                </div>
+                <p id="status" class="tool-status" role="status"></p>
+            </div>
+            <section id="chips" class="chips" aria-label="Chips"></section>
+        </main>
     </div>
-
 </div>
 
-<div id="toast" role="status"></div>
-
 <script src="script.js"></script>
-
-
 <script src="../../shared/dashboard-tool-bridge.js"></script>
 <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 <script src="../../shared/dashboard-generic-input-receiver.js"></script>

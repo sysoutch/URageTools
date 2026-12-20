@@ -1,180 +1,47 @@
-:root {
-            --bg: #120d0d;
-            --panel: rgba(24, 14, 14, 0.92);
-            --panel-strong: rgba(18, 11, 11, 0.98);
-            --line: rgba(255, 180, 128, 0.18);
-            --accent: #ff8a4d;
-            --logic-accent: #ffd47c;
-            --text: #f6f1ee;
-            --muted: #c8b6ae;
-        }
-        body[data-dashboard-theme="water"] { --bg: #0d1522; --panel: rgba(12, 21, 37, 0.94); --panel-strong: rgba(10, 17, 29, 0.98); --line: rgba(114, 190, 255, 0.18); --accent: #59b6ff; --logic-accent: #a8e4ff; --text: #eef5ff; --muted: #a9bfd8; }
-        body[data-dashboard-theme="nature"] { --bg: #11170f; --panel: rgba(18, 24, 16, 0.94); --panel-strong: rgba(13, 19, 11, 0.98); --line: rgba(146, 213, 120, 0.18); --accent: #82cd5f; --logic-accent: #dced94; --text: #f2f8ee; --muted: #bccfaf; }
-        body[data-dashboard-theme="rock"] { --bg: #151515; --panel: rgba(24, 24, 24, 0.95); --panel-strong: rgba(16, 16, 16, 0.98); --line: rgba(196, 190, 176, 0.18); --accent: #c4ae8a; --logic-accent: #e5d5b8; --text: #f2efea; --muted: #b7aea2; }
+/* Layout and controls come from shared/css/tool-ui.css. */
+.var-list { display: grid; gap: 8px; }
+.var-item { display: grid; gap: 6px; align-items: center; grid-template-columns: minmax(0, 1fr) auto; }
+#castList .var-item { grid-template-columns: 36px minmax(0, 1fr) auto; }
+#castList input[type="color"] { padding: 2px; }
+.tree-help { margin: 0; padding-left: 18px; gap: 8px; color: var(--ui-muted); font-size: 13px; }
+.tool-side-foot > .btn { flex: 0 1 auto; }
+.tool-stage-bar .tool-status { flex: 1 1 140px; }
+.tree-zoom { display: flex; align-items: center; gap: 2px; }
+.tree-zoom output { min-width: 44px; color: var(--ui-muted); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
 
-        body {
-            font-family: 'Inter', system-ui, sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            margin: 0;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column; /* Changed to column for footer support */
-            height: 100vh;
-        }
+#viewport { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: radial-gradient(var(--ui-line) 1px, transparent 1px) 0 0 / 24px 24px; cursor: grab; touch-action: none; }
+#viewport.panning { cursor: grabbing; }
+#canvas-content { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+#svg-layer { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+#svg-layer path { fill: none; stroke-width: 3; }
+#svg-layer .hit { stroke: transparent; stroke-width: 20; pointer-events: stroke; cursor: pointer; }
+#svg-layer .picked { stroke-width: 5; }
+#emptyTree { position: absolute; inset: 0; max-width: none; margin: 0; pointer-events: none; }
+#emptyTree span { max-width: 44ch; }
+.cut-link { position: absolute; width: 30px; min-height: 30px; padding: 0; border-radius: 50%; transform: translate(-50%, -50%); z-index: 12; }
 
-        .app-wrapper {
-            display: flex;
-            flex-grow: 1;
-            overflow: hidden;
-            width: 100%;
-        }
+.node { --who: var(--ui-line-strong); position: absolute; z-index: 10; width: 280px; border: 1px solid var(--ui-line-strong); border-radius: 10px; background: var(--ui-panel); box-shadow: 0 6px 18px rgb(0 0 0 / .22); touch-action: none; }
+.node::before { content: ""; position: absolute; inset: -1px -1px auto; height: 4px; border-radius: 10px 10px 0 0; background: var(--who); }
+.node-type-choice { border-style: dashed; border-color: color-mix(in srgb, var(--ui-text) 50%, transparent); }
+.node.selected { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent), 0 6px 18px rgb(0 0 0 / .22); }
+.node.target { box-shadow: 0 0 0 3px var(--ui-accent); }
+.node-header { display: flex; align-items: center; gap: 4px; padding: 10px 6px 4px 12px; color: var(--ui-muted); font-size: 13px; cursor: move; }
+.node-header span { flex: 1; }
+.node-content { display: grid; gap: 10px; padding: 4px 12px 14px; }
+.node-who { display: grid; gap: 8px; grid-template-columns: 96px minmax(0, 1fr); }
+.node :is(select, input, textarea) { min-height: 34px; font-size: 13px; }
+.node textarea { min-height: 76px; resize: none; }
+.logic { display: grid; gap: 4px 8px; align-items: center; grid-template-columns: 34px minmax(0, 1fr); }
+.logic label { color: var(--ui-muted); font-size: 12.5px; }
+.logic-field { font-family: var(--ui-font-mono); }
 
-        /* --- Sidebar --- */
-        #sidebar {
-            width: 260px;
-            background: var(--panel);
-            border-right: 1px solid var(--line);
-            display: flex;
-            flex-direction: column;
-            z-index: 100;
-        }
+.dot { position: absolute; top: 50%; display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; background: none; transform: translateY(-50%); cursor: crosshair; touch-action: none; }
+.dot:hover { background: none; }
+.dot::after { content: ""; width: 16px; height: 16px; border: 3px solid var(--ui-panel); border-radius: 50%; background: var(--ui-muted); box-shadow: 0 0 0 1px var(--ui-line-strong); transition: transform .12s; }
+.dot:hover::after { transform: scale(1.35); }
+.out-dot { right: -18px; }
+.out-dot::after { background: var(--ui-accent); }
+.in-dot { left: -18px; }
 
-        .sidebar-header {
-            padding: 15px;
-            font-size: 14px;
-            font-weight: 800;
-            border-bottom: 1px solid var(--line);
-            background: var(--panel-strong);
-        }
-
-        .var-list { padding: 15px; flex-grow: 1; overflow-y: auto; }
-        .var-item {
-            display: flex;
-            gap: 5px;
-            margin-bottom: 8px;
-            align-items: center;
-        }
-
-        /* --- Main Area --- */
-        #main {
-            flex-grow: 1;
-            display: flex;
-            flex-direction: column;
-            position: relative;
-        }
-
-        header {
-            padding: 12px 20px;
-            background: var(--panel);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid var(--line);
-        }
-
-        #viewport {
-            flex-grow: 1;
-            overflow: hidden;
-            position: relative;
-            cursor: grab;
-            background-image: radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px);
-            background-size: 40px 40px;
-        }
-
-        #canvas-content {
-            position: absolute;
-            top: 0; left: 0;
-            transform-origin: 0 0;
-            width: 100%;
-            height: 100%;
-        }
-
-        #svg-layer {
-            position: absolute;
-            top: 0; left: 0;
-            width: 10000px; height: 10000px;
-            pointer-events: none;
-        }
-
-        /* --- Nodes --- */
-        .node {
-            position: absolute; width: 240px;
-            background: var(--panel); border: 2px solid var(--line);
-            border-radius: 6px; z-index: 10;
-            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
-            pointer-events: auto;
-        }
-
-        .node-type-choice { border-style: dashed !important; border-radius: 0px !important; }
-
-        .node-header {
-            background: rgba(255,255,255,0.03); padding: 6px 10px;
-            font-size: 10px; display: flex; justify-content: space-between;
-            align-items: center; border-bottom: 1px solid var(--line); color: var(--muted);
-        }
-
-        .node-content { padding: 10px; }
-        label { font-size: 9px; color: var(--muted); font-weight: bold; display: block; margin-top: 5px; }
-
-        select, textarea, input {
-            width: 100%; background: var(--panel-strong); border: 1px solid var(--line);
-            color: #fff; padding: 6px; border-radius: 4px;
-            font-size: 11px; margin-bottom: 4px; box-sizing: border-box;
-        }
-
-        .logic-field { border-color: var(--logic-accent); color: var(--logic-accent); }
-        textarea { height: 40px; resize: none; }
-
-        /* --- Connectors --- */
-        .dot {
-            width: 14px; height: 14px; background: #444; border-radius: 50%;
-            position: absolute; top: 50%; transform: translateY(-50%);
-            border: 3px solid var(--node-bg); cursor: crosshair;
-        }
-        .out-dot { right: -9px; background: var(--accent); }
-        .in-dot { left: -9px; }
-
-        button {
-            background: var(--panel-strong); color: white; border: 1px solid var(--line);
-            padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 11px;
-        }
-        .btn-add { background: var(--accent); border: none; font-weight: bold; }
-        .btn-export { background: var(--logic-accent); color: #151515; border: none; font-weight: bold; }
-/* Let the node editor inherit the shared dashboard theme tokens. */
-body[data-dashboard-theme] {
-    --bg: var(--tool-bg, #120d0d);
-    --panel: var(--tool-surface, rgba(24, 14, 14, .92));
-    --panel-strong: var(--tool-surface-strong, rgba(18, 11, 11, .98));
-    --line: var(--tool-line, rgba(255, 180, 128, .18));
-    --accent: var(--tool-accent, #ff8a4d);
-    --logic-accent: var(--tool-info, #ffd47c);
-    --text: var(--tool-text, #f6f1ee);
-    --muted: var(--tool-muted, #c8b6ae);
-    --node-bg: var(--panel);
-}
-
-#viewport { background-image: radial-gradient(color-mix(in srgb, var(--accent) 20%, transparent) 1px, transparent 1px); }
-select, textarea, input, button { color: var(--text); }
-.btn-add { color: var(--tool-on-accent, white); }
-
-@media (min-width: 1280px) {
-    #sidebar { width: 300px; }
-    .node { width: 280px; }
-}
-
-@media (max-width: 760px) {
-    body { height: auto; min-height: 100vh; overflow: auto; }
-    .app-wrapper { display: block; overflow: visible; }
-    #sidebar { width: 100%; max-height: 196px; border-right: 0; border-bottom: 1px solid var(--line); }
-    .sidebar-header { padding: 12px 16px; }
-    .var-list { display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px; }
-    .var-item { flex: 0 0 180px; margin: 0; }
-    #sidebar > div[style] { padding: 10px 16px !important; }
-    #main { min-height: 68vh; }
-    header { align-items: stretch; flex-direction: column; gap: 10px; padding: 12px 16px; }
-    header > div:last-child { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
-    header button { min-height: 42px; }
-    #viewport { min-height: 62vh; }
-    .node { width: min(72vw, 250px); }
-}
+@media (max-width: 859.98px) { .tool-editor > .tool-stage { position: relative; height: 72vh; height: 72dvh; } }
+@media (max-width: 520px) { .tool-stage-bar .tool-status { order: 3; flex-basis: 70%; } .tool-stage-bar .tool-status:empty { display: none; } }

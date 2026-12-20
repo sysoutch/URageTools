@@ -8,8 +8,10 @@ function projectSnapshot() {
   return clone({ patterns: state.patterns, activePattern: state.activePattern, chainMode: state.chainMode, memory: state.memory });
 }
 
-function projectStatus(message) {
-  document.getElementById('projectStatus').textContent = message;
+function projectStatus(message, tone = '') {
+  const status = document.getElementById('projectStatus');
+  status.textContent = status.title = message;
+  status.dataset.tone = tone;
 }
 
 function updateHistoryControls() {
@@ -120,6 +122,7 @@ function normalizeProject(input) {
 function projectText() { return JSON.stringify(projectSnapshot(), null, 2); }
 
 function applyProjectText(text) {
+  if (!text.trim()) { projectStatus('Paste a project into the text box first', 'error'); return; }
   try {
     if (text.length > MAX_PROJECT_BYTES) throw new Error('Project is too large');
     const project = normalizeProject(JSON.parse(text));
@@ -127,7 +130,7 @@ function applyProjectText(text) {
     restoreProject(project);
     projectStatus(saveAllLocal() ? 'Project opened' : 'Project opened · browser storage unavailable');
   } catch (error) {
-    projectStatus('Could not open project · choose a valid Beat Maker JSON file');
+    projectStatus('Could not open project · choose a valid Beat Maker JSON file', 'error');
   }
 }
 
@@ -151,18 +154,31 @@ function initProjectControls() {
     projectStatus('Project downloaded');
   });
   const fileInput = document.getElementById('projectFile');
-  document.getElementById('openProjectBtn').addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files[0];
-    fileInput.value = '';
+  const openFile = async (file) => {
     if (!file) return;
     try {
       if (file.size > MAX_PROJECT_BYTES) throw new Error('Project is too large');
       applyProjectText(await file.text());
     } catch (error) {
-      projectStatus('Could not read the project file');
+      projectStatus('Could not read the project file', 'error');
     }
+  };
+  const openButton = document.getElementById('openProjectBtn');
+  openButton.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    openFile(file);
   });
+  // A dropped file opens wherever it lands, instead of the browser leaving the tool for it.
+  for (const type of ['dragover', 'dragleave', 'drop']) {
+    window.addEventListener(type, event => {
+      if (!event.dataTransfer?.types.includes('Files')) return;
+      event.preventDefault();
+      openButton.classList.toggle('dragging', type === 'dragover');
+      if (type === 'drop') openFile(event.dataTransfer.files[0]);
+    });
+  }
   const wavButton = document.getElementById('wavBtn');
   const wavLoops = document.getElementById('wavLoops');
   wavButton.addEventListener('click', async () => {
@@ -172,9 +188,9 @@ function initProjectControls() {
     projectStatus('Rendering WAV…');
     try {
       downloadBeatFile(await renderBeatWav(projectSnapshot(), loops), 'beat-maker-loop.wav');
-      projectStatus('WAV downloaded');
+      projectStatus('WAV downloaded', 'success');
     } catch (error) {
-      projectStatus('Could not render WAV · ' + error.message);
+      projectStatus('Could not render WAV · ' + error.message, 'error');
     } finally {
       wavButton.disabled = false;
       wavButton.removeAttribute('aria-busy');

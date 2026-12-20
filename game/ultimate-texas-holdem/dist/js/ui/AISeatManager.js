@@ -53,7 +53,7 @@ export class AISeatManager {
       }
       seat.cards = [...(player.hand || [])];
       seat.reveal = false;
-      seat.action = 'In hand';
+      seat.action = 'Playing';
       seat.handName = '';
       this.#renderSeat(seat);
     });
@@ -65,12 +65,12 @@ export class AISeatManager {
       return;
     }
 
-    seat.action = amount > 0 ? `${action} $${amount}` : action;
+    seat.action = amount > 0 ? `${action}, $${amount.toLocaleString()}` : action;
     this.#renderSeat(seat);
     const timer = window.setTimeout(() => {
       this.#timers.delete(timer);
-      if (seat.player) {
-        seat.action = 'In hand';
+      if (seat.player && !seat.reveal) {
+        seat.action = 'Playing';
         this.#renderSeat(seat);
       }
     }, 2800);
@@ -80,7 +80,7 @@ export class AISeatManager {
   revealHands() {
     this.#playerSeats.forEach((seat) => {
       seat.reveal = true;
-      seat.action = seat.action === 'Fold' ? 'Folded' : 'Showdown';
+      seat.action = seat.action === 'Fold' ? 'Folded' : '';
       this.#renderSeat(seat);
     });
   }
@@ -132,7 +132,7 @@ export class AISeatManager {
       <div class="ai-seat__avatar ai-seat__avatar--${player.tone}" aria-hidden="true">${this.#initials(player.name)}</div>
       <div class="ai-seat__meta">
         <span class="ai-seat__name">${player.name}</span>
-        <span class="ai-seat__buy-in">${seat.handName || `stack $${player.bankroll}`}</span>
+        <span class="ai-seat__buy-in">${seat.handName || `$${player.bankroll.toLocaleString()}`}</span>
       </div>
       <div class="ai-seat__cards" aria-label="${player.name}'s cards">
         ${seat.cards.map((card) => this.#cardMarkup(card, seat.reveal)).join('')}

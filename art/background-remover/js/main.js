@@ -1,4 +1,4 @@
-// Background Remover: the page. Loading, picking colours, preview, export
+// Background Remover: the page. Loading, picking colors, preview, export
 // and the URage dashboard hooks. The cut-out itself is in keyer.js.
 
 import { keyImage, suggestKeyColors, opaqueBounds } from './keyer.js';
@@ -30,7 +30,7 @@ const MAX_COLORS = 6;
 const state = {
     source: null,      // ImageData of the original
     result: null,      // ImageData after keying
-    colors: [],        // key colours as [r, g, b]
+    colors: [],        // key colors as [r, g, b]
     fileName: 'image',
     pending: false,
     comparing: false,
@@ -63,12 +63,12 @@ async function loadImageFromBlob(blob, name) {
     state.fileName = String(name || 'image').replace(/\.[a-z0-9]+$/i, '') || 'image';
     els.canvas.width = scratch.width;
     els.canvas.height = scratch.height;
-    // Start with the colours along the edges: right for most plain backgrounds.
+    // Start with the colors along the edges: right for most plain backgrounds.
     state.colors = suggestKeyColors(state.source);
     setLoaded(true);
     renderSwatches();
     scheduleRender();
-    setStatus(`${scratch.width} × ${scratch.height} px. Picked ${state.colors.length} colour${state.colors.length === 1 ? '' : 's'} from the edges; click the image to add more.`);
+    setStatus(`${scratch.width} × ${scratch.height} px. Picked ${state.colors.length} color${state.colors.length === 1 ? '' : 's'} from the edges; click the image to add more.`);
 }
 
 async function loadFile(file) {
@@ -83,7 +83,7 @@ async function loadFile(file) {
     }
 }
 
-// ---- colours ------------------------------------------------------------
+// ---- colors ------------------------------------------------------------
 
 function addColor(color) {
     const duplicate = state.colors.some((c) => Math.hypot(c[0] - color[0], c[1] - color[1], c[2] - color[2]) < 6);
@@ -105,7 +105,7 @@ function renderSwatches() {
     if (!state.colors.length) {
         const hint = document.createElement('p');
         hint.className = 'tool-hint';
-        hint.textContent = 'Click the image to add a colour.';
+        hint.textContent = 'Click the image to add a color.';
         els.swatches.appendChild(hint);
         return;
     }
@@ -114,7 +114,7 @@ function renderSwatches() {
         chip.type = 'button';
         chip.className = 'bgr-swatch';
         chip.title = `Remove ${hex(color)}`;
-        chip.setAttribute('aria-label', `Remove background colour ${hex(color)}`);
+        chip.setAttribute('aria-label', `Remove background color ${hex(color)}`);
         chip.innerHTML = `<span class="bgr-swatch-color" style="background:${hex(color)}"></span><code>${hex(color)}</code><i class="bi bi-x-lg" aria-hidden="true"></i>`;
         chip.addEventListener('click', () => removeColor(index));
         els.swatches.appendChild(chip);
@@ -206,14 +206,14 @@ els.autoPick.addEventListener('click', () => {
     state.colors = suggestKeyColors(state.source);
     renderSwatches();
     scheduleRender();
-    setStatus('Picked the colours along the edges.');
+    setStatus('Picked the colors along the edges.');
 });
 
 els.reset.addEventListener('click', () => {
     state.colors = [];
     renderSwatches();
     scheduleRender();
-    setStatus('Colours cleared. Click the image to pick the background.');
+    setStatus('Colors cleared. Click the image to pick the background.');
 });
 
 [els.tolerance, els.softness].forEach((input) => input.addEventListener('input', () => {

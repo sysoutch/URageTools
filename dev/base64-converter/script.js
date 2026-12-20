@@ -1,3 +1,6 @@
+const $ = id => document.getElementById(id);
+const encoder = new TextEncoder();
+
 let mode = "encode";
 let attachedFile = null;
 let attachedPreviewURL = null;
@@ -5,1269 +8,359 @@ let attachedPreviewURL = null;
 let decodedBlob = null;
 let decodedFileName = "decoded-file";
 let decodedMime = "application/octet-stream";
+let copyText = ""; // What Copy puts on the clipboard; empty for images.
 
+const HEX_LIMIT = 65536;
 
-/* ---------------------------
-   MODE
---------------------------- */
+/* ---------- Mode ---------- */
 
 function setMode(newMode) {
-
   mode = newMode;
-
-  document.getElementById("encodeTab")
-    .classList.toggle("active", mode === "encode");
-
-  document.getElementById("decodeTab")
-    .classList.toggle("active", mode === "decode");
-
-  document.getElementById("encodeOptions")
-    .style.display =
-      mode === "encode" ? "block" : "none";
-
-  const input =
-    document.getElementById("input");
-
-  const label =
-    document.getElementById("inputLabel");
-
-  const dropZone =
-    document.getElementById("dropZone");
-
-  if (mode === "encode") {
-
-    label.textContent = attachedFile
-      ? "Text"
-      : "Text";
-
-    input.placeholder =
-      "Enter text to encode...";
-
-    dropZone.style.display = "block";
-
-  } else {
-
-    label.textContent =
-      "Base64 or Data URL";
-
-    input.placeholder =
-      "Paste Base64 or a Data URL such as data:image/png;base64,...";
-
-    dropZone.style.display = "none";
+  const encoding = mode === "encode";
+  for (const [id, on] of [["encodeTab", encoding], ["decodeTab", !encoding]]) {
+    $(id).setAttribute("aria-selected", on);
+    $(id).tabIndex = on ? 0 : -1;
   }
-
+  $("encodeOptions").hidden = !encoding;
+  $("inputLabel").textContent = encoding ? "Text" : "Base64 or data URL";
+  $("input").placeholder = encoding ? "Type or paste text" : "Paste Base64 or a data URL such as data:image/png;base64,…";
+  $("dropText").textContent = encoding ? "Choose a file or drop it here" : "Choose a text file with Base64 or drop it here";
+  $("convertButton").textContent = encoding ? "Encode" : "Decode";
+  $("emptyTitle").textContent = encoding ? "The Base64 appears here" : "The decoded content appears here";
+  $("emptyText").textContent = encoding
+    ? "Type some text or choose a file, then press Encode."
+    : "Paste Base64 and press Decode. Images and text are shown, other files as bytes.";
+  if (!encoding) removeFile();
+  clearResult();
   clearStatus();
 }
 
-
-/* ---------------------------
-   TEXT → BASE64
---------------------------- */
-
-function textToBase64(text) {
-
-  const bytes =
-    new TextEncoder().encode(text);
-
-  return bytesToBase64(bytes);
-}
-
-
-/* ---------------------------
-   BYTES → BASE64
---------------------------- */
+/* ---------- Base64 ---------- */
 
 function bytesToBase64(bytes) {
-
   let binary = "";
-
-  const chunkSize = 0x8000;
-
-  for (
-    let i = 0;
-    i < bytes.length;
-    i += chunkSize
-  ) {
-
-    binary += String.fromCharCode(
-      ...bytes.subarray(
-        i,
-        i + chunkSize
-      )
-    );
-  }
-
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
 }
 
-
-/* ---------------------------
-   BASE64 → BYTES
---------------------------- */
-
 function base64ToBytes(base64) {
-
-  base64 = base64
-    .replace(/\s/g, "")
-    .replace(/-/g, "+")
-    .replace(/_/g, "/")
-    .replace(/=+$/, "");
-
-  if (!base64) {
-    return new Uint8Array();
-  }
-
-  if (!/^[A-Za-z0-9+/]*$/.test(base64)) {
-    throw new Error(
-      "Invalid Base64 characters."
-    );
-  }
-
-  if (base64.length % 4 === 1) {
-    throw new Error(
-      "Invalid Base64 length."
-    );
-  }
-
-  const remainder =
-    base64.length % 4;
-
-  if (remainder === 2) {
-    base64 += "==";
-  } else if (remainder === 3) {
-    base64 += "=";
-  }
-
-  let binary;
-
-  try {
-    binary = atob(base64);
-  } catch {
-    throw new Error(
-      "Invalid Base64 data."
-    );
-  }
-
-  const bytes =
-    new Uint8Array(binary.length);
-
-  for (
-    let i = 0;
-    i < binary.length;
-    i++
-  ) {
-    bytes[i] =
-      binary.charCodeAt(i);
-  }
-
+  base64 = base64.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  const wrong = /[^A-Za-z0-9+/]/.exec(base64);
+  if (wrong) throw new Error(`This is not Base64: it contains “${wrong[0]}”. Only letters, digits, +, /, - and _ are allowed.`);
+  if (base64.length % 4 === 1) throw new Error("The Base64 is incomplete: at least one character is missing.");
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
 
-
-/* ---------------------------
-   DATA URL
---------------------------- */
-
 function parseDataURL(value) {
-
-  const match =
-    value.match(
-      /^data:([^;,]*)(;[^,]*)?,([\s\S]*)$/i
-    );
-
-  if (!match) {
-    return null;
-  }
-
-  const mime =
-    match[1] ||
-    "text/plain";
-
-  const metadata =
-    match[2] || "";
-
-  const data =
-    match[3];
-
-  if (!/;base64/i.test(metadata)) {
-    throw new Error(
-      "Data URL is not Base64 encoded."
-    );
-  }
-
-  return {
-    mime,
-    data
-  };
+  const match = value.match(/^data:([^;,]*)(;[^,]*)?,([\s\S]*)$/i);
+  if (!match) return null;
+  if (!/;base64/i.test(match[2] || "")) throw new Error("This data URL is not Base64. It must contain “;base64,”.");
+  return { mime: match[1] || "text/plain", data: match[3] };
 }
 
-
-/* ---------------------------
-   MIME DETECTION
---------------------------- */
+function decodeText(bytes) {
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return isMostlyPrintable(text) ? text : null;
+  } catch {
+    return null;
+  }
+}
 
 function detectMime(bytes) {
-
-  if (
-    bytes.length >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4E &&
-    bytes[3] === 0x47
-  ) {
-    return "image/png";
-  }
-
-  if (
-    bytes.length >= 3 &&
-    bytes[0] === 0xFF &&
-    bytes[1] === 0xD8 &&
-    bytes[2] === 0xFF
-  ) {
-    return "image/jpeg";
-  }
-
-  if (
-    bytes.length >= 6 &&
-    bytes[0] === 0x47 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46
-  ) {
-    return "image/gif";
-  }
-
-  if (
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
-  ) {
-    return "image/webp";
-  }
-
-  if (
-    bytes.length >= 2 &&
-    bytes[0] === 0x42 &&
-    bytes[1] === 0x4D
-  ) {
-    return "image/bmp";
-  }
-
-  try {
-
-    const text =
-      new TextDecoder().decode(
-        bytes.slice(0, 1000)
-      );
-
-    if (
-      /<svg[\s>]/i.test(text)
-    ) {
-      return "image/svg+xml";
-    }
-
-  } catch {}
-
+  const starts = (text, at = 0) => [...text].every((char, i) => bytes[at + i] === char.charCodeAt(0));
+  if (starts("\x89PNG")) return "image/png";
+  if (starts("\xFF\xD8\xFF")) return "image/jpeg";
+  if (starts("GIF")) return "image/gif";
+  if (starts("RIFF") && starts("WEBP", 8)) return "image/webp";
+  if (starts("%PDF")) return "application/pdf";
+  if (starts("PK\x03\x04")) return "application/zip";
+  if (/^\s*(?:<(?:\?xml|!DOCTYPE svg|!--)[\s\S]*?>\s*)*<svg[\s>]/i.test(new TextDecoder().decode(bytes.slice(0, 1000)))) return "image/svg+xml";
+  if (decodeText(bytes) !== null) return "text/plain";
+  if (starts("BM")) return "image/bmp";
   return "application/octet-stream";
 }
 
+/* ---------- Convert ---------- */
 
-/* ---------------------------
-   CONVERT
---------------------------- */
-
-function convert() {
-
+async function convert() {
   clearStatus();
-
   try {
-
-    if (mode === "encode") {
-
-      if (attachedFile) {
-        encodeFile();
-      } else {
-        encodeText();
-      }
-
-    } else {
-
-      decodeInput();
-
-    }
-
+    if (mode === "decode") decodeInput();
+    else if (attachedFile) await encodeFile();
+    else encodeText();
   } catch (error) {
-
     clearResult();
-
-    showStatus(
-      error.message ||
-      "Conversion failed.",
-      "error"
-    );
+    showStatus(error.message || "The conversion failed.", "error");
   }
 }
 
-
-/* ---------------------------
-   TEXT ENCODING
---------------------------- */
+const wantsDataURL = () => document.querySelector('input[name="outputFormat"]:checked').value === "dataurl";
 
 function encodeText() {
-
-  const input =
-    document.getElementById("input").value;
-
-  if (!input) {
-    throw new Error(
-      "Enter some text to encode."
-    );
-  }
-
-  const base64 =
-    textToBase64(input);
-
-  const outputFormat =
-    document.querySelector(
-      'input[name="outputFormat"]:checked'
-    ).value;
-
-  let result = base64;
-
-  if (outputFormat === "dataurl") {
-
-    result =
-      "data:text/plain;charset=utf-8;base64," +
-      base64;
-  }
-
-  showEncodedResult(
-    result,
-    "text/plain",
-    new TextEncoder().encode(input).length,
-    "Text"
-  );
-
-  showStatus(
-    "Text encoded successfully.",
-    "success"
-  );
+  const input = $("input").value;
+  if (!input) throw new Error("Type some text or choose a file first.");
+  const bytes = encoder.encode(input);
+  showEncodedResult(bytes, "text/plain", "text", "data:text/plain;charset=utf-8;base64,");
 }
-
-
-/* ---------------------------
-   FILE ENCODING
---------------------------- */
 
 async function encodeFile() {
-
-  if (!attachedFile) {
-    throw new Error(
-      "No file attached."
-    );
-  }
-
-  const buffer =
-    await attachedFile.arrayBuffer();
-
-  const bytes =
-    new Uint8Array(buffer);
-
-  const base64 =
-    bytesToBase64(bytes);
-
-  const outputFormat =
-    document.querySelector(
-      'input[name="outputFormat"]:checked'
-    ).value;
-
-  let result = base64;
-
-  if (outputFormat === "dataurl") {
-
-    result =
-      "data:" +
-      (
-        attachedFile.type ||
-        "application/octet-stream"
-      ) +
-      ";base64," +
-      base64;
-  }
-
-  showEncodedResult(
-    result,
-    attachedFile.type ||
-      "application/octet-stream",
-    bytes.length,
-    attachedFile.name
-  );
-
-  showStatus(
-    "File encoded successfully.",
-    "success"
-  );
+  const file = attachedFile;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (file !== attachedFile) return;
+  const mime = file.type || "application/octet-stream";
+  showEncodedResult(bytes, mime, file.name, `data:${mime};base64,`);
 }
 
-
-/* ---------------------------
-   ENCODED RESULT
---------------------------- */
-
-function showEncodedResult(
-  result,
-  mime,
-  size,
-  name
-) {
-
-  const card =
-    document.getElementById("resultCard");
-
-  card.classList.add("visible");
-
-  document.getElementById("resultTitle")
-    .textContent =
-      "Encoded Result";
-
-  document.getElementById("metaType")
-    .textContent = mime;
-
-  document.getElementById("metaSize")
-    .textContent = formatBytes(size);
-
-  document.getElementById("metaFormat")
-    .textContent = "Base64";
-
-  hideAllPreviews();
-
-  document.getElementById("resultText")
-    .classList.add("visible");
-
-  document.getElementById("resultTextarea")
-    .value = result;
-
-  decodedBlob =
-    new Blob(
-      [result],
-      { type: "text/plain" }
-    );
-
-  decodedFileName =
-    name
-      ? name + ".base64.txt"
-      : "encoded-base64.txt";
-
-  document.getElementById("downloadButton")
-    .style.display = "inline-block";
+function showEncodedResult(bytes, mime, name, prefix) {
+  const dataURL = wantsDataURL();
+  const result = (dataURL ? prefix : "") + bytesToBase64(bytes);
+  showResult("Base64", mime, dataURL ? "Data URL" : "Base64", `${formatBytes(bytes.length)} → ${formatBytes(result.length)}`, "resultText");
+  $("sizeLabel").textContent = "Size before → after";
+  $("resultTextarea").value = copyText = result;
+  decodedBlob = new Blob([result], { type: "text/plain" });
+  decodedFileName = name + ".base64.txt";
+  updateActions();
+  showStatus("Encoded.", "success");
 }
-
-
-/* ---------------------------
-   DECODE
---------------------------- */
 
 function decodeInput() {
-
-  let input =
-    document.getElementById("input")
-      .value
-      .trim();
-
-  if (!input) {
-    throw new Error(
-      "Paste Base64 or a Data URL."
-    );
-  }
-
-  let mime = null;
-  let base64 = input;
-
-  const dataURL =
-    parseDataURL(input);
-
-  if (dataURL) {
-
-    mime = dataURL.mime;
-    base64 = dataURL.data;
-  }
-
-  const bytes =
-    base64ToBytes(base64);
-
-  const detectedMime =
-    mime || detectMime(bytes);
-
-  decodedMime =
-    detectedMime;
-
-  decodedBlob =
-    new Blob(
-      [bytes],
-      { type: detectedMime }
-    );
-
-  showDecodedResult(
-    bytes,
-    detectedMime
-  );
-
-  showStatus(
-    "Successfully decoded.",
-    "success"
-  );
+  const input = $("input").value.trim();
+  if (!input) throw new Error("Paste Base64 or a data URL first.");
+  const dataURL = parseDataURL(input);
+  const bytes = base64ToBytes(dataURL ? dataURL.data : input);
+  if (!bytes.length) throw new Error("There is no data after the comma.");
+  decodedMime = dataURL?.mime || detectMime(bytes);
+  decodedBlob = new Blob([bytes], { type: decodedMime });
+  decodedFileName = getFileName(decodedMime);
+  showDecodedResult(bytes, decodedMime);
 }
 
-
-/* ---------------------------
-   DECODED RESULT
---------------------------- */
-
-function showDecodedResult(
-  bytes,
-  mime
-) {
-
-  const card =
-    document.getElementById("resultCard");
-
-  card.classList.add("visible");
-
-  document.getElementById("resultTitle")
-    .textContent =
-      isImageMime(mime)
-        ? "Decoded Image"
-        : "Decoded Data";
-
-  document.getElementById("metaType")
-    .textContent = mime;
-
-  document.getElementById("metaSize")
-    .textContent =
-      formatBytes(bytes.length);
-
-  document.getElementById("metaFormat")
-    .textContent =
-      formatName(mime);
-
-  hideAllPreviews();
-
-  if (isImageMime(mime)) {
-
-    showImagePreview(
-      bytes,
-      mime
-    );
-
-  } else {
-
-    showTextOrBinary(
-      bytes,
-      mime
-    );
+function showDecodedResult(bytes, mime) {
+  const image = mime.startsWith("image/");
+  const text = image ? null : decodeText(bytes);
+  const title = image ? "Decoded image" : text !== null ? "Decoded text" : "Decoded bytes";
+  showResult(title, mime, formatName(mime), formatBytes(bytes.length), image ? "imagePreview" : text !== null ? "textPreview" : "hexPreview");
+  $("sizeLabel").textContent = "Size";
+  copyText = "";
+  let message = "Decoded.";
+  if (image) showImagePreview();
+  else if (text !== null) $("textPreview").textContent = copyText = text;
+  else {
+    $("hexPreview").textContent = copyText = bytesToHex(bytes.subarray(0, HEX_LIMIT));
+    message = bytes.length > HEX_LIMIT
+      ? `Not text or an image. The first ${formatBytes(HEX_LIMIT)} are shown, Download saves everything.`
+      : "Not text or an image, so the bytes are shown. Download saves the file.";
   }
-
-  decodedFileName =
-    getFileName(mime);
-
-  document.getElementById("downloadButton")
-    .style.display = "inline-block";
+  updateActions();
+  showStatus(message, "success");
 }
 
-
-/* ---------------------------
-   IMAGE PREVIEW
---------------------------- */
-
-function showImagePreview(
-  bytes,
-  mime
-) {
-
-  const preview =
-    document.getElementById(
-      "imagePreview"
-    );
-
-  const img =
-    document.getElementById(
-      "previewImage"
-    );
-
-  const blob =
-    new Blob(
-      [bytes],
-      { type: mime }
-    );
-
-  const url =
-    URL.createObjectURL(blob);
-
-  img.onload = function() {
-
-    document.getElementById(
-      "dimensionsItem"
-    ).style.display = "block";
-
-    document.getElementById(
-      "metaDimensions"
-    ).textContent =
-      img.naturalWidth +
-      " × " +
-      img.naturalHeight;
-
+function showImagePreview() {
+  const img = $("previewImage");
+  const url = URL.createObjectURL(decodedBlob);
+  img.onload = () => {
+    $("dimensionsItem").hidden = false;
+    $("metaDimensions").textContent = `${img.naturalWidth} × ${img.naturalHeight}`;
     URL.revokeObjectURL(url);
   };
-
-  img.onerror = function() {
-
+  img.onerror = () => {
     URL.revokeObjectURL(url);
-
-    showStatus(
-      "The data was decoded, but the image could not be displayed.",
-      "error"
-    );
+    $("imagePreview").hidden = true;
+    showStatus("The data was decoded, but it is not a working image. Download still saves it.", "error");
   };
-
   img.src = url;
-
-  preview.classList.add("visible");
 }
 
+/* ---------- File ---------- */
 
-/* ---------------------------
-   TEXT / BINARY
---------------------------- */
-
-function showTextOrBinary(
-  bytes,
-  mime
-) {
-
-  let text = null;
-
-  try {
-
-    text =
-      new TextDecoder(
-        "utf-8",
-        { fatal: true }
-      ).decode(bytes);
-
-  } catch {}
-
-  if (
-    text !== null &&
-    (
-      mime.startsWith("text/") ||
-      isMostlyPrintable(text)
-    )
-  ) {
-
-    const preview =
-      document.getElementById(
-        "textPreview"
-      );
-
-    preview.textContent =
-      text;
-
-    preview.classList.add(
-      "visible"
-    );
-
-    return;
+async function handleFile(file) {
+  if (!file) return;
+  if (mode === "decode") {
+    const text = file.type.startsWith("image/") ? "" : (await file.text()).trim();
+    if (/^data:|^[\w+/=\s-]+$/.test(text)) {
+      $("input").value = text;
+      return convert();
+    }
+    setMode("encode"); // Not Base64, so encoding it is the only thing that makes sense.
   }
-
-  const hex =
-    document.getElementById(
-      "hexPreview"
-    );
-
-  hex.textContent =
-    bytesToHex(bytes);
-
-  hex.classList.add(
-    "visible"
-  );
-}
-
-
-/* ---------------------------
-   ATTACH FILE
---------------------------- */
-
-function handleFile(file) {
-
-  if (!file) {
-    return;
-  }
-
   attachedFile = file;
-
+  $("input").value = "";
   showAttachment(file);
-
-  /*
-   * IMPORTANT:
-   * Do NOT put Base64 into the textarea.
-   * The textarea remains empty because
-   * the file is represented by the attachment.
-   */
-
-  document.getElementById("input")
-    .value = "";
-
-  clearResult();
-  clearStatus();
-
-  showStatus(
-    "File attached. Click Convert to encode it.",
-    "success"
-  );
+  await convert();
 }
-
-
-/* ---------------------------
-   ATTACHMENT UI
---------------------------- */
 
 function showAttachment(file) {
-
-  const attachment =
-    document.getElementById(
-      "attachment"
-    );
-
-  const preview =
-    document.getElementById(
-      "attachmentPreview"
-    );
-
-  document.getElementById(
-    "attachmentName"
-  ).textContent =
-    file.name;
-
-  document.getElementById(
-    "attachmentMeta"
-  ).textContent =
-    (
-      file.type ||
-      "Unknown type"
-    ) +
-    " · " +
-    formatBytes(file.size);
-
-  preview.innerHTML =
-    '<span class="file-icon">📄</span>';
-
-  if (
-    file.type &&
-    file.type.startsWith("image/")
-  ) {
-
-    if (attachedPreviewURL) {
-      URL.revokeObjectURL(
-        attachedPreviewURL
-      );
-    }
-
-    attachedPreviewURL =
-      URL.createObjectURL(file);
-
-    const img =
-      document.createElement("img");
-
-    img.src =
-      attachedPreviewURL;
-
-    img.alt =
-      file.name;
-
-    preview.innerHTML = "";
-
-    preview.appendChild(img);
+  $("attachmentName").textContent = file.name;
+  $("attachmentMeta").textContent = `${file.type || "Unknown type"}, ${formatBytes(file.size)}`;
+  if (attachedPreviewURL) URL.revokeObjectURL(attachedPreviewURL);
+  attachedPreviewURL = null;
+  const image = file.type.startsWith("image/");
+  const icon = document.createElement(image ? "img" : "i");
+  if (image) {
+    icon.src = attachedPreviewURL = URL.createObjectURL(file);
+    icon.alt = "";
+  } else {
+    icon.className = "bi bi-file-earmark";
+    icon.setAttribute("aria-hidden", "true");
   }
-
-  attachment.classList.add(
-    "visible"
-  );
+  $("attachmentPreview").replaceChildren(icon);
+  $("attachment").hidden = false;
+  $("input").hidden = true;
+  $("inputLabel").textContent = "File";
 }
 
-
-/* ---------------------------
-   REMOVE FILE
---------------------------- */
-
-function removeFile(event) {
-
-  event.stopPropagation();
-
+function removeFile() {
   attachedFile = null;
-
-  if (attachedPreviewURL) {
-
-    URL.revokeObjectURL(
-      attachedPreviewURL
-    );
-
-    attachedPreviewURL = null;
-  }
-
-  document.getElementById(
-    "attachment"
-  ).classList.remove(
-    "visible"
-  );
-
-  document.getElementById(
-    "fileInput"
-  ).value = "";
-
-  clearStatus();
+  if (attachedPreviewURL) URL.revokeObjectURL(attachedPreviewURL);
+  attachedPreviewURL = null;
+  $("attachment").hidden = true;
+  $("input").hidden = false;
+  if (mode === "encode") $("inputLabel").textContent = "Text";
+  $("fileInput").value = "";
 }
 
-
-/* ---------------------------
-   DOWNLOAD
---------------------------- */
+/* ---------- Result actions ---------- */
 
 function downloadResult() {
-
-  if (!decodedBlob) {
-
-    showStatus(
-      "There is nothing to download.",
-      "error"
-    );
-
-    return;
-  }
-
-  const url =
-    URL.createObjectURL(
-      decodedBlob
-    );
-
-  const link =
-    document.createElement("a");
-
+  const url = URL.createObjectURL(decodedBlob);
+  const link = document.createElement("a");
   link.href = url;
-
-  link.download =
-    decodedFileName;
-
-  document.body.appendChild(link);
-
+  link.download = decodedFileName;
   link.click();
-
-  link.remove();
-
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-
-
-/* ---------------------------
-   COPY
---------------------------- */
 
 async function copyResult() {
-
-  const result =
-    document.getElementById(
-      "resultTextarea"
-    ).value;
-
-  if (!result) {
-
-    showStatus(
-      "There is no result to copy.",
-      "error"
-    );
-
-    return;
-  }
-
   try {
-
-    await navigator.clipboard
-      .writeText(result);
-
-    showStatus(
-      "Result copied to clipboard.",
-      "success"
-    );
-
+    await navigator.clipboard.writeText(copyText);
+    showStatus("Copied.", "success");
   } catch {
-
-    showStatus(
-      "Could not copy the result.",
-      "error"
-    );
+    showStatus("The browser blocked copying. Select the result and press Ctrl + C.", "error");
   }
 }
-
-
-/* ---------------------------
-   SWAP
---------------------------- */
 
 function swap() {
-
-  const result =
-    document.getElementById(
-      "resultTextarea"
-    ).value;
-
-  if (!result) {
-
-    showStatus(
-      "There is no result to swap.",
-      "error"
-    );
-
-    return;
-  }
-
-  removeFile(
-    new Event("click")
-  );
-
-  document.getElementById(
-    "input"
-  ).value =
-    result;
-
-  setMode(
-    mode === "encode"
-      ? "decode"
-      : "encode"
-  );
-
-  clearResult();
+  const text = copyText, blob = decodedBlob, name = decodedFileName;
+  const isBytes = mode === "decode" && $("textPreview").hidden;
+  removeFile();
+  setMode(mode === "encode" ? "decode" : "encode");
+  if (isBytes) return handleFile(new File([blob], name, { type: blob.type }));
+  $("input").value = text;
+  convert();
 }
-
-
-/* ---------------------------
-   CLEAR
---------------------------- */
 
 function clearAll() {
-
-  document.getElementById(
-    "input"
-  ).value = "";
-
-  removeFile(
-    new Event("click")
-  );
-
+  $("input").value = "";
+  removeFile();
   clearResult();
   clearStatus();
-
-  decodedBlob = null;
+  $("input").focus();
 }
 
-
-/* ---------------------------
-   HELPERS
---------------------------- */
-
-function isImageMime(mime) {
-  return mime.startsWith("image/");
-}
-
+/* ---------- Helpers ---------- */
 
 function formatName(mime) {
-
-  const names = {
-    "image/png": "PNG",
-    "image/jpeg": "JPEG",
-    "image/gif": "GIF",
-    "image/webp": "WebP",
-    "image/bmp": "BMP",
-    "image/svg+xml": "SVG"
-  };
-
-  return names[mime] || mime;
+  return { "image/png": "PNG", "image/jpeg": "JPEG", "image/gif": "GIF", "image/webp": "WebP", "image/bmp": "BMP", "image/svg+xml": "SVG", "text/plain": "Text", "application/json": "JSON", "application/pdf": "PDF", "application/zip": "ZIP", "application/octet-stream": "Binary" }[mime] || mime;
 }
-
 
 function formatBytes(bytes) {
-
-  if (bytes === 0) {
-    return "0 bytes";
-  }
-
-  const units = [
-    "bytes",
-    "KB",
-    "MB",
-    "GB"
-  ];
-
-  const index =
-    Math.floor(
-      Math.log(bytes) /
-      Math.log(1024)
-    );
-
-  return (
-    (
-      bytes /
-      Math.pow(1024, index)
-    ).toFixed(
-      index === 0 ? 0 : 2
-    ) +
-    " " +
-    units[index]
-  );
+  const index = bytes ? Math.floor(Math.log(bytes) / Math.log(1024)) : 0;
+  return `${(bytes / 1024 ** index).toFixed(index ? 2 : 0)} ${["bytes", "KB", "MB", "GB"][index]}`;
 }
-
 
 function getFileName(mime) {
-
-  const extensions = {
-    "image/png": "png",
-    "image/jpeg": "jpg",
-    "image/gif": "gif",
-    "image/webp": "webp",
-    "image/bmp": "bmp",
-    "image/svg+xml": "svg",
-    "text/plain": "txt",
-    "application/json": "json",
-    "application/pdf": "pdf"
-  };
-
-  return (
-    "decoded-file." +
-    (
-      extensions[mime] ||
-      "bin"
-    )
-  );
+  const extensions = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/bmp": "bmp", "image/svg+xml": "svg", "text/plain": "txt", "text/html": "html", "text/css": "css", "application/json": "json", "application/pdf": "pdf", "application/zip": "zip" };
+  return "decoded-file." + (extensions[mime] || "bin");
 }
-
 
 function isMostlyPrintable(text) {
-
-  if (!text.length) {
-    return true;
-  }
-
-  let printable = 0;
-
-  for (const char of text) {
-
-    const code =
-      char.charCodeAt(0);
-
-    if (
-      code === 9 ||
-      code === 10 ||
-      code === 13 ||
-      (code >= 32 && code !== 127)
-    ) {
-      printable++;
-    }
-  }
-
-  return (
-    printable / text.length >= .85
-  );
+  const control = text.match(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g)?.length || 0;
+  return control <= text.length * .15;
 }
 
-
 function bytesToHex(bytes) {
-
   const lines = [];
-
-  for (
-    let i = 0;
-    i < bytes.length;
-    i += 16
-  ) {
-
-    const chunk =
-      bytes.slice(i, i + 16);
-
-    const hex =
-      Array.from(chunk)
-        .map(
-          byte =>
-            byte
-              .toString(16)
-              .padStart(2, "0")
-              .toUpperCase()
-        )
-        .join(" ");
-
-    lines.push(
-      i
-        .toString(16)
-        .padStart(8, "0")
-        .toUpperCase() +
-      "  " +
-      hex
-    );
+  for (let i = 0; i < bytes.length; i += 16) {
+    const hex = Array.from(bytes.subarray(i, i + 16), byte => byte.toString(16).padStart(2, "0")).join(" ");
+    lines.push(`${i.toString(16).padStart(8, "0")}  ${hex}`.toUpperCase());
   }
-
   return lines.join("\n");
 }
 
-
-/* ---------------------------
-   RESULT CLEANUP
---------------------------- */
-
-function hideAllPreviews() {
-
-  document.getElementById(
-    "resultText"
-  ).classList.remove("visible");
-
-  document.getElementById(
-    "imagePreview"
-  ).classList.remove("visible");
-
-  document.getElementById(
-    "textPreview"
-  ).classList.remove("visible");
-
-  document.getElementById(
-    "hexPreview"
-  ).classList.remove("visible");
-
-  document.getElementById(
-    "dimensionsItem"
-  ).style.display = "none";
+function showResult(title, type, format, size, view) {
+  $("resultTitle").textContent = title;
+  $("metaType").textContent = type;
+  $("metaFormat").textContent = format;
+  $("metaSize").textContent = size;
+  $("dimensionsItem").hidden = true;
+  $("emptyResult").hidden = true;
+  $("resultCard").hidden = false;
+  if (innerWidth < 860) $("resultTitle").scrollIntoView({ behavior: "smooth" });
+  for (const id of ["resultText", "imagePreview", "textPreview", "hexPreview"]) $(id).hidden = id !== view;
 }
-
 
 function clearResult() {
-
-  document.getElementById(
-    "resultCard"
-  ).classList.remove("visible");
-
-  hideAllPreviews();
-
-  document.getElementById(
-    "downloadButton"
-  ).style.display = "none";
-
-  document.getElementById(
-    "resultTextarea"
-  ).value = "";
+  $("resultTitle").textContent = "Result";
+  $("resultTextarea").value = copyText = "";
+  $("resultCard").hidden = true;
+  $("emptyResult").hidden = false;
+  decodedBlob = null;
+  updateActions();
 }
 
-
-/* ---------------------------
-   STATUS
---------------------------- */
-
-function showStatus(message, type) {
-
-  const status =
-    document.getElementById(
-      "status"
-    );
-
-  status.textContent =
-    message;
-
-  status.className =
-    "status " + type;
+function updateActions() {
+  $("downloadButton").disabled = $("swapButton").disabled = !decodedBlob;
+  $("copyButton").disabled = !copyText;
 }
 
+function showStatus(message, tone) {
+  $("status").textContent = message;
+  $("status").dataset.tone = tone || "";
+}
 
 function clearStatus() {
-
-  const status =
-    document.getElementById(
-      "status"
-    );
-
-  status.textContent = "";
-
-  status.className =
-    "status";
+  showStatus("Base64 is an encoding, not encryption.");
 }
 
+/* ---------- Events ---------- */
 
-/* ---------------------------
-   DRAG & DROP
---------------------------- */
+$("encodeTab").onclick = () => mode !== "encode" && setMode("encode");
+$("decodeTab").onclick = () => mode !== "decode" && setMode("decode");
+$("encodeTab").parentElement.addEventListener("keydown", event => {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  setMode(mode === "encode" ? "decode" : "encode");
+  $(mode + "Tab").focus();
+});
+$("convertButton").onclick = convert;
+$("copyButton").onclick = copyResult;
+$("downloadButton").onclick = downloadResult;
+$("swapButton").onclick = swap;
+$("clearButton").onclick = clearAll;
+$("removeFile").onclick = () => { removeFile(); clearResult(); clearStatus(); };
+$("fileInput").onchange = event => handleFile(event.target.files[0]);
+$("input").addEventListener("input", () => {
+  if (attachedFile && $("input").value) removeFile(); // Text sent over from another tool.
+  if (decodedBlob) showStatus(`The input changed. Press ${mode === "encode" ? "Encode" : "Decode"} to update the result.`);
+});
+document.querySelectorAll('input[name="outputFormat"]').forEach(radio => radio.addEventListener("change", () => decodedBlob && convert()));
 
-const dropZone =
-  document.getElementById(
-    "dropZone"
-  );
-
-dropZone.addEventListener(
-  "dragover",
-  event => {
-
+const panel = $("inputPanel");
+for (const type of ["dragover", "dragleave", "drop"]) {
+  panel.addEventListener(type, event => {
     event.preventDefault();
+    $("dropZone").classList.toggle("dragover", type === "dragover");
+  });
+}
+panel.addEventListener("drop", event => handleFile(event.dataTransfer.files[0]));
 
-    dropZone.classList.add(
-      "dragover"
-    );
-  }
-);
-
-dropZone.addEventListener(
-  "dragleave",
-  () => {
-
-    dropZone.classList.remove(
-      "dragover"
-    );
-  }
-);
-
-dropZone.addEventListener(
-  "drop",
-  event => {
-
+document.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
     event.preventDefault();
-
-    dropZone.classList.remove(
-      "dragover"
-    );
-
-    const file =
-      event.dataTransfer.files[0];
-
-    if (file) {
-      handleFile(file);
-    }
+    convert();
   }
-);
-
-
-/* ---------------------------
-   KEYBOARD
---------------------------- */
-
-document.addEventListener(
-  "keydown",
-  event => {
-
-    if (
-      (event.ctrlKey ||
-       event.metaKey) &&
-      event.key === "Enter"
-    ) {
-
-      event.preventDefault();
-
-      convert();
-    }
-  }
-);
+});
+setMode("encode");

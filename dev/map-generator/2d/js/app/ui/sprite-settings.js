@@ -41,7 +41,8 @@ function setupSpriteUploads() {
         type.assetSource = e.target.result;
         if (img && img.dataset) delete img.dataset.isoAverageColor;
         img.src = e.target.result;
-        setTimeout(generateMap, 100);
+        renderSpriteSettings();
+        setTimeout(generateMapIfReady, 100);
       };
       reader.readAsDataURL(file);
     }
@@ -70,18 +71,18 @@ function setupSpriteUploads() {
       var file = fileInput.files[0];
 
       if (!name || !file) {
-        alert("Enter a sprite type name and choose an image file first.");
+        setStatus("spriteStatus", "Give the sprite a name and choose an image first.", "error");
         return;
       }
 
       var id = slugify(name);
       if (!id) {
-        alert("Use at least one letter or number in the sprite name.");
+        setStatus("spriteStatus", "Use at least one letter or number in the name.", "error");
         return;
       }
 
       if (getSpriteType(id)) {
-        alert("That sprite type already exists.");
+        setStatus("spriteStatus", "There is already a sprite called " + name + ".", "error");
         return;
       }
 
@@ -119,6 +120,8 @@ function setupSpriteUploads() {
 
       nameInput.value = "";
       fileInput.value = "";
+      showFileName(fileInput, "");
+      setStatus("spriteStatus", name + " was added to the list above.", "success");
     }
 
     function removeSpriteType(typeId) {
@@ -138,7 +141,7 @@ function setupSpriteUploads() {
 
       setupSpriteUploads();
       renderSpriteSettings();
-      generateMap();
+      generateMapIfReady();
     }
 
     function renderSpriteSettings() {
@@ -146,52 +149,30 @@ function setupSpriteUploads() {
       list.innerHTML = "";
 
       spriteTypes.forEach(function(type) {
-        if (window.MapSpritePlacement) {
-          window.MapSpritePlacement.normalizeType(type);
-        }
-        var card = document.createElement("div");
-        card.className = "tool-card-wrap";
+        window.MapSpritePlacement.normalizeType(type);
+        var esc = window.MapSpritePlacement.escapeHtml;
+        var id = esc(type.id);
+        var src = getSpriteImage(type).src;
+        var card = document.createElement("details");
+        card.className = "sprite-card";
         card.dataset.spriteTypeId = type.id;
         card.innerHTML =
-          '<div class="tool-card">' +
-            '<div class="tool-card-header">' +
-              '<button class="tool-card-toggle" type="button">' +
-                '<div class="tool-card-header-left">' +
-                  '<img src="' + getSpriteImage(type).src + '" alt="">' +
-                  '<h3>' + type.name + '</h3>' +
-                '</div>' +
-                '<span class="tool-card-toggle-icon" aria-hidden="true">&#9662;</span>' +
-              '</button>' +
-              (type.removable ? '<button class="btn btn-sm btn-danger btn-icon" onclick="removeSpriteType(\'' + type.id + '\')"><i class="fas fa-trash"></i></button>' : '<span class="sprite-pill">core</span>') +
+          '<summary>' +
+            (getSpriteImage(type).getAttribute("src") ? '<img src="' + esc(src) + '" alt="">' : '<i class="bi bi-dash-square-dotted" aria-hidden="true"></i>') +
+            '<strong>' + esc(type.name) + '</strong>' +
+            '<small>up to <span id="' + id + '-summary-label">' + type.maxPercent + '</span>%</small>' +
+          '</summary>' +
+          '<div class="tool-fields">' +
+            '<div class="tool-grid">' +
+              '<label class="tool-field" for="' + id + '-min"><span>At least <output id="' + id + '-min-label">' + type.minPercent + '%</output></span><input id="' + id + '-min" type="range" min="0" max="100" step="1" value="' + type.minPercent + '" oninput="setSpriteMin(\'' + id + '\', this.value)"></label>' +
+              '<label class="tool-field" for="' + id + '-max"><span>At most <output id="' + id + '-max-label">' + type.maxPercent + '%</output></span><input id="' + id + '-max" type="range" min="0" max="100" step="1" value="' + type.maxPercent + '" oninput="setSpriteMax(\'' + id + '\', this.value)"></label>' +
             '</div>' +
-            '<div class="tool-card-body">' +
-              '<div class="field-group">' +
-                '<div class="field-label"><span>Amount</span><span><span id="' + type.id + '-min-label">' + type.minPercent + '</span>% - <span id="' + type.id + '-max-label">' + type.maxPercent + '</span>%</span></div>' +
-                '<small class="field-help">Minimum and maximum amount this sprite should try to appear.</small>' +
-                '<div class="field-row">' +
-                  '<input type="range" min="0" max="100" step="1" value="' + type.minPercent + '" oninput="setSpriteMin(\'' + type.id + '\', this.value)">' +
-                  '<span class="mini-value">Min</span>' +
-                '</div>' +
-                '<div class="field-row">' +
-                  '<input type="range" min="0" max="100" step="1" value="' + type.maxPercent + '" oninput="setSpriteMax(\'' + type.id + '\', this.value)">' +
-                  '<span class="mini-value">Max</span>' +
-                '</div>' +
-              '</div>' +
-              '<div class="field-group">' +
-                '<div class="field-label"><span>Confidence</span><span id="' + type.id + '-confidence-label">' + Math.round(type.confidence * 100) + '%</span></div>' +
-                '<small class="field-help">Higher means the generator is stricter. Lower means it appears more often.</small>' +
-                '<div class="field-row">' +
-                  '<input type="range" min="0" max="100" step="5" value="' + Math.round(type.confidence * 100) + '" oninput="setSpriteConfidence(\'' + type.id + '\', this.value)">' +
-                  '<span class="mini-value">%</span>' +
-                '</div>' +
-              '</div>' +
-              (window.MapSpritePlacement ? window.MapSpritePlacement.buildPlacementControlsHtml(type) : '') +
-              (window.MapSpritePlacement ? window.MapSpritePlacement.buildIsoBehaviorControlsHtml(type) : '') +
-              '<div class="field-group sprite-replace-group">' +
-                '<div class="field-label"><span>Sprite Image</span><span>Replace</span></div>' +
-                '<small class="field-help">Choose a new image for this sprite. The map refreshes after the image loads.</small>' +
-                '<input class="sprite-replace-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="replaceSpriteFromDisk(\'' + type.id + '\', this.files[0])">' +
-              '</div>' +
+            '<label class="tool-field" for="' + id + '-confidence"><span>Rarity <output id="' + id + '-confidence-label">' + Math.round(type.confidence * 100) + '%</output></span><input id="' + id + '-confidence" type="range" min="0" max="100" step="5" value="' + Math.round(type.confidence * 100) + '" oninput="setSpriteConfidence(\'' + id + '\', this.value)"><small class="tool-hint">Higher means it is placed less often.</small></label>' +
+            window.MapSpritePlacement.buildPlacementControlsHtml(type) +
+            window.MapSpritePlacement.buildIsoBehaviorControlsHtml(type) +
+            '<div class="file-row">' +
+              '<label class="tool-drop compact" for="' + id + '-file"><input id="' + id + '-file" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="replaceSpriteFromDisk(\'' + id + '\', this.files[0])"><i class="bi bi-image" aria-hidden="true"></i><strong>Replace the image</strong></label>' +
+              (type.removable ? '<button class="icon danger" type="button" onclick="removeSpriteType(\'' + id + '\')" aria-label="Remove ' + esc(type.name) + '" title="Remove this sprite"><i class="bi bi-trash" aria-hidden="true"></i></button>' : '') +
             '</div>' +
           '</div>';
 
@@ -204,14 +185,17 @@ function setupSpriteUploads() {
     function setSpriteMin(typeId, value) {
       var type = getSpriteType(typeId);
       type.minPercent = Math.min(parseInt(value, 10), type.maxPercent);
-      document.getElementById(type.id + "-min-label").innerText = type.minPercent;
+      document.getElementById(type.id + "-min-label").innerText = type.minPercent + "%";
+      document.getElementById(type.id + "-min").value = type.minPercent;
       generateMapIfReady();
     }
 
     function setSpriteMax(typeId, value) {
       var type = getSpriteType(typeId);
       type.maxPercent = Math.max(parseInt(value, 10), type.minPercent);
-      document.getElementById(type.id + "-max-label").innerText = type.maxPercent;
+      document.getElementById(type.id + "-max-label").innerText = type.maxPercent + "%";
+      document.getElementById(type.id + "-summary-label").innerText = type.maxPercent;
+      document.getElementById(type.id + "-max").value = type.maxPercent;
       generateMapIfReady();
     }
 

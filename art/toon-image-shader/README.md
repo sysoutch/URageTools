@@ -16,28 +16,28 @@ A browser-based image processing tool that converts photos and images into cel-s
 - **Paper Grain / Halftone**: Add texture overlays including dither patterns, halftone dots, and paper grain
 - **Custom Colors**: Set custom ink color and rim light color using the built-in color picker
 - **Split View**: Compare original vs. processed image side by side
-- **Transparent Background**: Export with transparency for use in games or designs
+- **Leave see-through pixels untouched**: Keeps soft, transparent edges free of ink and paper effects
 - **Local Processing**: All image processing happens in your browser — no data is uploaded anywhere
 
 ## How to Use
 
-1. **Load an Image**: Drag and drop an image file (PNG, JPG, WebP, GIF) onto the drop zone, or click to browse files
+1. **Load an Image**: Drag and drop an image file (PNG, JPG, WebP, GIF) onto the preview, paste it, or click to browse files
 2. **Choose a Preset**: Select one of the four style presets for quick results
 3. **Adjust Parameters**: Fine-tune cel bands, ink outline, smoothing, saturation, contrast, and more using the sidebar controls
 4. **Preview**: Watch changes in real-time on the canvas preview area
-5. **Export**: Click "Export PNG" to download your processed image
+5. **Export**: Click "Download PNG" to save the whole processed image, also while the split view is on
 
 ## Controls
 
 | Control | Description | Default | Range |
 |---------|-------------|---------|-------|
-| Cel bands | Number of color quantization levels | 10 | 2–14 |
-| Ink outline | Outline intensity/strength | 54 | 0–100 |
+| Color steps | Number of color quantization levels | 10 | 2–14 |
+| Ink outline strength | Outline intensity/strength | 54 | 0–100 |
 | Ink width | Stroke thickness for outlines | 1 | 1–6 |
 | Paint smoothing | Blur radius before processing | 3 | 0–8 |
-| Color boost | Saturation multiplier | 161% | 0–220% |
+| Saturation | Saturation multiplier | 161% | 0–220% |
 | Contrast | Contrast adjustment | +12% | -60% to +100% |
-| Shadow shape | Shadow blending intensity | 30% | 0–100% |
+| Lift shadows | Shadow blending intensity | 30% | 0–100% |
 | Edge detail | Edge detection sensitivity | 55% | 0–100% |
 | Rim light | Rim highlight intensity | 18% | 0–100% |
 | Paper grain | Texture/noise overlay amount | 8% | 0–100% |

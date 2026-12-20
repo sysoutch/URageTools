@@ -3,75 +3,47 @@ let currentData = { html: '', css: '', js: '', combined: '' };
 if (window.registerDashboardThemeSync) window.registerDashboardThemeSync();
 
 function switchTab(mode) {
-    document.querySelectorAll('.mode-section').forEach(s => s.classList.remove('active'));
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.getElementById(mode).classList.add('active');
-    document.getElementById('tab-' + (mode === 'separator' ? 'sep' : 'comb')).classList.add('active');
-}
-
-function handleFileSelect(e) {
-    const file = e.target.files[0];
-    if (file && /\.html?$/i.test(file.name)) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            document.getElementById('sepInput').value = e.target.result;
-        };
-        reader.readAsText(file);
+    for (const [panel, tab] of [['separator', 'tab-sep'], ['combiner', 'tab-comb']]) {
+        document.getElementById(panel).hidden = panel !== mode;
+        document.getElementById(tab).setAttribute('aria-selected', String(panel === mode));
     }
 }
 
-function initDragAndDrop() {
-    const dropArea = document.getElementById('dropArea');
-    const fileInput = document.getElementById('fileInput');
+function setStatus(id, text, tone = '') {
+    const line = document.getElementById(id);
+    line.textContent = text;
+    line.dataset.tone = tone;
+}
 
-    fileInput.addEventListener('change', handleFileSelect);
-
-    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-        dropArea.addEventListener(eventName, preventDefaults, false);
-    });
-
-    function preventDefaults(e) {
-        e.preventDefault();
-        e.stopPropagation();
-    }
-
-    ['dragenter', 'dragover'].forEach(eventName => {
-        dropArea.addEventListener(eventName, highlight, false);
-    });
-
-    ['dragleave', 'drop'].forEach(eventName => {
-        dropArea.addEventListener(eventName, unhighlight, false);
-    });
-
-    function highlight() {
-        dropArea.style.backgroundColor = 'rgba(56, 189, 248, 0.1)';
-        dropArea.style.borderColor = '#38bdf8';
-    }
-
-    function unhighlight() {
-        dropArea.style.backgroundColor = '';
-        dropArea.style.borderColor = '#38bdf8';
-    }
-
-    dropArea.addEventListener('drop', handleDrop, false);
-
-    function handleDrop(e) {
-        const dt = e.dataTransfer;
-        const files = dt.files;
-        if (files.length) {
-            const file = files[0];
-            if (/\.html?$/i.test(file.name)) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    document.getElementById('sepInput').value = e.target.result;
-                };
-                reader.readAsText(file);
-            }
-        }
+async function openFile(file) {
+    if (!file) return;
+    if (!/\.html?$/i.test(file.name)) return setStatus('sepStatus', `${file.name} is not an HTML file. Choose a .html or .htm file.`, 'error');
+    try {
+        document.getElementById('sepInput').value = await file.text();
+        runSeparator(file.name);
+    } catch {
+        setStatus('sepStatus', `Could not read ${file.name}.`, 'error');
     }
 }
 
-window.addEventListener('load', initDragAndDrop);
+document.getElementById('fileInput').addEventListener('change', event => {
+    openFile(event.target.files[0]);
+    event.target.value = '';
+});
+const separatorView = document.getElementById('separator');
+const fileDrop = document.getElementById('dropArea');
+separatorView.addEventListener('dragover', event => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    fileDrop.classList.add('dragging');
+});
+separatorView.addEventListener('dragleave', () => fileDrop.classList.remove('dragging'));
+separatorView.addEventListener('drop', event => {
+    fileDrop.classList.remove('dragging');
+    if (!event.dataTransfer.files.length) return;
+    event.preventDefault();
+    openFile(event.dataTransfer.files[0]);
+});
 
 // Keep original markup outside the elements that are actually being extracted.
 const rawElements = /<!--[\s\S]*?-->|<(style|script|textarea|title|xmp)\b((?:"[^"]*"|'[^']*'|[^'">])*)>([\s\S]*?)<\/\1\s*>/gi;
@@ -86,12 +58,16 @@ function attributes(tag, raw) {
 function renderOutput(id, source) {
     const output = document.getElementById(id);
     output.textContent = source;
-    window.Prism?.highlightElement(output);
+    const box = output.closest('.code-box');
+    box.classList.toggle('empty', !source);
+    box.querySelector('pre').hidden = !source;
+    box.querySelectorAll('button').forEach(button => { button.disabled = !source; });
+    if (source) window.Prism?.highlightElement(output);
 }
 
-function runSeparator() {
+function runSeparator(fileName = '') {
     const input = document.getElementById('sepInput').value;
-    if (!input.trim()) return;
+    if (!input.trim()) return setStatus('sepStatus', 'Paste a page or open an HTML file first.', 'error');
 
     const cssParts = [];
     const jsParts = [];
@@ -142,12 +118,19 @@ function runSeparator() {
     renderOutput('outHtml', currentData.html);
     renderOutput('outCss', currentData.css);
     renderOutput('outJs', currentData.js);
+    document.getElementById('sepEmpty').hidden = true;
+    document.getElementById('sepOutput').hidden = false;
+    const missing = [!currentData.css && 'styles', !currentData.js && 'scripts'].filter(Boolean).join(' or ');
+    setStatus('sepStatus', `${fileName ? fileName + ' is split.' : 'The page is split.'}${missing ? ` There were no ${missing} to move.` : ''}`, 'success');
 }
 
 function runCombiner() {
     let html = document.getElementById('combHtml').value || '<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n</body>\n</html>';
     const css = document.getElementById('combCss').value;
     const js = document.getElementById('combJs').value;
+    if (![document.getElementById('combHtml').value, css, js].some(text => text.trim())) {
+        return setStatus('combStatus', 'Paste some code first.', 'error');
+    }
     let insertedCss = false;
     let insertedJs = false;
     const matchesLocalFile = (src, name) => src === name || src === './' + name;
@@ -182,18 +165,27 @@ function runCombiner() {
 
     currentData.combined = html;
     renderOutput('outCombined', html);
+    document.getElementById('combEmpty').hidden = true;
+    document.getElementById('combOutput').hidden = false;
+    setStatus('combStatus', 'Combined.', 'success');
 }
 
 async function copy(type, btn) {
     const text = currentData[type];
-    if(!text) return;
+    if (!text) return;
+    const label = btn.querySelector('span');
+    const icon = btn.querySelector('.bi');
+    const statusId = type === 'combined' ? 'combStatus' : 'sepStatus';
     try {
         await navigator.clipboard.writeText(text);
-        const oldText = btn.innerText;
-        btn.innerText = 'Copied!';
-        btn.style.background = '#10b981';
-        setTimeout(() => { btn.innerText = oldText; btn.style.background = '#475569'; }, 1200);
-    } catch (err) {}
+        label.textContent = 'Copied';
+        icon.className = 'bi bi-check-lg';
+        clearTimeout(btn.resetTimer);
+        btn.resetTimer = setTimeout(() => { label.textContent = 'Copy'; icon.className = 'bi bi-copy'; }, 1500);
+    } catch {
+        getSelection().selectAllChildren(btn.closest('.code-box').querySelector('code'));
+        setStatus(statusId, 'The browser blocked copying. The code is selected, press Ctrl+C.', 'error');
+    }
 }
 
 function download(type) {

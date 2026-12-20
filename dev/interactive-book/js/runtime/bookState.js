@@ -90,8 +90,9 @@ export function registerBookStateModule(app) {
         state.books.forEach(book => {
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'book-tab' + (book.id === state.activeBookId ? ' active' : '');
-            button.textContent = book.title || 'Untitled';
+            button.className = 'small book-tab';
+            button.setAttribute('aria-pressed', String(book.id === state.activeBookId));
+            button.textContent = button.title = book.title || 'Untitled';
             button.addEventListener('click', () => switchBook(book.id));
             els.bookTabs.appendChild(button);
         });
@@ -162,8 +163,14 @@ export function registerBookStateModule(app) {
             animationDuration: state.animationDuration,
             books: state.books.map(serializeBook).filter(Boolean)
         };
-        localStorage.setItem(storageKey, JSON.stringify(payload));
-        if (!options?.silent) setStatus('Book saved.');
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(payload));
+        } catch {
+            return setStatus('Could not save the book. The browser storage is full or blocked.', 'error');
+        }
+        if (options?.silent) return;
+        const unsaved = state.dynamicPages.filter(page => !isPersistentMediaSource(page.image)).length;
+        setStatus(unsaved ? `Book saved without ${unsaved} page${unsaved === 1 ? '' : 's'} from your computer.` : 'Book saved.', 'success');
     }
 
     function scheduleBookStateSave() {
@@ -183,6 +190,8 @@ export function registerBookStateModule(app) {
         } catch {
             return false;
         }
+        state.fontSize = Number.isFinite(payload?.fontSize) ? Math.max(12, Math.min(42, payload.fontSize)) : state.fontSize;
+        state.bgColor = String(payload?.bgColor || state.bgColor || '#fdfbf0');
         const books = Array.isArray(payload?.books)
             ? payload.books.map(book => createBook({
                 id: book.id,
@@ -195,14 +204,12 @@ export function registerBookStateModule(app) {
         state.books = books;
         state.activeBookId = books.some(book => book.id === payload.activeBookId) ? payload.activeBookId : books[0].id;
         state.bookStyle = Object.prototype.hasOwnProperty.call(bookSkins, payload?.bookStyle) ? payload.bookStyle : state.bookStyle;
-        state.fontSize = Number.isFinite(payload?.fontSize) ? Math.max(12, Math.min(42, payload.fontSize)) : state.fontSize;
-        state.bgColor = String(payload?.bgColor || state.bgColor || '#fdfbf0');
         state.animationDuration = Number.isFinite(payload?.animationDuration) ? Math.max(200, payload.animationDuration) : state.animationDuration;
         return true;
     }
 
     function applyDashboardTheme(theme) {
-        const allowed = new Set(['blood', 'fire', 'water', 'love', 'purple', 'crystal', 'nature', 'rock']);
+        const allowed = new Set(['blood', 'fire', 'water', 'love', 'purple', 'crystal', 'nature', 'rock', 'light']);
         const nextTheme = allowed.has(String(theme || '').trim()) ? String(theme).trim() : 'fire';
         document.body.setAttribute('data-dashboard-theme', nextTheme);
     }
@@ -227,13 +234,15 @@ export function registerBookStateModule(app) {
         scheduleBookStateSave();
     }
 
-    function setStatus(text) {
-        if (els.bookStatus) els.bookStatus.textContent = String(text || '').trim() || 'Ready.';
+    function setStatus(text, tone = '') {
+        if (!els.bookStatus) return;
+        els.bookStatus.textContent = els.bookStatus.title = String(text || '').trim() || 'Ready.';
+        els.bookStatus.dataset.tone = tone;
     }
 
     function updateSealButton() {
         if (!els.sealBookButton) return;
-        els.sealBookButton.textContent = state.sealed ? `Chains Holding (${state.sealIntegrity})` : 'Seal Book';
+        els.sealBookButton.querySelector('span').textContent = state.sealed ? `Click the book to break ${state.sealIntegrity} chain${state.sealIntegrity === 1 ? '' : 's'}` : 'Seal with chains';
         els.sealBookButton.disabled = state.sealed;
     }
 
@@ -253,7 +262,7 @@ export function registerBookStateModule(app) {
         state.animationPageCanvases.clear();
         updateSealButton();
         closeContextMenus();
-        setStatus('The book is sealed. Click the chained cover repeatedly to break it open.');
+        setStatus('The book is sealed. Click the chains to break them.');
         app.requestBookRender();
     }
 
@@ -281,16 +290,16 @@ export function registerBookStateModule(app) {
             if (page.type === 'dynamic-placeholder') {
                 state.dynamicPages.forEach(dynamicPage => pages.push(dynamicPage));
                 if (state.dynamicPages.length === 0) {
-                    pages.push({ image: '', text: 'Add pages from disk,\nimage pools, or recents.', bg: '#fdfbf0', textColor: '#555', fontSize: 22 });
+                    pages.push({ text: 'Your pictures go here.', bg: state.bgColor, fontSize: 22 });
                 } else if (state.dynamicPages.length % 2 === 0) {
-                    pages.push({ bg: bookSkins[state.bookStyle]?.pageSurface || '#fdfbf0', textColor: '#000', fontSize: 22, text: '' });
+                    pages.push({ bg: state.bgColor, fontSize: 22, text: '' });
                 }
                 return;
             }
             if (page.text === 'MY\nJOURNAL') {
                 pages.push({ ...page, text: String(activeBook.title || 'Untitled Book').replace(/\s+/g, '\n'), fontSize: 42 });
             } else if (page.text === 'A collection of\ncaptured moments.') {
-                pages.push({ ...page, text: String(activeBook.description || 'A collection of captured moments.').replace(/\s+/g, ' ') });
+                pages.push({ ...page, bg: state.bgColor, textColor: '', text: String(activeBook.description || 'A collection of captured moments.').replace(/\s+/g, ' ') });
             } else {
                 pages.push(page);
             }
@@ -420,7 +429,7 @@ export function registerBookStateModule(app) {
 
     function toggleInspectMode() {
         setInspectMode(!state.inspectMode);
-        setStatus(state.inspectMode ? 'Inspect mode enabled.' : 'Inspect mode disabled.');
+        setStatus(state.inspectMode ? 'Move the mouse over the book to tilt it.' : 'Tilting is off.');
     }
 
     function setMagnifierEnabled(active) {
@@ -432,7 +441,7 @@ export function registerBookStateModule(app) {
 
     function toggleMagnifierEnabled() {
         setMagnifierEnabled(!state.magnifierEnabled);
-        setStatus(state.magnifierEnabled ? 'Magnifier enabled.' : 'Magnifier disabled.');
+        setStatus(state.magnifierEnabled ? 'Move the mouse over the book to look closer.' : 'Magnifying glass is off.');
     }
 
     function setMagnifierPointer(point) {
@@ -451,11 +460,10 @@ export function registerBookStateModule(app) {
 
     function syncClosedBookUi() {
         if (els.inspectBookButton) {
-            els.inspectBookButton.classList.toggle('is-active', state.inspectMode);
+            els.inspectBookButton.disabled = !state.inspectMode && !isClosedBookVisible(state.pagesData?.length ? state.pagesData : buildPagesData());
             els.inspectBookButton.setAttribute('aria-pressed', state.inspectMode ? 'true' : 'false');
         }
         if (els.magnifierButton) {
-            els.magnifierButton.classList.toggle('is-active', state.magnifierEnabled);
             els.magnifierButton.setAttribute('aria-pressed', state.magnifierEnabled ? 'true' : 'false');
         }
         if (els.magnifierLens) els.magnifierLens.classList.toggle('hidden', !state.magnifierEnabled || !state.magnifierVisible);
@@ -463,10 +471,8 @@ export function registerBookStateModule(app) {
             els.canvas.style.cursor = 'none';
         } else if (state.inspectMode) {
             els.canvas.style.cursor = 'grab';
-        } else if (els.inspectBookButton?.classList.contains('is-active')) {
-            els.canvas.style.cursor = 'pointer';
         } else {
-            els.canvas.style.cursor = 'default';
+            els.canvas.style.cursor = 'pointer';
         }
     }
 
@@ -489,7 +495,8 @@ export function registerBookStateModule(app) {
             text: String(input.text || '').trim(),
             sourceKind: String(input.sourceKind || 'upload'),
             mediaKind,
-            bg: String(input.bg || '#fdfbf0')
+            bg: String(input.bg || state.bgColor || '#fdfbf0'),
+            fontSize: Number(input.fontSize) || state.fontSize
         };
     }
 
@@ -506,8 +513,7 @@ export function registerBookStateModule(app) {
         if (!rawValue || rawValue === 'end') return state.dynamicPages.length;
         if (rawValue === 'start') return 0;
         if (rawValue === 'after-current') {
-            const currentVisibleIndex = Math.max(0, Math.floor(Math.max(0, state.currentPage - 2) / 2));
-            return Math.min(state.dynamicPages.length, currentVisibleIndex + 1);
+            return Math.max(0, Math.min(state.dynamicPages.length, state.currentPage - 1));
         }
         if (rawValue.startsWith('before:')) {
             const pageId = rawValue.slice('before:'.length);
@@ -535,9 +541,9 @@ export function registerBookStateModule(app) {
         const previous = String(state.insertPosition || els.insertPositionSelect.value || 'end').trim() || 'end';
         els.insertPositionSelect.innerHTML = '';
         const options = [
-            { value: 'start', label: 'At beginning of dynamic pages' },
-            { value: 'after-current', label: 'After current spread' },
-            { value: 'end', label: 'Before ending page' }
+            { value: 'start', label: 'At the start' },
+            { value: 'after-current', label: 'After the open pages' },
+            { value: 'end', label: 'At the end' }
         ];
         state.dynamicPages.forEach((page, index) => {
             options.push({ value: `before:${page.id}`, label: `Before page ${index + 1}: ${page.name}` });
@@ -609,8 +615,8 @@ export function registerBookStateModule(app) {
         if (!container) return;
         container.innerHTML = '';
         if (!Array.isArray(items) || items.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'media-empty';
+            const empty = document.createElement('p');
+            empty.className = 'tool-empty';
             empty.textContent = emptyText;
             container.appendChild(empty);
             return;
@@ -636,8 +642,9 @@ export function registerBookStateModule(app) {
             actions.className = 'media-actions';
             const toggleButton = document.createElement('button');
             toggleButton.type = 'button';
-            toggleButton.className = 'ghost-button icon-button';
+            toggleButton.className = 'small';
             toggleButton.textContent = selectedIds.has(item.id) ? 'Selected' : 'Select';
+            toggleButton.setAttribute('aria-pressed', String(selectedIds.has(item.id)));
             toggleButton.addEventListener('click', () => {
                 if (selectedIds.has(item.id)) selectedIds.delete(item.id);
                 else selectedIds.add(item.id);
@@ -645,7 +652,7 @@ export function registerBookStateModule(app) {
             });
             const addButton = document.createElement('button');
             addButton.type = 'button';
-            addButton.className = 'secondary-button icon-button';
+            addButton.className = 'small';
             addButton.textContent = 'Insert';
             addButton.addEventListener('click', () => {
                 addDynamicPages([{ id: item.id, image: item.url, name: item.name, text: item.detail || '', sourceKind: 'dashboard', type: mediaKind === 'video' ? 'video/mp4' : '' }]);
@@ -663,26 +670,28 @@ export function registerBookStateModule(app) {
     function renderPageQueue() {
         if (!els.pageQueue) return;
         els.pageQueue.innerHTML = '';
+        if (els.clearAddedPagesButton) els.clearAddedPagesButton.disabled = state.dynamicPages.length === 0;
         if (state.dynamicPages.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'media-empty';
-            empty.textContent = 'No custom image pages added yet.';
-            els.pageQueue.appendChild(empty);
+            els.pageQueue.innerHTML = '<div class="tool-empty"><i class="bi bi-file-earmark-image" aria-hidden="true"></i><strong>No pages yet</strong><span>Choose or drop pictures, and they are listed here.</span></div>';
             return;
         }
-        state.dynamicPages.forEach(page => {
+        state.dynamicPages.forEach((page, index) => {
             const card = document.createElement('div');
             card.className = 'page-card';
             card.dataset.pageId = page.id;
             card.draggable = true;
             const previewTag = page.mediaKind === 'video' ? 'video' : 'img';
             card.innerHTML = `
-                <${previewTag} class="media-thumb" src="${page.image}" ${page.mediaKind === 'video' ? 'muted playsinline preload="metadata"' : `alt="${app.escapeHtml(page.name)}" loading="lazy"`}></${previewTag}>
-                <div class="media-meta">
-                    <div class="page-name">${app.escapeHtml(page.name)}</div>
-                    <input class="page-title-input" value="${app.escapeHtml(page.name)}" aria-label="Page title">
-                    <textarea class="page-text-input" rows="2" placeholder="Page text">${app.escapeHtml(page.text || '')}</textarea>
-                    <div class="page-detail">${app.escapeHtml(page.sourceKind)}</div>
+                <button type="button" class="page-thumb" title="Open this page" aria-label="Open page ${index + 1}">
+                    <${previewTag} src="${app.escapeHtml(page.image)}" ${page.mediaKind === 'video' ? 'muted playsinline preload="metadata"' : 'alt="" loading="lazy" draggable="false"'}></${previewTag}>
+                    <span>${index + 1}</span>
+                </button>
+                <div class="page-fields">
+                    <div class="page-title-row">
+                        <input type="text" class="page-title-input" value="${app.escapeHtml(page.name)}" aria-label="Name of page ${index + 1}">
+                        <button type="button" class="ghost icon small page-menu-button" aria-label="More for page ${index + 1}" aria-haspopup="menu" title="More"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
+                    </div>
+                    <textarea class="page-text-input" rows="2" placeholder="Text on the page" aria-label="Text on page ${index + 1}">${app.escapeHtml(page.text || '')}</textarea>
                 </div>`;
             const titleInput = card.querySelector('.page-title-input');
             const textInput = card.querySelector('.page-text-input');
@@ -690,7 +699,6 @@ export function registerBookStateModule(app) {
                 page.name = String(event.target?.value || '').trim() || 'Book Page';
                 populateInsertPositionSelect();
                 scheduleBookStateSave();
-                scheduleInitBook(180);
             });
             textInput?.addEventListener('input', event => {
                 page.text = String(event.target?.value || '');
@@ -701,44 +709,17 @@ export function registerBookStateModule(app) {
                 app.requestBookRender();
             });
 
-            const actions = document.createElement('div');
-            actions.className = 'page-actions';
-            const insertButton = document.createElement('button');
-            insertButton.type = 'button';
-            insertButton.className = 'secondary-button page-slot-button';
-            insertButton.textContent = 'Insert Here';
-            insertButton.addEventListener('click', () => {
-                setInsertPosition(`before:${page.id}`);
-                setStatus(`Insert target set before ${page.name}.`);
+            // Dragging inside a text field selects text instead of moving the card.
+            card.querySelectorAll('input, textarea').forEach(field => {
+                field.addEventListener('focus', () => { card.draggable = false; });
+                field.addEventListener('blur', () => { card.draggable = true; });
             });
-            const uploadButton = document.createElement('button');
-            uploadButton.type = 'button';
-            uploadButton.className = 'ghost-button page-slot-button';
-            uploadButton.textContent = 'Upload Here';
-            uploadButton.addEventListener('click', () => {
-                state.pendingUploadAction = { type: 'before', pageId: page.id };
-                els.contextFileUpload?.click();
+            card.querySelector('.page-thumb').addEventListener('click', () => goToPage(page.id));
+            card.querySelector('.page-menu-button').addEventListener('click', event => {
+                event.stopPropagation();
+                const box = event.currentTarget.getBoundingClientRect();
+                openPageContextMenu(page.id, box.right, box.bottom + 4);
             });
-            const gotoButton = document.createElement('button');
-            gotoButton.type = 'button';
-            gotoButton.className = 'secondary-button page-slot-button';
-            gotoButton.textContent = 'Go To Page';
-            gotoButton.addEventListener('click', () => {
-                goToPage(page.id);
-            });
-            const removeButton = document.createElement('button');
-            removeButton.type = 'button';
-            removeButton.className = 'ghost-button icon-button';
-            removeButton.textContent = 'Remove';
-            removeButton.addEventListener('click', () => {
-                state.dynamicPages = state.dynamicPages.filter(entry => entry.id !== page.id);
-                getActiveBook().dynamicPages = state.dynamicPages;
-                state.currentPage = 0;
-                scheduleBookStateSave();
-                void app.initBook();
-            });
-            actions.append(insertButton, uploadButton, gotoButton, removeButton);
-            card.appendChild(actions);
 
             card.addEventListener('contextmenu', event => {
                 event.preventDefault();
@@ -786,15 +767,15 @@ export function registerBookStateModule(app) {
         else if (targetIndex % 2 === 0) nextPage = targetIndex;
         else nextPage = Math.max(0, targetIndex - 1);
         state.currentPage = nextPage;
-        app.requestBookRender();
+        void app.initBook();
     }
 
     function renderDashboardMedia() {
         const selectedPoolId = String(els.imagePoolSelect?.value || '').trim();
         const pool = state.imagePools.find(entry => entry.id === selectedPoolId) || null;
         const poolImages = pool ? pool.images.map((image, index) => normalizePoolImage(pool.id, image, index)).filter(Boolean) : [];
-        renderSelectableMediaList(els.imagePoolList, poolImages, state.selectedPoolImageIds, 'No pool images available.', 'pool');
-        renderSelectableMediaList(els.recentGeneratedList, state.recentImages, state.selectedRecentImageIds, 'No recent generated images loaded yet.', 'recent');
+        renderSelectableMediaList(els.imagePoolList, poolImages, state.selectedPoolImageIds, 'This pool has no images. Choose another pool or press Refresh.', 'pool');
+        renderSelectableMediaList(els.recentGeneratedList, state.recentImages, state.selectedRecentImageIds, 'No recent images. Make one in Image Studio, then press Refresh.', 'recent');
         renderPageQueue();
     }
 
@@ -836,12 +817,12 @@ export function registerBookStateModule(app) {
     }
 
     async function refreshDashboardMedia() {
-        setStatus('Refreshing image pools and recent generated images...');
+        setStatus('Loading your URage images…');
         try {
             await Promise.all([loadImagePools(), loadRecentGeneratedImages()]);
-            setStatus('Dashboard media refreshed.');
+            setStatus('Your URage images are up to date.', 'success');
         } catch {
-            setStatus('Could not load the URage Now image library. You can still upload images from your device.');
+            setStatus('Could not load your URage images. You can still add files from your computer.', 'error');
         }
     }
 
@@ -850,7 +831,9 @@ export function registerBookStateModule(app) {
         entries.forEach(entry => {
             const url = String(entry?.image || '').trim();
             if (!url) return;
-            nextPages.push(createDynamicPage(entry));
+            const page = createDynamicPage(entry);
+            if ([...state.dynamicPages, ...nextPages].some(other => other.id === page.id)) page.id = crypto.randomUUID();
+            nextPages.push(page);
         });
         if (nextPages.length === 0) return;
         const insertAt = Number.isInteger(options?.insertAt) ? Math.max(0, Math.min(state.dynamicPages.length, options.insertAt)) : getInsertIndexFromSelection();
@@ -870,7 +853,7 @@ export function registerBookStateModule(app) {
         addDynamicPages(selected.map(item => ({ id: item.id, image: item.url, name: item.name, text: item.detail || '', sourceKind: `pool:${pool.name}` })));
         state.selectedPoolImageIds.clear();
         renderDashboardMedia();
-        setStatus(`Added ${selected.length} pool image page${selected.length === 1 ? '' : 's'} to the book.`);
+        setStatus(`Added ${selected.length} page${selected.length === 1 ? '' : 's'}.`, 'success');
     }
 
     function addAllPoolImages() {
@@ -880,7 +863,7 @@ export function registerBookStateModule(app) {
         const items = pool.images.map((image, index) => normalizePoolImage(pool.id, image, index)).filter(Boolean);
         if (items.length === 0) return setStatus('Selected pool has no images.');
         addDynamicPages(items.map(item => ({ id: item.id, image: item.url, name: item.name, text: item.detail || '', sourceKind: `pool:${pool.name}` })));
-        setStatus(`Added all ${items.length} pool image page${items.length === 1 ? '' : 's'} to the book.`);
+        setStatus(`Added ${items.length} page${items.length === 1 ? '' : 's'}.`, 'success');
     }
 
     function addSelectedRecentImages() {
@@ -889,13 +872,13 @@ export function registerBookStateModule(app) {
         addDynamicPages(selected.map(item => ({ id: item.id, image: item.url, name: item.name, text: item.detail || '', sourceKind: 'recent-generated' })));
         state.selectedRecentImageIds.clear();
         renderDashboardMedia();
-        setStatus(`Added ${selected.length} recent generated image page${selected.length === 1 ? '' : 's'} to the book.`);
+        setStatus(`Added ${selected.length} page${selected.length === 1 ? '' : 's'}.`, 'success');
     }
 
     function addAllRecentImages() {
         if (state.recentImages.length === 0) return setStatus('No recent generated images loaded yet.');
         addDynamicPages(state.recentImages.map(item => ({ id: item.id, image: item.url, name: item.name, text: item.detail || '', sourceKind: 'recent-generated' })));
-        setStatus(`Added all ${state.recentImages.length} recent generated image pages to the book.`);
+        setStatus(`Added ${state.recentImages.length} page${state.recentImages.length === 1 ? '' : 's'}.`, 'success');
     }
 
     function moveDynamicPage(pageId, delta) {
@@ -916,7 +899,7 @@ export function registerBookStateModule(app) {
         if (fromIndex < 0 || beforeIndex < 0 || fromIndex === beforeIndex) return;
         const [page] = state.dynamicPages.splice(fromIndex, 1);
         const nextIndex = state.dynamicPages.findIndex(entry => entry.id === beforePageId);
-        state.dynamicPages.splice(nextIndex < 0 ? state.dynamicPages.length : nextIndex, 0, page);
+        state.dynamicPages.splice(fromIndex < beforeIndex ? nextIndex + 1 : nextIndex, 0, page);
         getActiveBook().dynamicPages = state.dynamicPages;
         scheduleBookStateSave();
         void app.initBook();
@@ -930,9 +913,17 @@ export function registerBookStateModule(app) {
         }
         state.dynamicPages = state.dynamicPages.filter(page => page.id !== pageId);
         getActiveBook().dynamicPages = state.dynamicPages;
-        state.currentPage = 0;
+        state.currentPage = Math.min(state.currentPage, buildPagesData().length - 2);
+        state.currentPage -= state.currentPage % 2;
         scheduleBookStateSave();
         void app.initBook();
+    }
+
+    function placeMenu(menu, x, y) {
+        menu.hidden = false;
+        menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8))}px`;
+        menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8))}px`;
+        menu.querySelector('button:not(:disabled)')?.focus();
     }
 
     function openPageContextMenu(target, x, y) {
@@ -940,9 +931,11 @@ export function registerBookStateModule(app) {
         const pageId = typeof target === 'string' ? target : String(target?.pageId || '');
         state.contextMenuPageId = pageId;
         state.contextMenuInsertIndex = Number.isInteger(target?.insertIndex) ? target.insertIndex : null;
-        els.pageContextMenu.hidden = false;
-        els.pageContextMenu.style.left = `${Math.max(12, x)}px`;
-        els.pageContextMenu.style.top = `${Math.max(12, y)}px`;
+        const index = state.dynamicPages.findIndex(page => page.id === pageId);
+        els.pageContextMenu.querySelectorAll('[data-needs-page]').forEach(button => { button.disabled = index < 0; });
+        if (index === 0) els.pageContextMenu.querySelector('[data-action="move-up"]').disabled = true;
+        if (index === state.dynamicPages.length - 1) els.pageContextMenu.querySelector('[data-action="move-down"]').disabled = true;
+        placeMenu(els.pageContextMenu, x, y);
     }
 
     function closePageContextMenu() {
@@ -955,9 +948,7 @@ export function registerBookStateModule(app) {
     function openMediaContextMenu(item, x, y) {
         if (!els.mediaContextMenu) return;
         state.contextMenuMediaItem = item || null;
-        els.mediaContextMenu.hidden = false;
-        els.mediaContextMenu.style.left = `${Math.max(12, x)}px`;
-        els.mediaContextMenu.style.top = `${Math.max(12, y)}px`;
+        placeMenu(els.mediaContextMenu, x, y);
     }
 
     function closeMediaContextMenu() {
@@ -987,9 +978,7 @@ export function registerBookStateModule(app) {
 
     function resetMediaTrayPosition() {
         if (!els.mediaTray) return;
-        els.mediaTray.style.left = 'auto';
-        els.mediaTray.style.top = '24px';
-        els.mediaTray.style.right = '24px';
+        els.mediaTray.style.left = els.mediaTray.style.top = els.mediaTray.style.right = '';
     }
 
     function setTrayPointerCapture(handle, pointerId) {
@@ -1055,8 +1044,9 @@ export function registerBookStateModule(app) {
         if (tab) setMediaTrayTab(tab);
         els.mediaTray.classList.toggle('hidden', open !== true);
         if (open === true) {
-            if (!els.mediaTray.style.left || els.mediaTray.style.left === 'auto') resetMediaTrayPosition();
+            resetMediaTrayPosition();
             populatePoolSelect();
+            if (state.imagePools.length === 0 && state.recentImages.length === 0) void refreshDashboardMedia();
         }
     }
 
@@ -1104,8 +1094,7 @@ export function registerBookStateModule(app) {
         if (action === 'insert-selected-spot') {
             addDynamicPages([entry]);
         } else if (action === 'insert-after-current') {
-            const currentVisibleIndex = Math.max(0, Math.floor(Math.max(0, state.currentPage - 2) / 2));
-            addDynamicPages([entry], { insertAt: Math.min(state.dynamicPages.length, currentVisibleIndex + 1) });
+            addDynamicPages([entry], { insertAt: Math.max(0, Math.min(state.dynamicPages.length, state.currentPage - 1)) });
         } else if (action === 'insert-at-start') {
             addDynamicPages([entry], { insertAt: 0 });
         } else if (action === 'insert-at-end') {
@@ -1186,44 +1175,49 @@ export function registerBookStateModule(app) {
         link.download = `${bookName}.json`;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
-        setStatus(`Exported ${bookName}.json for Unity. Put the page pictures in a Resources folder named "${folder}" (file names without extension), then open the JSON's asset in the Book Creator.`);
+        setStatus(`Exported ${bookName}.json. In Unity, put the page pictures in a Resources folder named "${folder}".`, 'success');
     }
 
     async function exportBookAsImage() {
         const overlay = app.$('export-overlay');
-        if (!overlay) return;
-        overlay.classList.remove('hidden');
+        if (!overlay || overlay.open) return;
         const statusEl = app.$('export-status');
-        if (statusEl) statusEl.textContent = 'Rendering book as image...';
         const dlBtn = app.$('download-export-button');
-        if (dlBtn) dlBtn.onclick = null;
+        statusEl.dataset.tone = '';
+        statusEl.textContent = 'Drawing the pages…';
+        dlBtn.disabled = true;
+        dlBtn.onclick = null;
+        overlay.showModal();
         const pagesData = state.pagesData?.length ? state.pagesData : buildPagesData();
 
         const renderAll = async () => {
             for (let i = 0; i < pagesData.length; i += 1) {
-                if (statusEl) statusEl.textContent = `Rendering page ${i + 1} of ${pagesData.length}...`;
+                statusEl.textContent = `Drawing page ${i + 1} of ${pagesData.length}…`;
                 await app.ensurePageRendered(i, state.activeRenderToken);
             }
         };
 
         const createExportImage = async () => {
-            const totalHeight = pagesData.length * pageHeight;
+            // Page 0 is the empty left side of the closed book. Long books get more columns.
+            const rows = Math.min(50, pagesData.length - 1);
             const exportCanvas = document.createElement('canvas');
-            exportCanvas.width = pageWidth;
-            exportCanvas.height = totalHeight;
+            exportCanvas.width = pageWidth * Math.ceil((pagesData.length - 1) / rows);
+            exportCanvas.height = rows * pageHeight;
             const expCtx = exportCanvas.getContext('2d');
-            for (let i = 0; i < pagesData.length; i += 1) {
+            for (let i = 1; i < pagesData.length; i += 1) {
+                const x = Math.floor((i - 1) / rows) * pageWidth;
+                const y = ((i - 1) % rows) * pageHeight;
                 const pageCanvas = state.prerenderedPages[i];
                 if (pageCanvas) {
-                    expCtx.drawImage(pageCanvas, 0, i * pageHeight, pageWidth, pageHeight);
+                    expCtx.drawImage(pageCanvas, x, y, pageWidth, pageHeight);
                     continue;
                 }
                 expCtx.fillStyle = '#fdfbf0';
-                expCtx.fillRect(0, i * pageHeight, pageWidth, pageHeight);
+                expCtx.fillRect(x, y, pageWidth, pageHeight);
                 expCtx.fillStyle = '#6f6258';
                 expCtx.textAlign = 'center';
                 expCtx.font = '14px sans-serif';
-                expCtx.fillText(`Page ${i + 1}`, pageWidth / 2, i * pageHeight + pageHeight / 2);
+                expCtx.fillText(`Page ${i + 1}`, x + pageWidth / 2, y + pageHeight / 2);
             }
             return exportCanvas;
         };
@@ -1231,24 +1225,21 @@ export function registerBookStateModule(app) {
         try {
             await renderAll();
             const expCanvas = await createExportImage();
-            if (statusEl) statusEl.textContent = 'Creating download link...';
-            expCanvas.toBlob(blob => {
-                if (!blob) return setStatus('Export failed: could not create image blob.');
-                const url = URL.createObjectURL(blob);
-                if (dlBtn) {
-                    dlBtn.onclick = () => {
-                        const link = document.createElement('a');
-                        link.href = url;
-                        link.download = 'book-export.png';
-                        link.click();
-                        setTimeout(() => URL.revokeObjectURL(url), 5000);
-                    };
-                }
-                setStatus('Export complete. Click Download Image.');
-            }, 'image/png');
+            const blob = await new Promise(resolve => expCanvas.toBlob(resolve, 'image/png'));
+            if (!blob) throw new Error('the image is too tall for this browser');
+            const url = URL.createObjectURL(blob);
+            overlay.addEventListener('close', () => setTimeout(() => URL.revokeObjectURL(url), 5000), { once: true });
+            dlBtn.onclick = () => {
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'book-export.png';
+                link.click();
+            };
+            dlBtn.disabled = false;
+            statusEl.textContent = `All ${pagesData.length - 1} pages are ready in one image.`;
         } catch (err) {
-            if (statusEl) statusEl.textContent = `Export failed: ${err?.message || 'unknown'}`;
-            setStatus(`Export error: ${err?.message || 'unknown'}`);
+            statusEl.dataset.tone = 'error';
+            statusEl.textContent = `Could not make the image: ${err?.message || 'unknown error'}.`;
         }
     }
 
@@ -1302,8 +1293,8 @@ export function registerBookStateModule(app) {
         renderPageQueue();
         const customCount = state.dynamicPages.length;
         setStatus(customCount === 0
-            ? 'Book ready. Add pages from disk to fill it.'
-            : `Book ready with ${customCount} custom page${customCount === 1 ? '' : 's'}. Visible pages load as you turn.`);
+            ? 'Click the book to open it.'
+            : `Book ready with ${customCount} added page${customCount === 1 ? '' : 's'}.`);
     }
 
     function hasLiveMedia(data) {

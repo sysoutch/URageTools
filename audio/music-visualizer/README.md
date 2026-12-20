@@ -9,29 +9,29 @@ A retro-inspired, interactive music visualizer with multiple visualization modes
 ### 🎨 Multiple Visualization Modes
 
 - **Bars** - Classic frequency spectrum with falling peaks for dynamic effect
-- **Circular** - Radial visualization with bars extending from the center point
-- **Waveform** - Smooth waveform display with mirrored bottom fill
+- **Circle** - Radial visualization with bars extending from the center point
+- **Wave** - Smooth waveform display with mirrored bottom fill
 - **Spectrum** - Gradient-filled frequency bars with smooth transitions
 - **Orbs** - Animated glowing orbs that pulse and float with the music
 
-### 🌈 Color Modes
+### 🌈 Colors
 
-- **Spectrum** - Full rainbow colors based on frequency distribution
-- **Mono Green** - Classic matrix-style green monochrome (retro)
-- **Mono Cyan** - Cool cyan/teal monochrome aesthetic
-- **Gradient** - Smooth gradient from cool blue to warm orange
+- **Rainbow** - Full rainbow colors based on frequency distribution
+- **Green** - Classic matrix-style green monochrome (retro)
+- **Cyan** - Cool cyan/teal monochrome aesthetic
+- **Neon** - From cyan through blue to pink
 
 ### ⚙️ Customization Options
 
 - **Pixel Size Selection** - Choose your retro pixel density:
-  - 16-Bit (Smooth) - High resolution, smooth rendering
-  - 8-Bit (Chunky) - Medium resolution, classic 8-bit look
-  - 4-Bit (Extreme) - Low resolution, extreme pixelated effect
+  - Smooth - High resolution, smooth rendering
+  - Chunky - Medium resolution, classic 8-bit look
+  - Extreme - Low resolution, extreme pixelated effect
 
 ## How to Use
 
-1. **Load Audio**: Click the "Load Track" button to select an audio file from your device
-2. **Select View**: Choose your preferred visualization mode from the "View Type" dropdown
+1. **Load Audio**: Click "Open audio" or drop an audio file from your device
+2. **Select View**: Choose your preferred visualization mode under "View"
 3. **Pick Colors**: Select a color mode that matches your vibe
 4. **Adjust Pixel Size**: Fine-tune the pixelation level for your desired aesthetic
 5. **Enjoy**: Watch the visualizer respond to your music in real-time
@@ -67,7 +67,7 @@ Features animated glowing orbs that pulse and float with the music. Each orb res
 
 - **Web Audio API**: Uses the Web Audio API's AnalyserNode for real-time frequency analysis
 - **Canvas Rendering**: All visualizations rendered using HTML5 Canvas 2D context
-- **FFT Size**: 256-point Fast Fourier Transform for balanced detail and performance
+- **FFT Size**: 2048-point Fast Fourier Transform, shown as 96 bands
 - **Frame Rate**: Optimized animation loop using requestAnimationFrame
 - **Responsive**: Adapts to different screen sizes while maintaining aspect ratio
 

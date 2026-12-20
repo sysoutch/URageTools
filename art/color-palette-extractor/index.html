@@ -1,16 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../../shared/css/sidebar-scrollview.css">
-    <link rel="stylesheet" href="../../shared/css/components/upload-card.css">
-    <link rel="stylesheet" href="style.css?v=2">
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <title>Color Palette Extractor | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/color-palette-extractor/">
 <meta name="description" content="A powerful tool for extracting color palettes from images with accessibility analysis and WCAG compliance checking.">
@@ -26,72 +21,101 @@
 <meta name="twitter:description" content="A powerful tool for extracting color palettes from images with accessibility analysis and WCAG compliance checking.">
 <meta name="twitter:image" content="https://urage.net/tools/art/color-palette-extractor/thumbnail.png">
 </head>
-<body class="palette-extractor" data-dashboard-theme="fire">
+<body data-dashboard-theme="fire">
+    <div class="tool-app">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>Color Palette Extractor</h1>
+                <p>Finds the main colors of an image. Click a color to copy it, or save the whole palette.</p>
+            </div>
+        </header>
+        <div class="tool-editor">
+            <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Color Palette Extractor">
+                <div class="tool-side-scroll">
+                    <section class="tool-section">
+                        <label class="tool-drop compact" for="file-input">
+                            <input type="file" id="file-input" class="visually-hidden" accept="image/*">
+                            <i class="bi bi-image" aria-hidden="true"></i>
+                            <strong>Open an image</strong>
+                        </label>
+                        <img class="palette-source" id="image-preview" alt="The opened image" hidden>
+                    </section>
 
-<header class="palette-header">
-    <h1>COLOR PALETTE EXTRACTOR</h1>
-    <p>Professional Extraction, WCAG Analysis & Production Asset Generation</p>
-</header>
+                    <section class="tool-section" aria-labelledby="paletteTitle">
+                        <h2 id="paletteTitle">Palette</h2>
+                        <label class="tool-field" for="c-count">
+                            <span>Number of colors <output id="c-val">16</output></span>
+                            <input type="range" id="c-count" min="4" max="64" value="16">
+                        </label>
+                        <label class="tool-field" for="sort">
+                            <span>Sort by</span>
+                            <select id="sort">
+                                <option value="freq">Most used first</option>
+                                <option value="lum">Brightest first</option>
+                            </select>
+                        </label>
+                    </section>
 
-<div class="app-container">
-    <main class="card">
-        <div class="drop-section">
-            <label class="upload-card" for="file-input">
-                <span class="upload-card-icon arrow-icon">&#8595;</span>
-                <strong>Choose an image</strong>
-                <span>or drag it here to analyze.</span>
-                <input type="file" id="file-input" hidden accept="image/*">
-            </label>
-            <img id="image-preview" alt="Preview">
+                    <section class="tool-section" aria-labelledby="historyTitle">
+                        <div class="tool-panel-head">
+                            <h2 id="historyTitle">Recent images</h2>
+                            <button class="small" id="clear-history" type="button" hidden>Clear</button>
+                        </div>
+                        <div class="palette-history" id="history-list"></div>
+                    </section>
+                </div>
+                <div class="tool-side-foot">
+                    <button class="primary" id="download-texture" type="button" title="One pixel per color, for shaders and pixel art" disabled><i class="bi bi-download" aria-hidden="true"></i>Download palette PNG</button>
+                </div>
+            </aside>
+
+            <main class="tool-stage" id="stage">
+                <div class="tool-stage-bar" role="toolbar" aria-label="Palette">
+                    <div class="tool-segments" id="layout" role="group" aria-label="View">
+                        <button type="button" data-layout="grid" aria-pressed="true">Grid</button>
+                        <button type="button" data-layout="strip" aria-pressed="false">Strip</button>
+                    </div>
+                    <p class="tool-status" id="status" role="status" aria-live="polite">Open an image to start.</p>
+                    <button class="small" id="copy-all" type="button" aria-label="Copy all colors" title="Copy all colors" disabled><i class="bi bi-copy" aria-hidden="true"></i><span class="wide-only">Copy all</span></button>
+                </div>
+                <div class="palette-view" id="palette-view">
+                    <div class="grid-view" id="palette-output"></div>
+                    <label class="tool-empty palette-empty" id="empty" for="file-input">
+                        <i class="bi bi-palette" aria-hidden="true"></i>
+                        <strong>Drop, paste or choose an image</strong>
+                        <span>PNG, JPEG, GIF or WebP. It stays on your computer.</span>
+                    </label>
+                </div>
+            </main>
+
+            <aside class="tool-side" aria-labelledby="contrastTitle">
+                <div class="tool-side-scroll">
+                    <section class="tool-section">
+                        <h2 id="contrastTitle">Text contrast</h2>
+                        <div class="tool-segments" id="contrast-on" role="group" aria-label="Text on">
+                            <button type="button" data-on="white" aria-pressed="true">On white</button>
+                            <button type="button" data-on="black" aria-pressed="false">On black</button>
+                        </div>
+                        <p class="tool-hint">How well text in each color reads. AA needs 4.5, AAA needs 7.</p>
+                        <div id="contrast-list"></div>
+                    </section>
+                </div>
+            </aside>
         </div>
+    </div>
 
-        <div class="controls">
-            <div class="field">
-                <label>Swatches: <span id="c-val" style="color:var(--p)">16</span></label>
-                <input type="range" id="c-count" min="4" max="64" value="16">
+    <dialog class="tool-dialog" id="clear-dialog" aria-labelledby="clearTitle">
+        <form method="dialog" class="palette-dialog">
+            <h2 id="clearTitle">Clear recent images?</h2>
+            <p>This deletes all saved images and palettes from this browser. It cannot be undone.</p>
+            <div class="tool-row">
+                <button value="cancel">Keep them</button>
+                <button class="danger" value="clear">Clear</button>
             </div>
-            <div class="field">
-                <label for="sort">Sort By</label>
-                <select id="sort">
-                    <option value="freq">Popularity</option>
-                    <option value="lum">Luminance</option>
-                </select>
-            </div>
-            <div class="field">
-                <label for="layout">View</label>
-                <select id="layout">
-                    <option value="grid">Grid</option>
-                    <option value="strip">Strip</option>
-                </select>
-            </div>
-        </div>
-
-        <div id="palette-output" class="grid-view"></div>
-        <button class="btn-export" style="margin-top:20px" onclick="downloadTexture()">💾 Download Texture Map (.png)</button>
-    </main>
-
-    <aside class="sidebar">
-        <div class="card">
-            <label>Accessibility Hub</label>
-            <div id="contrast-list" style="margin-top:15px"></div>
-        </div>
-        
-        <div class="card">
-            <div class="sidebar-header">
-                <label>History Log</label>
-                <button class="btn-clear" onclick="clearHistory()">Clear</button>
-            </div>
-            <div id="history-list" class="history-container">
-                <p style="font-size: 11px; color: var(--text-dim); text-align: center; padding: 20px;">No history records found.</p>
-            </div>
-        </div>
-    </aside>
-</div>
-
-<canvas id="main-canvas"></canvas>
-<input type="color" id="hidden-picker" class="hidden-picker">
-    <script src="script.js?v=2"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+        </form>
+    </dialog>
+    <canvas id="main-canvas" hidden></canvas>
+    <script src="script.js"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

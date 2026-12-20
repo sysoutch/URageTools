@@ -19,7 +19,7 @@ body[data-dashboard-theme] {
   background: var(--tool-bg);
 }
 
-/* Shared application chrome; canvas/image preview colours remain tool-owned. */
+/* Shared application chrome; canvas/image preview colors remain tool-owned. */
 body[data-dashboard-theme] > header {
   background: var(--tool-surface);
   color: var(--tool-text);

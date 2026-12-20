@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css">
 <title>Css Background Generator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/css-background-generator/">
 <meta name="description" content="Create a CSS gradient with optional motion and translucent glass.">
@@ -22,106 +22,130 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/css-background-generator/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <main class="background-tool">
-    <section class="background-controls" aria-label="Background controls">
-      <h1>CSS Background</h1>
-      <fieldset>
-        <legend>Gradient</legend>
-        <label for="gradient-type">Type</label>
-        <select id="gradient-type">
-          <option value="linear">Linear</option>
-          <option value="radial">Radial</option>
-          <option value="conic">Conic</option>
-        </select>
-        <div class="background-colors">
-          <label>Start color <input type="color" id="color1" value="#ff7eb3"></label>
-          <label>End color <input type="color" id="color2" value="#ff758c"></label>
-        </div>
-        <div class="background-presets" aria-label="Color presets">
-          <button type="button" data-colors="#ff7eb3 #ff758c" aria-label="Rose colors" style="--swatch:linear-gradient(90deg,#ff7eb3,#ff758c)"></button>
-          <button type="button" data-colors="#6a11cb #2575fc" aria-label="Indigo colors" style="--swatch:linear-gradient(90deg,#6a11cb,#2575fc)"></button>
-          <button type="button" data-colors="#00c9ff #92fe9d" aria-label="Mint colors" style="--swatch:linear-gradient(90deg,#00c9ff,#92fe9d)"></button>
-        </div>
-        <div id="angle-control">
-          <label for="angle">Angle <output id="angle-value" for="angle">45°</output></label>
-          <input type="range" id="angle" min="0" max="360" value="45">
-        </div>
-        <div id="position-control" hidden>
-          <label for="position">Origin</label>
-          <select id="position">
-            <option value="center">Center</option>
-            <option value="top">Top</option>
-            <option value="bottom">Bottom</option>
-            <option value="left">Left</option>
-            <option value="right">Right</option>
-          </select>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Animation</legend>
-        <label for="animation-type">Motion</label>
-        <select id="animation-type">
-          <option value="none">None</option>
-          <option value="pulse">Pulse</option>
-          <option value="bounce">Bounce</option>
-          <option value="rotate">Rotate</option>
-          <option value="slide">Slide</option>
-        </select>
-        <div id="motion-controls" hidden>
-          <label for="duration">Duration <output id="duration-value" for="duration">3s</output></label>
-          <input type="range" id="duration" min="0.5" max="10" step="0.5" value="3">
-          <label for="delay">Delay <output id="delay-value" for="delay">0s</output></label>
-          <input type="range" id="delay" min="0" max="5" step="0.5" value="0">
-          <label for="timing">Easing</label>
-          <select id="timing">
-            <option value="ease">Ease</option>
-            <option value="linear">Linear</option>
-            <option value="ease-in">Ease in</option>
-            <option value="ease-out">Ease out</option>
-            <option value="ease-in-out">Ease in and out</option>
-          </select>
-          <label for="iteration">Repeat</label>
-          <select id="iteration">
-            <option value="infinite">Continuous</option>
-            <option value="1">Once</option>
-            <option value="2">Twice</option>
-            <option value="3">3 times</option>
-            <option value="4">4 times</option>
-          </select>
-          <div class="background-buttons">
-            <button type="button" id="animate-btn">Replay</button>
-            <button type="button" id="reset-btn">Reset animation</button>
-          </div>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Glass</legend>
-        <label class="background-toggle"><input type="checkbox" id="glass-enabled"> Enable glass</label>
-        <div id="glass-controls" hidden>
-          <label for="blur">Blur <output id="blur-value" for="blur">10px</output></label>
-          <input type="range" id="blur" min="0" max="20" value="10">
-          <label for="opacity">Tint opacity <output id="opacity-value" for="opacity">70%</output></label>
-          <input type="range" id="opacity" min="0" max="1" step="0.1" value="0.7">
-        </div>
-      </fieldset>
-    </section>
-    <section class="background-workspace" aria-label="Preview and CSS">
-      <div class="background-preview" aria-label="Background preview">
-        <div class="generated-background" id="preview-box"></div>
+  <div class="tool-app background-tool">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>CSS Background Generator</h1>
+        <p>Build a gradient with optional motion and glass, then copy the CSS.</p>
       </div>
-      <section class="background-code" aria-labelledby="background-css-title">
-        <div class="background-code-bar">
-          <h2 id="background-css-title">CSS</h2>
-          <div class="background-buttons">
-            <button type="button" id="copy-code">Copy CSS</button>
-            <button type="button" id="download-code">Download CSS</button>
-          </div>
+    </header>
+    <div class="tool-editor">
+      <aside class="tool-side" aria-label="Background settings">
+        <div class="tool-side-scroll">
+          <section class="tool-section" aria-labelledby="gradientTitle">
+            <h2 id="gradientTitle">Gradient</h2>
+            <div class="background-presets" role="group" aria-label="Color presets">
+              <button type="button" data-colors="#ff7eb3 #ff758c" aria-label="Rose" title="Rose"></button>
+              <button type="button" data-colors="#6a11cb #2575fc" aria-label="Indigo" title="Indigo"></button>
+              <button type="button" data-colors="#00c9ff #92fe9d" aria-label="Mint" title="Mint"></button>
+              <button type="button" data-colors="#ff8a4d #c2185b" aria-label="Sunset" title="Sunset"></button>
+              <button type="button" data-colors="#f7d774 #e08e45" aria-label="Sand" title="Sand"></button>
+              <button type="button" data-colors="#232b3e #5c6f91" aria-label="Slate" title="Slate"></button>
+            </div>
+            <div class="background-colors">
+              <label class="tool-field" for="color1"><span>Start color</span><input type="color" id="color1" value="#ff7eb3"></label>
+              <button type="button" id="swap-colors" class="icon" aria-label="Swap the colors" title="Swap the colors"><i class="bi bi-arrow-left-right" aria-hidden="true"></i></button>
+              <label class="tool-field" for="color2"><span>End color</span><input type="color" id="color2" value="#ff758c"></label>
+            </div>
+            <label class="tool-field" for="gradient-type"><span>Shape</span>
+              <select id="gradient-type">
+                <option value="linear">Linear</option>
+                <option value="radial">Radial</option>
+                <option value="conic">Conic</option>
+              </select>
+            </label>
+            <label class="tool-field" id="angle-control" for="angle"><span>Angle <output id="angle-value" for="angle">45°</output></span>
+              <input type="range" id="angle" min="0" max="360" value="45">
+            </label>
+            <label class="tool-field" id="position-control" for="position" hidden><span>Center of the circle</span>
+              <select id="position">
+                <option value="center">Center</option>
+                <option value="top">Top</option>
+                <option value="bottom">Bottom</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="tool-section" aria-labelledby="motionTitle">
+            <h2 id="motionTitle">Motion</h2>
+            <label class="tool-field" for="animation-type"><span>Animation</span>
+              <select id="animation-type">
+                <option value="none">None</option>
+                <option value="pulse">Pulse</option>
+                <option value="bounce">Bounce</option>
+                <option value="rotate">Rotate</option>
+                <option value="slide">Slide</option>
+              </select>
+            </label>
+            <div id="motion-controls" class="tool-fields" hidden>
+              <label class="tool-field" for="duration"><span>Duration <output id="duration-value" for="duration">3s</output></span>
+                <input type="range" id="duration" min="0.5" max="10" step="0.5" value="3">
+              </label>
+              <label class="tool-field" for="delay"><span>Delay <output id="delay-value" for="delay">0s</output></span>
+                <input type="range" id="delay" min="0" max="5" step="0.5" value="0">
+              </label>
+              <div class="tool-grid">
+                <label class="tool-field" for="timing"><span>Easing</span>
+                  <select id="timing">
+                    <option value="ease">Ease</option>
+                    <option value="linear">Linear</option>
+                    <option value="ease-in">Ease in</option>
+                    <option value="ease-out">Ease out</option>
+                    <option value="ease-in-out">In and out</option>
+                  </select>
+                </label>
+                <label class="tool-field" for="iteration"><span>Repeat</span>
+                  <select id="iteration">
+                    <option value="infinite">Forever</option>
+                    <option value="1">Once</option>
+                    <option value="2">Twice</option>
+                    <option value="3">3 times</option>
+                    <option value="4">4 times</option>
+                  </select>
+                </label>
+              </div>
+              <div class="tool-row fill">
+                <button type="button" id="animate-btn"><i class="bi bi-play-fill" aria-hidden="true"></i>Replay</button>
+                <button type="button" id="reset-btn">Reset motion</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="tool-section" aria-label="Glass">
+            <label class="tool-switch" for="glass-enabled"><h2>Glass</h2><input type="checkbox" id="glass-enabled"></label>
+            <div id="glass-controls" class="tool-fields" hidden>
+              <label class="tool-field" for="blur"><span>Blur <output id="blur-value" for="blur">10px</output></span>
+                <input type="range" id="blur" min="0" max="20" value="10">
+              </label>
+              <label class="tool-field" for="opacity"><span>Color strength <output id="opacity-value" for="opacity">70%</output></span>
+                <input type="range" id="opacity" min="0" max="1" step="0.1" value="0.7">
+              </label>
+              <p class="tool-hint">The shapes in the preview only show what is behind the glass. They are not in the CSS.</p>
+            </div>
+          </section>
         </div>
-        <pre id="css-output" tabindex="0"></pre>
-        <p id="copy-status" role="status" hidden></p>
-      </section>
-    </section>
-  </main>
+      </aside>
+
+      <main class="tool-stage" aria-label="Preview and CSS">
+        <div class="background-preview" id="preview-stage" role="img" aria-label="Background preview">
+          <div class="generated-background" id="preview-box"></div>
+        </div>
+        <section class="background-code" aria-labelledby="background-css-title">
+          <div class="tool-stage-bar">
+            <h2 id="background-css-title">CSS</h2>
+            <p id="copy-status" class="tool-status" role="status"></p>
+            <div class="tool-row">
+              <button type="button" id="download-code" class="small"><i class="bi bi-download" aria-hidden="true"></i>Download</button>
+              <button type="button" id="copy-code" class="small primary"><i class="bi bi-copy" aria-hidden="true"></i>Copy CSS</button>
+            </div>
+          </div>
+          <pre id="css-output" tabindex="0"></pre>
+        </section>
+      </main>
+    </div>
+  </div>
   <script src="script.js"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>

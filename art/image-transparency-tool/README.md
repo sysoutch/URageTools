@@ -16,7 +16,7 @@ A simple and intuitive web-based tool for adjusting image transparency and downl
 
 ## How to Use
 
-1. **Upload an Image**: Click the "📁 Choose an Image or Drag & Drop" area or drag and drop an image file onto the upload zone
+1. **Upload an Image**: Click the "Open an image" button, or drop or paste an image anywhere on the page
 2. **Adjust Transparency**: Use the slider to control the opacity level (0% to 100%)
 3. **Clean Non-Opaque Pixels**: Choose whether pixels below the alpha threshold should stay unchanged, become fully transparent, or be replaced by a color
 4. **Preview Changes**: See the transparency effect in real-time on the canvas

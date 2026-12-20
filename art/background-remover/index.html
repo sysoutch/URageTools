@@ -8,17 +8,17 @@
     <link rel="stylesheet" href="style.css">
 <title>Background Remover | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/background-remover/">
-<meta name="description" content="Remove a plain background from an image in your browser: click the background colour, tune tolerance and softness, and download a transparent PNG. Nothing is uploaded.">
+<meta name="description" content="Remove a plain background from an image in your browser: click the background color, tune tolerance and softness, and download a transparent PNG. Nothing is uploaded.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="URage Tools">
 <meta property="og:url" content="https://urage.net/tools/art/background-remover/">
 <meta property="og:title" content="Background Remover | URage Tools">
-<meta property="og:description" content="Remove a plain background from an image in your browser: click the background colour, tune tolerance and softness, and download a transparent PNG. Nothing is uploaded.">
+<meta property="og:description" content="Remove a plain background from an image in your browser: click the background color, tune tolerance and softness, and download a transparent PNG. Nothing is uploaded.">
 <meta property="og:image" content="https://urage.net/tools/shared/tool-cover.png">
 <meta property="og:image:alt" content="Background Remover preview">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Background Remover | URage Tools">
-<meta name="twitter:description" content="Remove a plain background from an image in your browser: click the background colour, tune tolerance and softness, and download a transparent PNG. Nothing is uploaded.">
+<meta name="twitter:description" content="Remove a plain background from an image in your browser: click the background color, tune tolerance and softness, and download a transparent PNG. Nothing is uploaded.">
 <meta name="twitter:image" content="https://urage.net/tools/shared/tool-cover.png">
 </head>
 <body data-dashboard-theme="fire">
@@ -26,7 +26,7 @@
         <header class="tool-head">
             <div class="tool-title">
                 <h1>Background Remover</h1>
-                <p>Click the background to pick its colour. Everything close to it turns transparent.</p>
+                <p>Click the background to pick its color. Everything close to it turns transparent.</p>
             </div>
         </header>
         <div class="tool-editor">
@@ -42,11 +42,11 @@
 
                     <section class="tool-section" aria-labelledby="keysTitle">
                         <div class="tool-panel-head">
-                            <h2 id="keysTitle">Background colours</h2>
-                            <button class="small" id="autoPickButton" type="button" title="Pick the colours found along the image edges" disabled><i class="bi bi-magic" aria-hidden="true"></i>From edges</button>
+                            <h2 id="keysTitle">Background colors</h2>
+                            <button class="small" id="autoPickButton" type="button" title="Pick the colors found along the image edges" disabled><i class="bi bi-magic" aria-hidden="true"></i>From edges</button>
                         </div>
                         <div class="bgr-swatches" id="swatches">
-                            <p class="tool-hint">Click the image to add a colour.</p>
+                            <p class="tool-hint">Click the image to add a color.</p>
                         </div>
                     </section>
 
@@ -55,7 +55,7 @@
                         <label class="tool-field" for="toleranceInput">
                             <span>Tolerance <output id="toleranceValue">10%</output></span>
                             <input type="range" id="toleranceInput" min="0" max="60" value="10">
-                            <small class="tool-hint">How close a colour must be to count as background.</small>
+                            <small class="tool-hint">How close a color must be to count as background.</small>
                         </label>
                         <label class="tool-field" for="softnessInput">
                             <span>Edge softness <output id="softnessValue">8%</output></span>
@@ -63,13 +63,13 @@
                         </label>
                         <div>
                             <label class="tool-check"><input type="checkbox" id="edgesOnlyInput" checked> Only background touching the edges</label>
-                            <label class="tool-check"><input type="checkbox" id="despillInput" checked> Remove the colour fringe</label>
+                            <label class="tool-check"><input type="checkbox" id="despillInput" checked> Remove the color fringe</label>
                             <label class="tool-check"><input type="checkbox" id="trimInput"> Trim empty borders on download</label>
                         </div>
                     </section>
                 </div>
                 <div class="tool-side-foot">
-                    <button id="resetButton" type="button" disabled>Clear colours</button>
+                    <button id="resetButton" type="button" title="Clear the background colors" disabled>Clear</button>
                     <button class="primary" id="downloadButton" type="button" disabled><i class="bi bi-download" aria-hidden="true"></i>Download PNG</button>
                 </div>
             </aside>
@@ -80,13 +80,13 @@
                         <button type="button" class="active" data-backdrop="checker">Checker</button>
                         <button type="button" data-backdrop="dark">Dark</button>
                         <button type="button" data-backdrop="light">Light</button>
-                        <button type="button" data-backdrop="accent">Colour</button>
+                        <button type="button" data-backdrop="accent">Color</button>
                     </div>
                     <p class="tool-status" id="status" role="status" aria-live="polite">Open an image to start.</p>
                     <button class="small" id="compareButton" type="button" aria-label="Hold to see the original" title="Hold to see the original" disabled><i class="bi bi-eye" aria-hidden="true"></i><span class="wide-only">Hold for original</span></button>
                 </div>
                 <div class="tool-canvas backdrop-checker" id="canvasWrap">
-                    <canvas id="preview" aria-label="Preview: click to pick a background colour"></canvas>
+                    <canvas id="preview" aria-label="Preview: click to pick a background color"></canvas>
                     <div class="bgr-empty" id="emptyState">
                         <label class="tool-empty" for="fileInput">
                             <i class="bi bi-image" aria-hidden="true"></i>

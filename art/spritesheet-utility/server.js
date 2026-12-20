@@ -34,6 +34,8 @@ app.use(express.json({ limit: "50mb" }));
 
 /* ================= SERVE FRONTEND ================= */
 app.use(express.static(ROOT));
+// The page links ../../shared, which is /shared from this server.
+app.use("/shared", express.static(path.join(ROOT, "..", "..", "shared")));
 
 app.get("/", (req, res) => {
     res.sendFile(path.join(ROOT, "index.html"));

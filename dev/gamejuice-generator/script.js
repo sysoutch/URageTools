@@ -10,24 +10,34 @@ const profiles = {
 };
 
 const spritePack = ['player_idle', 'player_squash', 'player_stretch', 'spark_star_01', 'spark_star_02', 'spark_dot_01', 'spark_cross_01', 'dust_puff_01', 'dust_puff_02', 'dust_cloud_01', 'dust_smear_01', 'shard_tri_01', 'shard_tri_02', 'shard_chip_01', 'shard_flash_01', 'ring_arc_01', 'ring_arc_02', 'ring_full_01', 'ring_slash_01'];
-const groups = [['Player', spritePack.filter(x => x.startsWith('player'))], ['Spark / Reward', spritePack.filter(x => x.startsWith('spark'))], ['Dust / Movement', spritePack.filter(x => x.startsWith('dust'))], ['Shards / Impact', spritePack.filter(x => x.startsWith('shard'))], ['Rings / Shockwaves', spritePack.filter(x => x.startsWith('ring'))]];
+const groups = [['Player', spritePack.filter(x => x.startsWith('player'))], ['Sparks and rewards', spritePack.filter(x => x.startsWith('spark'))], ['Dust and movement', spritePack.filter(x => x.startsWith('dust'))], ['Shards and impacts', spritePack.filter(x => x.startsWith('shard'))], ['Rings and shockwaves', spritePack.filter(x => x.startsWith('ring'))]];
 
-const input = document.querySelector('#input');
-const framework = document.querySelector('#framework');
-const cards = document.querySelector('#cards');
-const stage = document.querySelector('#stage');
-const player = document.querySelector('#player');
-const stageActions = document.querySelector('#stageActions');
-const actionCount = document.querySelector('#actionCount');
-const assetCount = document.querySelector('#assetCount');
-const exportName = document.querySelector('#exportName');
-const inspectGrid = document.querySelector('#inspectGrid');
-const assetBrowser = document.querySelector('#assetBrowser');
-const codeOutput = document.querySelector('#codeOutput');
-const codeTitle = document.querySelector('#codeTitle');
+// CSS curves for the preview; bounce and elastic are close matches.
+const easings = {
+  easeInSine: '.12,0,.39,0', easeOutSine: '.61,1,.88,1', easeInOutSine: '.37,0,.63,1',
+  easeInQuad: '.11,0,.5,0', easeOutQuad: '.5,1,.89,1', easeOutCubic: '.33,1,.68,1', easeInOutCubic: '.65,0,.35,1',
+  easeOutQuart: '.25,1,.5,1', easeOutQuint: '.22,1,.36,1', easeOutExpo: '.16,1,.3,1', easeOutCirc: '0,.55,.45,1',
+  easeOutBack: '.34,1.56,.64,1', easeOutBounce: '.3,1.8,.5,.9', easeOutElastic: '.2,2.2,.4,.8'
+};
+const engineNames = { phaser: 'Phaser', pixijs: 'PixiJS', babylon: 'Babylon.js', unity: 'Unity C#' };
+
+const $ = id => document.getElementById(id);
+const input = $('input');
+const framework = $('framework');
+const stage = $('stage');
+const player = $('player');
+const stageActions = $('stageActions');
+const assetBrowser = $('assetBrowser');
+const codeOutput = $('codeOutput');
+const fields = {
+  particles: $('presetParticles'), sprite: $('presetSprite'), shake: $('presetShake'), shakeMs: $('presetShakeMs'),
+  easeOut: $('presetEaseOut'), easeBack: $('presetEaseBack'), sound: $('presetSound'), animation: $('presetAnimation')
+};
 let presets = [];
+let selected = null;
+const edited = new Map(); // action -> preset the user changed, kept while the list changes
 
-function getActions() { return input.value.split('\n').map(x => x.trim().toLowerCase()).filter(Boolean); }
+function getActions() { return [...new Set(input.value.split('\n').map(x => x.trim().toLowerCase()).filter(Boolean))]; }
 
 function spriteFor(type) {
   if (type === 'lift' || type === 'weight') return 'dust_puff_01';
@@ -42,58 +52,92 @@ function presetFor(action) {
 }
 
 function generate() {
-  presets = getActions().map(presetFor);
-  actionCount.textContent = presets.length;
-  assetCount.textContent = `${spritePack.length} PNGs`;
-  cards.innerHTML = presets.map(cardHtml).join('');
-  stageActions.innerHTML = presets.map((p, i) => `<button data-play="${i}" class="${i === 0 ? 'active' : ''}">${esc(p.action)}</button>`).join('');
-  stageActions.querySelectorAll('button').forEach(btn => btn.onclick = () => play(presets[Number(btn.dataset.play)], btn));
+  presets = getActions().map(action => edited.get(action) || presetFor(action));
+  stageActions.replaceChildren(...presets.map(p => {
+    const button = el('button', '');
+    button.type = 'button';
+    button.textContent = p.action;
+    button.onclick = () => play(p);
+    return button;
+  }));
+  const empty = !presets.length;
+  $('stageEmpty').hidden = !empty;
+  $('inspector').hidden = $('replayBtn').disabled = stageActions.hidden = empty;
   renderCode();
-  renderAssets();
-  if (presets[0]) play(presets[0], stageActions.querySelector('button'));
+  selected = null;
+  if (!empty) play(presets[0]);
 }
 
-function cardHtml(p) {
-  return `<article class="juice-card"><span class="badge">${esc(p.type)}</span><h3>${esc(p.action)}</h3><div class="stat-grid">${stat('Sprite', `${p.sprite}.png`)}${stat('Particles', `${p.particles} sprite particles`)}${stat('Screenshake', p.shake)}${stat('Easing', p.easing)}${stat('Sound', p.sound)}${stat('Animation', p.animation)}</div></article>`;
+const strengthOf = p => Number(p.shake.split(' ')[0]);
+
+function showPreset(p) {
+  selected = p;
+  const [out, back] = p.easing.split(' → ');
+  $('inspectTitle').textContent = p.action;
+  $('inspectType').textContent = p.type;
+  Object.entries({ particles: p.particles, sprite: p.sprite, shake: strengthOf(p), shakeMs: p.shakeMs, easeOut: out, easeBack: back, sound: p.sound, animation: p.animation })
+    .forEach(([key, value]) => { fields[key].value = value; });
+  showValues();
 }
 
-function stat(label, value) { return `<div class="stat"><span>${label}</span><strong>${esc(value)}</strong></div>`; }
-
-function updateInspector(p) {
-  inspectGrid.innerHTML = `<div class="inspect-card"><span>Action</span><strong>${esc(p.action)}</strong></div><div class="inspect-card"><span>Type</span><strong>${esc(p.type)}</strong></div><div class="inspect-card"><span>Sprite</span><strong>${esc(p.sprite)}.png</strong></div><div class="inspect-card"><span>Particles</span><strong>${p.particles}</strong></div><div class="inspect-card"><span>Shake</span><strong>${esc(p.shake)}</strong></div><div class="inspect-card"><span>Easing</span><strong>${esc(p.easing)}</strong></div>`;
+function showValues() {
+  $('particlesValue').textContent = fields.particles.value;
+  $('shakeValue').textContent = Number(fields.shake.value).toFixed(3);
+  $('shakeMsValue').textContent = fields.shakeMs.value + ' ms';
 }
 
-function play(p, btn) {
-  stageActions.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
-  updateInspector(p);
-  [...stage.querySelectorAll('.particle,.ring,.flash,.label-pop')].forEach(x => x.remove());
+function editPreset() {
+  if (!selected) return;
+  Object.assign(selected, {
+    particles: Number(fields.particles.value),
+    sprite: fields.sprite.value,
+    shakeMs: Number(fields.shakeMs.value),
+    shake: `${Number(fields.shake.value).toFixed(3)} / ${fields.shakeMs.value}ms`,
+    easing: `${fields.easeOut.value} → ${fields.easeBack.value}`,
+    sound: fields.sound.value,
+    animation: fields.animation.value
+  });
+  edited.set(selected.action, selected);
+  showValues();
+  renderCode();
+}
+
+function play(p) {
+  if (selected !== p) showPreset(p);
+  [...stageActions.children].forEach((button, i) => {
+    button.setAttribute('aria-pressed', String(presets[i] === p));
+    if (presets[i] === p) stageActions.scrollLeft = button.offsetLeft - stageActions.offsetLeft - 40;
+  });
+  stage.querySelectorAll('.particle,.ring,.flash,.label-pop').forEach(x => x.remove());
   player.style.animation = 'none'; stage.style.animation = 'none'; player.offsetHeight;
   const anim = p.type === 'blast' ? 'explosion' : p.type === 'impact' ? 'hit' : p.type === 'reward' || p.type === 'charge' ? 'pickup' : 'jump';
-  player.style.animation = `${anim} .62s cubic-bezier(.2,1.35,.2,1)`;
-  stage.style.animation = `shake ${Math.max(120, p.shakeMs)}ms linear`;
-  const rect = stage.getBoundingClientRect();
-  const cx = rect.width / 2;
-  const cy = rect.height - 84;
+  player.style.animation = `${anim} .62s cubic-bezier(${easings[p.easing.split(' → ')[0]] || easings.easeOutBack})`;
+  stage.style.setProperty('--shake', `${strengthOf(p) * 900}px`);
+  if (p.shakeMs && strengthOf(p)) stage.style.animation = `shake ${p.shakeMs}ms linear`;
+  const cx = stage.clientWidth / 2;
+  const cy = stage.clientHeight * .78 - 34;
   const ring = el('div', 'ring');
   ring.style.left = `${cx - 9}px`;
   ring.style.top = `${cy - 9}px`;
   stage.appendChild(ring);
   if (p.type === 'blast' || p.type === 'impact') stage.appendChild(el('div', 'flash'));
   const label = el('div', 'label-pop');
-  label.textContent = p.action.toUpperCase();
+  label.textContent = p.action;
   stage.appendChild(label);
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 32;
+  drawSprite(sprite, p.sprite);
   for (let i = 0; i < p.particles; i++) {
-    const dot = el('div', 'particle');
-    const size = 4 + Math.random() * (p.type === 'blast' ? 10 : 7);
+    const dot = document.createElement('canvas');
+    dot.className = 'particle';
+    dot.width = dot.height = 32;
+    dot.getContext('2d').drawImage(sprite, 0, 0);
+    const size = 12 + Math.random() * (p.type === 'blast' ? 26 : 16);
     const angle = Math.random() * Math.PI * 2;
     const power = 45 + Math.random() * (p.type === 'blast' ? 190 : 120);
-    dot.style.left = `${cx}px`;
-    dot.style.top = `${cy}px`;
-    dot.style.width = `${size}px`;
-    dot.style.height = `${size}px`;
-    dot.style.background = particleColor(p.sprite);
-    dot.style.boxShadow = '0 0 18px currentColor';
+    dot.style.left = `${cx - size / 2}px`;
+    dot.style.top = `${cy - size / 2}px`;
+    dot.style.width = dot.style.height = `${size}px`;
     dot.style.setProperty('--x', `${Math.cos(angle) * power}px`);
     dot.style.setProperty('--y', `${Math.sin(angle) * power - 30}px`);
     dot.style.setProperty('--dur', `${350 + Math.random() * 520}ms`);
@@ -102,13 +146,10 @@ function play(p, btn) {
 }
 
 function renderAssets() {
-  assetBrowser.innerHTML = groups.map(([title, names]) => `<section class="asset-group"><div class="asset-title">${title}</div><div class="asset-grid">${names.map(assetHtml).join('')}</div></section>`).join('');
+  assetBrowser.innerHTML = groups.map(([title, names]) => `<section class="asset-group"><h3>${title}</h3><div class="asset-grid">${names.map(name =>
+    `<button type="button" data-download="${name}" title="Download ${name}.png"><canvas width="32" height="32" data-sprite="${name}"></canvas><span>${name}</span></button>`).join('')}</div></section>`).join('');
   assetBrowser.querySelectorAll('canvas').forEach(canvas => drawSprite(canvas, canvas.dataset.sprite));
-  assetBrowser.querySelectorAll('[data-download]').forEach(button => button.onclick = () => downloadSprite(button.dataset.download));
-}
-
-function assetHtml(name) {
-  return `<article class="asset-card"><div class="asset-preview"><canvas width="32" height="32" data-sprite="${name}"></canvas></div><div class="asset-meta"><strong title="${name}.png">${name}.png</strong><span>32×32 transparent PNG</span><button data-download="${name}">Download</button></div></article>`;
+  assetBrowser.querySelectorAll('[data-download]').forEach(button => { button.onclick = () => downloadSprite(button.dataset.download); });
 }
 
 function particleColor(sprite) {
@@ -216,7 +257,21 @@ function downloadSprite(name) {
   link.click();
 }
 
-function downloadAllSprites() { spritePack.forEach((name, i) => setTimeout(() => downloadSprite(name), i * 80)); }
+async function downloadAllSprites() {
+  const zip = new ZipWriter();
+  for (const name of spritePack) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    drawSprite(canvas, name);
+    const blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
+    zip.add(`${name}.png`, new Uint8Array(await blob.arrayBuffer()));
+  }
+  const link = document.createElement('a');
+  link.download = 'gamejuice-sprites.zip';
+  link.href = URL.createObjectURL(zip.finish());
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
 
 function buildSpriteDescriptor(name) {
   const canvas = document.createElement('canvas');
@@ -257,7 +312,7 @@ function describeCurrentAssets() {
     },
     {
       kind: 'text',
-      title: `${exportName.textContent || 'Engine'} Juice Snippet`,
+      title: `${engineNames[framework.value]} Juice Snippet`,
       fileName: 'game-juice-snippet.txt',
       mimeType: 'text/plain',
       textContent: codeText,
@@ -269,61 +324,74 @@ function describeCurrentAssets() {
   ];
 }
 
-function renderCode() {
-  const fw = framework.value;
-  const name = fw === 'pixijs' ? 'PixiJS' : fw === 'babylon' ? 'Babylon.js' : fw === 'unity' ? 'Unity C#' : 'Phaser';
-  exportName.textContent = name;
-  codeTitle.textContent = name;
-  document.querySelectorAll('[data-fw]').forEach(btn => btn.classList.toggle('active', btn.dataset.fw === fw));
-  codeOutput.textContent = snippets[fw](presets);
-}
+function renderCode() { codeOutput.textContent = snippets[framework.value](presets); }
 
 const snippets = {
   phaser: ps => `const juice = ${JSON.stringify(ps, null, 2)};
 
 function playJuice(scene, action, x, y) {
-const p = juice.find(v => v.action === action);
-if (!p) return;
+  const p = juice.find(v => v.action === action);
+  if (!p) return;
 
-scene.cameras.main.shake(p.shakeMs, Number(p.shake.split(' ')[0]));
-const fx = scene.add.particles(x, y, 'particleAtlas', {
-frame: p.sprite + '.png',
-quantity: p.particles,
-speed: { min: 80, max: 280 },
-rotate: { min: -180, max: 180 },
-lifespan: 450,
-scale: { start: 1, end: 0 },
-blendMode: 'ADD'
-});
-scene.time.delayedCall(500, () => fx.destroy());
+  scene.cameras.main.shake(p.shakeMs, Number(p.shake.split(' ')[0]));
+  const fx = scene.add.particles(x, y, 'particleAtlas', {
+    frame: p.sprite + '.png',
+    quantity: p.particles,
+    speed: { min: 80, max: 280 },
+    rotate: { min: -180, max: 180 },
+    lifespan: 450,
+    scale: { start: 1, end: 0 },
+    blendMode: 'ADD'
+  });
+  scene.time.delayedCall(500, () => fx.destroy());
 }`,
   pixijs: ps => `const juice = ${JSON.stringify(ps, null, 2)};
 
-function playJuice(container, action, x, y) {
-const p = juice.find(v => v.action === action);
-if (!p) return;
+function playJuice(app, container, action, x, y) {
+  const p = juice.find(v => v.action === action);
+  if (!p) return;
 
-for (let i = 0; i < p.particles; i++) {
-const dot = PIXI.Sprite.from(p.sprite + '.png');
-dot.anchor.set(.5);
-dot.scale.set(.45 + Math.random() * .65);
-dot.position.set(x, y);
-container.addChild(dot);
-}
-shake(container, Number(p.shake.split(' ')[0]), p.shakeMs);
+  const strength = Number(p.shake.split(' ')[0]) * app.screen.width;
+  const home = { x: container.x, y: container.y };
+  const dots = Array.from({ length: p.particles }, () => {
+    const dot = PIXI.Sprite.from(p.sprite + '.png');
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 80 + Math.random() * 200;
+    dot.anchor.set(0.5);
+    dot.position.set(x, y);
+    container.addChild(dot);
+    return { dot, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, size: 0.45 + Math.random() * 0.65 };
+  });
+
+  let time = 0;
+  const update = () => {
+    time += app.ticker.deltaMS;
+    const left = Math.max(0, 1 - time / 450);
+    for (const { dot, vx, vy, size } of dots) {
+      dot.position.set(x + vx * time / 1000, y + vy * time / 1000);
+      dot.scale.set(size * left);
+    }
+    const shake = strength * Math.max(0, 1 - time / (p.shakeMs || 1));
+    container.position.set(home.x + (Math.random() * 2 - 1) * shake, home.y + (Math.random() * 2 - 1) * shake);
+    if (time < Math.max(450, p.shakeMs)) return;
+    container.position.set(home.x, home.y);
+    dots.forEach(({ dot }) => dot.destroy());
+    app.ticker.remove(update);
+  };
+  app.ticker.add(update);
 }`,
   babylon: ps => `const juice = ${JSON.stringify(ps, null, 2)};
 
 function playJuice(scene, camera, action, position) {
-const p = juice.find(v => v.action === action);
-if (!p) return;
+  const p = juice.find(v => v.action === action);
+  if (!p) return;
 
-const particles = new BABYLON.ParticleSystem(action + 'Juice', p.particles, scene);
-particles.particleTexture = new BABYLON.Texture(p.sprite + '.png', scene);
-particles.emitter = position;
-particles.emitRate = 900;
-particles.start();
-setTimeout(() => particles.dispose(), 520);
+  const particles = new BABYLON.ParticleSystem(action + 'Juice', p.particles, scene);
+  particles.particleTexture = new BABYLON.Texture(p.sprite + '.png', scene);
+  particles.emitter = position;
+  particles.emitRate = 900;
+  particles.start();
+  setTimeout(() => particles.dispose(), 520);
 }`,
   unity: ps => `using System.Collections;
 using System.Collections.Generic;
@@ -331,73 +399,119 @@ using UnityEngine;
 
 public class JuicePlayer : MonoBehaviour
 {
-[System.Serializable]
-public class JuicePreset
-{
-    public string action;
-    public int particles;
-    public float shakeIntensity;
-    public float shakeSeconds;
-    public Sprite particleSprite;
-    public string easing;
-    public string soundTiming;
-    public string animationTiming;
-}
-
-public Camera targetCamera;
-public ParticleSystem burstPrefab;
-public List<JuicePreset> presets = new List<JuicePreset>();
-
-public void PlayJuice(string action, Vector3 position)
-{
-    JuicePreset preset = presets.Find(p => p.action == action);
-    if (preset == null) return;
-
-    if (burstPrefab != null)
+    [System.Serializable]
+    public class JuicePreset
     {
-        ParticleSystem burst = Instantiate(burstPrefab, position, Quaternion.identity);
-        ParticleSystem.TextureSheetAnimationModule sheet = burst.textureSheetAnimation;
-        if (preset.particleSprite != null)
+        public string action;
+        public int particles;
+        public float shakeIntensity;
+        public float shakeSeconds;
+        public Sprite particleSprite;
+        public string easing;
+        public string soundTiming;
+        public string animationTiming;
+    }
+
+    public Camera targetCamera;
+    public ParticleSystem burstPrefab;
+    public List<JuicePreset> presets = new List<JuicePreset>
+    {
+${ps.map(unityPreset).join('\n')}
+    };
+
+    public void PlayJuice(string action, Vector3 position)
+    {
+        JuicePreset preset = presets.Find(p => p.action == action);
+        if (preset == null) return;
+
+        if (burstPrefab != null)
         {
-            sheet.enabled = true;
-            sheet.mode = ParticleSystemAnimationMode.Sprites;
-            sheet.AddSprite(preset.particleSprite);
+            ParticleSystem burst = Instantiate(burstPrefab, position, Quaternion.identity);
+            ParticleSystem.TextureSheetAnimationModule sheet = burst.textureSheetAnimation;
+            if (preset.particleSprite != null)
+            {
+                sheet.enabled = true;
+                sheet.mode = ParticleSystemAnimationMode.Sprites;
+                sheet.AddSprite(preset.particleSprite);
+            }
+            ParticleSystem.EmissionModule emission = burst.emission;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)preset.particles) });
+            burst.Play();
+            Destroy(burst.gameObject, 1.2f);
         }
-        ParticleSystem.EmissionModule emission = burst.emission;
-        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)preset.particles) });
-        burst.Play();
-        Destroy(burst.gameObject, 1.2f);
+
+        if (targetCamera != null) StartCoroutine(ShakeCamera(preset.shakeIntensity, preset.shakeSeconds));
     }
 
-    if (targetCamera != null) StartCoroutine(ShakeCamera(preset.shakeIntensity, preset.shakeSeconds));
-}
-
-IEnumerator ShakeCamera(float intensity, float seconds)
-{
-    Vector3 start = targetCamera.transform.localPosition;
-    float timer = 0f;
-    while (timer < seconds)
+    IEnumerator ShakeCamera(float intensity, float seconds)
     {
-        float fade = 1f - timer / seconds;
-        Vector2 offset = Random.insideUnitCircle * intensity * fade;
-        targetCamera.transform.localPosition = start + new Vector3(offset.x, offset.y, 0f);
-        timer += Time.deltaTime;
-        yield return null;
+        Vector3 start = targetCamera.transform.localPosition;
+        float timer = 0f;
+        while (timer < seconds)
+        {
+            float fade = 1f - timer / seconds;
+            Vector2 offset = Random.insideUnitCircle * intensity * fade;
+            targetCamera.transform.localPosition = start + new Vector3(offset.x, offset.y, 0f);
+            timer += Time.deltaTime;
+            yield return null;
+        }
+        targetCamera.transform.localPosition = start;
     }
-    targetCamera.transform.localPosition = start;
-}
 }`
 };
 
-function el(tag, cls) { const node = document.createElement(tag); node.className = cls; return node; }
-function esc(value) { return String(value).replace(/[&<>"]/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[char])); }
+function unityPreset(p) {
+  const text = value => JSON.stringify(value);
+  return `        new JuicePreset { action = ${text(p.action)}, particles = ${p.particles}, shakeIntensity = ${strengthOf(p)}f, shakeSeconds = ${p.shakeMs / 1000}f, easing = ${text(p.easing)}, soundTiming = ${text(p.sound)}, animationTiming = ${text(p.animation)} }, // sprite: ${p.sprite}.png`;
+}
 
-document.querySelector('#generateBtn').onclick = generate;
-document.querySelector('#resetBtn').onclick = () => { input.value = 'jump\nhit\nexplosion\npickup'; generate(); };
-document.querySelector('#downloadAllSprites').onclick = downloadAllSprites;
-document.querySelectorAll('[data-add]').forEach(btn => btn.onclick = () => { input.value = [...new Set([...getActions(), btn.dataset.add])].join('\n'); generate(); });
-document.querySelectorAll('[data-fw]').forEach(btn => btn.onclick = () => { framework.value = btn.dataset.fw; renderCode(); });
+function showTab(sprites) {
+  $('codeTab').setAttribute('aria-selected', String(!sprites));
+  $('spritesTab').setAttribute('aria-selected', String(sprites));
+  $('codePanel').hidden = $('codeActions').hidden = sprites;
+  $('spritePanel').hidden = $('downloadAllSprites').hidden = !sprites;
+}
+
+async function copyCode() {
+  const button = $('copyCodeBtn');
+  let message = 'Copied';
+  try {
+    await navigator.clipboard.writeText(codeOutput.textContent);
+  } catch {
+    getSelection().selectAllChildren(codeOutput);
+    message = 'Press Ctrl+C';
+  }
+  $('status').textContent = button.lastElementChild.textContent = message;
+  button.firstElementChild.className = message === 'Copied' ? 'bi bi-check-lg' : 'bi bi-copy';
+  clearTimeout(button.resetTimer);
+  button.resetTimer = setTimeout(() => {
+    button.lastElementChild.textContent = 'Copy code';
+    button.firstElementChild.className = 'bi bi-copy';
+  }, 2000);
+}
+
+function el(tag, cls) { const node = document.createElement(tag); node.className = cls; return node; }
+
+window.registerDashboardThemeSync?.();
+fields.sprite.replaceChildren(...spritePack.filter(name => !name.startsWith('player')).map(name => new Option(name)));
+for (const list of [fields.easeOut, fields.easeBack]) list.replaceChildren(...Object.keys(easings).map(name => new Option(name)));
+$('inspectGrid').onsubmit = event => event.preventDefault();
+$('inspectGrid').oninput = editPreset;
+$('inspectGrid').onchange = event => { if (event.target.type !== 'text') play(selected); };
+$('generateBtn').onclick = generate;
+$('resetBtn').onclick = () => { edited.clear(); input.value = 'jump\nhit\nexplosion\npickup'; generate(); };
+$('replayBtn').onclick = () => play(selected);
+$('codeTab').onclick = () => showTab(false);
+$('spritesTab').onclick = () => showTab(true);
+$('copyCodeBtn').onclick = copyCode;
+$('downloadAllSprites').onclick = downloadAllSprites;
+document.querySelectorAll('[data-add]').forEach(btn => btn.onclick = () => {
+  input.value = [...new Set([...getActions(), btn.dataset.add])].join('\n');
+  generate();
+  play(presets.find(p => p.action === btn.dataset.add));
+});
 framework.onchange = renderCode;
+renderAssets();
 generate();
 window.__urageToolDescribeCurrentAssets = describeCurrentAssets;
 window.__urageToolDescribeCurrentAsset = () => describeCurrentAssets()[0] || null;

@@ -24,6 +24,8 @@ class Html5GifVideoPlayer {
     this.setEndButton = root.querySelector('#setEnd');
     this.clearMarkersButton = root.querySelector('#clearMarkers');
     this.meta = root.querySelector('#gifMeta');
+    this.frameCount = root.querySelector('#frameCount');
+    this.gifControls = [...root.querySelectorAll('[data-needs-gif]')];
 
     this.frames = [];
     this.originalFile = null;
@@ -47,16 +49,37 @@ class Html5GifVideoPlayer {
     this.decodeYieldEvery = 12;
 
     this.bind();
+    this.updateControls();
+  }
+
+  updateControls() {
+    this.gifControls.forEach((control) => { control.disabled = !this.frames.length || this.busy; });
   }
 
   bind() {
     this.fileInput.addEventListener('change', async (event) => {
       const file = event.target.files?.[0];
+      event.target.value = '';
       if (file) await this.load(file);
     });
+    document.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      this.root.classList.add('dragging');
+    });
+    document.addEventListener('dragleave', (event) => {
+      if (!event.relatedTarget) this.root.classList.remove('dragging');
+    });
+    document.addEventListener('drop', (event) => {
+      event.preventDefault();
+      this.root.classList.remove('dragging');
+      if (event.dataTransfer.files[0]) this.load(event.dataTransfer.files[0]);
+    });
+    document.addEventListener('paste', (event) => {
+      if (event.clipboardData.files[0]) this.load(event.clipboardData.files[0]);
+    });
 
-    this.downloadGifButton.addEventListener('click', () => this.downloadGif());
-    this.downloadFramesButton.addEventListener('click', () => this.downloadFrames());
+    this.downloadGifButton.addEventListener('click', () => this.runExport('Making the GIF…', () => this.downloadGif()));
+    this.downloadFramesButton.addEventListener('click', () => this.runExport('Packing the frames…', () => this.downloadFrames()));
 
     this.playPauseButton.addEventListener('click', () => {
       this.playing ? this.pause() : this.play();
@@ -75,9 +98,11 @@ class Html5GifVideoPlayer {
 
     this.speedSelect.addEventListener('change', () => {
       this.playbackSpeed = Number(this.speedSelect.value) || 1;
+      this.setStatus(this.getFrameStatus());
     });
     this.pingpongInput.addEventListener('change', () => {
       this.direction = 1;
+      this.setStatus(this.getFrameStatus());
     });
 
     this.flipFramesButton.addEventListener('click', () => {
@@ -102,8 +127,8 @@ class Html5GifVideoPlayer {
     this.setEndButton.addEventListener('click', () => this.setMarkers(this.startFrame, this.frameIndex));
     this.clearMarkersButton.addEventListener('click', () => this.setMarkers(0, this.frames.length - 1));
 
-    this.startFrameInput.addEventListener('change', () => this.setMarkers(Number(this.startFrameInput.value), this.endFrame));
-    this.endFrameInput.addEventListener('change', () => this.setMarkers(this.startFrame, Number(this.endFrameInput.value)));
+    this.startFrameInput.addEventListener('change', () => this.setMarkers(Math.round(Number(this.startFrameInput.value)) - 1, this.endFrame));
+    this.endFrameInput.addEventListener('change', () => this.setMarkers(this.startFrame, Math.round(Number(this.endFrameInput.value)) - 1));
     window.addEventListener('message', (event) => this.handleDashboardMessage(event));
 
     const wheelHandler = (event) => {
@@ -119,8 +144,10 @@ class Html5GifVideoPlayer {
     window.addEventListener('keydown', (event) => {
       if (!this.frames.length) return;
 
-      const tag = document.activeElement?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      const focused = document.activeElement;
+      if (focused?.matches('input:not([type="range"], [type="checkbox"], [type="file"]), textarea, select')) return;
+      // Space still presses the focused button or checkbox.
+      if (event.key === ' ' && focused?.matches('button:not(.frame-thumb), input[type="checkbox"]')) return;
 
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
@@ -156,11 +183,11 @@ class Html5GifVideoPlayer {
   async loadDashboardAsset(payload) {
     const sourceUrl = String(payload.url || payload.imageUrl || payload.previewImageUrl || payload.dataUrl || '').trim();
     if (!sourceUrl) {
-      this.setStatus('GIF Viewer needs a .gif file.');
+      this.setStatus('GIF Viewer needs a .gif file.', 'error');
       return;
     }
     if (!this.isGifLikeSource(sourceUrl, payload.fileName || payload.imageFileName || payload.previewFileName)) {
-      this.setStatus('GIF Viewer accepts animated .gif files only.');
+      this.setStatus('GIF Viewer only opens .gif files.', 'error');
       return;
     }
     try {
@@ -173,17 +200,17 @@ class Html5GifVideoPlayer {
       await this.load(new File([blob], fileName, { type: blob.type || 'image/gif' }));
     } catch (error) {
       console.error(error);
-      this.setStatus('Could not load dashboard GIF.');
+      this.setStatus('The GIF could not be loaded from the dashboard.', 'error');
     }
   }
 
   async load(file) {
     if (!('ImageDecoder' in window)) {
-      alert('ImageDecoder API required. Use Chrome or Edge.');
+      this.setStatus('This browser cannot read GIF frames. Use Chrome or Edge.', 'error');
       return;
     }
     if (!this.isGifFile(file)) {
-      this.setStatus('Open an animated .gif file.');
+      this.setStatus(`${file.name || 'This file'} is not a GIF. Open a .gif file.`, 'error');
       return;
     }
 
@@ -192,7 +219,7 @@ class Html5GifVideoPlayer {
     this.disposeFrames();
     this.originalFile = file;
     this.root.classList.add('is-loading');
-    this.setStatus(`Loading ${file.name || 'GIF'}...`);
+    this.setStatus(`Opening ${file.name || 'the GIF'}…`);
 
     let decoder = null;
 
@@ -235,7 +262,7 @@ class Html5GifVideoPlayer {
           break;
         }
         if (i % this.decodeYieldEvery === this.decodeYieldEvery - 1) {
-          this.setStatus(`Decoded ${this.frames.length}/${sourceFrameCount} frames...`);
+          this.setStatus(`Read ${this.frames.length} of ${sourceFrameCount} frames…`);
           await this.nextPaint();
         }
       }
@@ -244,20 +271,22 @@ class Html5GifVideoPlayer {
         throw new Error('No frames decoded.');
       }
 
+      this.decodedFrameCount = this.frames.length;
       const max = this.frames.length - 1;
       this.scrubber.max = max;
-      this.startFrameInput.max = max;
-      this.endFrameInput.max = max;
+      this.startFrameInput.max = max + 1;
+      this.endFrameInput.max = max + 1;
 
       this.root.classList.add('has-gif');
+      this.updateControls();
       this.buildTimeline();
       this.setMarkers(0, max);
       this.goto(0);
-      this.setStatus(this.getFrameStatus(sourceFrameCount));
+      this.setStatus(this.getFrameStatus());
     } catch (error) {
       console.error(error);
       this.disposeFrames();
-      this.setStatus('Could not decode this GIF.');
+      this.setStatus('This GIF could not be read. The file may be damaged.', 'error');
     } finally {
       if (this.loadToken === loadToken) {
         this.root.classList.remove('is-loading');
@@ -295,20 +324,44 @@ class Html5GifVideoPlayer {
     return Math.max(1, Math.min(frameCount, memoryLimit));
   }
 
-  getFrameStatus(sourceFrameCount = this.sourceFrameCount || this.frames.length) {
-    const timelineNote = this.timelineIndexes.length < this.frames.length
-      ? ` · ${this.timelineIndexes.length} timeline thumbs`
-      : '';
-    const decodeNote = this.frames.length < sourceFrameCount
-      ? ` · capped from ${sourceFrameCount}`
-      : '';
-    return this.frames.length
-      ? `${this.frames.length} frames${decodeNote} · range ${this.startFrame}-${this.endFrame}${timelineNote}`
-      : '0 frames';
+  getFrameStatus() {
+    if (!this.frames.length) return 'Open a GIF to start.';
+    const cut = this.getExportFrameIndexes();
+    const length = cut.reduce((sum, index) => sum + this.frames[index].delay, 0) / 1000 / this.playbackSpeed;
+    const used = this.endFrame - this.startFrame + 1;
+    const notes = [
+      this.originalFile?.name,
+      `${this.canvas.width} × ${this.canvas.height} px`,
+      used < this.frames.length ? `${used} of ${this.frames.length} frames` : `${used} frame${used === 1 ? '' : 's'}`,
+      `${length.toFixed(length < 10 ? 2 : 1)} s`
+    ];
+    if (this.sourceFrameCount > this.decodedFrameCount) notes.push(`only the first ${this.decodedFrameCount} of ${this.sourceFrameCount} frames fit in memory`);
+    return notes.filter(Boolean).join(' · ');
   }
 
-  setStatus(text) {
+  setStatus(text, tone = '') {
     this.meta.textContent = text;
+    this.meta.dataset.tone = tone;
+  }
+
+  async runExport(message, work) {
+    if (!this.frames.length || this.busy) return;
+    this.pause();
+    this.busy = true;
+    this.updateControls();
+    this.setStatus(message);
+    await this.nextPaint();
+    await this.nextPaint();
+    try {
+      await work();
+      this.setStatus('Downloaded.', 'success');
+    } catch (error) {
+      console.error(error);
+      this.setStatus('The download failed. Try fewer frames.', 'error');
+    } finally {
+      this.busy = false;
+      this.updateControls();
+    }
   }
 
   nextPaint() {
@@ -335,12 +388,13 @@ class Html5GifVideoPlayer {
     this.canvas.height = 0;
     this.scrubber.value = 0;
     this.scrubber.max = 0;
-    this.startFrameInput.value = 0;
-    this.startFrameInput.max = 0;
-    this.endFrameInput.value = 0;
-    this.endFrameInput.max = 0;
+    this.startFrameInput.value = 1;
+    this.startFrameInput.max = 1;
+    this.endFrameInput.value = 1;
+    this.endFrameInput.max = 1;
     this.timeline.innerHTML = '';
     this.root.classList.remove('has-gif');
+    this.updateControls();
   }
 
   getTimelineIndexes() {
@@ -366,7 +420,8 @@ class Html5GifVideoPlayer {
       const button = document.createElement('button');
       button.className = 'frame-thumb';
       button.type = 'button';
-      button.title = `Frame ${index}`;
+      button.title = `Frame ${index + 1}`;
+      button.setAttribute('aria-label', `Frame ${index + 1}`);
       button.dataset.frameIndex = String(index);
 
       const canvas = document.createElement('canvas');
@@ -382,7 +437,7 @@ class Html5GifVideoPlayer {
 
       const label = document.createElement('div');
       label.className = 'frame-thumb__index';
-      label.textContent = index;
+      label.textContent = index + 1;
 
       button.append(canvas, label);
       button.addEventListener('click', () => {
@@ -408,8 +463,8 @@ class Html5GifVideoPlayer {
       [this.startFrame, this.endFrame] = [this.endFrame, this.startFrame];
     }
 
-    this.startFrameInput.value = this.startFrame;
-    this.endFrameInput.value = this.endFrame;
+    this.startFrameInput.value = this.startFrame + 1;
+    this.endFrameInput.value = this.endFrame + 1;
 
     if (this.frameIndex < this.startFrame || this.frameIndex > this.endFrame) {
       this.goto(this.startFrame);
@@ -427,6 +482,7 @@ class Html5GifVideoPlayer {
     this.ctx.drawImage(this.frames[this.frameIndex].bitmap, 0, 0);
 
     this.scrubber.value = this.frameIndex;
+    this.frameCount.textContent = `${this.frameIndex + 1} / ${this.frames.length}`;
     this.updateActiveTimelineThumb();
 
     if (options.scrollTimeline !== false) {
@@ -483,7 +539,7 @@ class Html5GifVideoPlayer {
     if (this.playing) return;
 
     this.playing = true;
-    this.playPauseButton.textContent = 'Pause';
+    this.setPlayButton('Pause', 'pause-fill');
     this.accumulator = 0;
     this.lastTimestamp = performance.now();
 
@@ -508,9 +564,15 @@ class Html5GifVideoPlayer {
     this.raf = requestAnimationFrame(loop);
   }
 
+  setPlayButton(label, icon) {
+    this.playPauseButton.title = label;
+    this.playPauseButton.setAttribute('aria-label', label);
+    this.playPauseButton.querySelector('.bi').className = `bi bi-${icon}`;
+  }
+
   pause() {
     this.playing = false;
-    this.playPauseButton.textContent = 'Play';
+    this.setPlayButton('Play', 'play-fill');
 
     if (this.raf) {
       cancelAnimationFrame(this.raf);
@@ -563,8 +625,8 @@ class Html5GifVideoPlayer {
     const max = this.frames.length - 1;
 
     this.scrubber.max = max;
-    this.startFrameInput.max = max;
-    this.endFrameInput.max = max;
+    this.startFrameInput.max = max + 1;
+    this.endFrameInput.max = max + 1;
 
     this.direction = 1;
     this.buildTimeline();
@@ -573,11 +635,6 @@ class Html5GifVideoPlayer {
   }
 
   async downloadGif() {
-    if (!this.frames.length) {
-      alert('Open a GIF first.');
-      return;
-    }
-
     const exportFrames = this.getExportFrameIndexes();
 
     const gifFrames = exportFrames.map((index) => {
@@ -651,7 +708,7 @@ class Html5GifVideoPlayer {
     return {
       kind: 'image',
       title: 'GIF Viewer Current Frame',
-      fileName: `gif-frame-${String(this.frameIndex).padStart(4, '0')}.png`,
+      fileName: `gif-frame-${String(this.frameIndex + 1).padStart(4, '0')}.png`,
       mimeType: 'image/png',
       dataUrl,
       width: this.canvas.width,
@@ -670,11 +727,6 @@ class Html5GifVideoPlayer {
   }
 
   async downloadFrames() {
-    if (!this.frames.length) {
-      alert('Open a GIF first.');
-      return;
-    }
-
     const zip = new ZipWriter();
 
     for (let i = this.startFrame; i <= this.endFrame; i += 1) {
@@ -688,7 +740,7 @@ class Html5GifVideoPlayer {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
       const bytes = new Uint8Array(await blob.arrayBuffer());
 
-      zip.add(`frame_${String(i).padStart(4, '0')}.png`, bytes);
+      zip.add(`frame_${String(i + 1).padStart(4, '0')}.png`, bytes);
     }
 
     const zipBlob = zip.finish();
@@ -707,104 +759,10 @@ class Html5GifVideoPlayer {
   }
 }
 
-class ZipWriter {
-  constructor() {
-    this.files = [];
-  }
-
-  add(name, data) {
-    this.files.push({ name, data });
-  }
-
-  finish() {
-    const encoder = new TextEncoder();
-    const localParts = [];
-    const centralParts = [];
-    let offset = 0;
-
-    for (const file of this.files) {
-      const nameBytes = encoder.encode(file.name);
-      const data = file.data;
-      const crc = crc32(data);
-
-      const local = new Uint8Array(30 + nameBytes.length + data.length);
-      const view = new DataView(local.buffer);
-
-      view.setUint32(0, 0x04034b50, true);
-      view.setUint16(4, 20, true);
-      view.setUint16(6, 0, true);
-      view.setUint16(8, 0, true);
-      view.setUint16(10, 0, true);
-      view.setUint16(12, 0, true);
-      view.setUint32(14, crc, true);
-      view.setUint32(18, data.length, true);
-      view.setUint32(22, data.length, true);
-      view.setUint16(26, nameBytes.length, true);
-      view.setUint16(28, 0, true);
-      local.set(nameBytes, 30);
-      local.set(data, 30 + nameBytes.length);
-      localParts.push(local);
-
-      const central = new Uint8Array(46 + nameBytes.length);
-      const centralView = new DataView(central.buffer);
-
-      centralView.setUint32(0, 0x02014b50, true);
-      centralView.setUint16(4, 20, true);
-      centralView.setUint16(6, 20, true);
-      centralView.setUint16(8, 0, true);
-      centralView.setUint16(10, 0, true);
-      centralView.setUint16(12, 0, true);
-      centralView.setUint16(14, 0, true);
-      centralView.setUint32(16, crc, true);
-      centralView.setUint32(20, data.length, true);
-      centralView.setUint32(24, data.length, true);
-      centralView.setUint16(28, nameBytes.length, true);
-      centralView.setUint16(30, 0, true);
-      centralView.setUint16(32, 0, true);
-      centralView.setUint16(34, 0, true);
-      centralView.setUint16(36, 0, true);
-      centralView.setUint32(38, 0, true);
-      centralView.setUint32(42, offset, true);
-      central.set(nameBytes, 46);
-      centralParts.push(central);
-
-      offset += local.length;
-    }
-
-    const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
-    const end = new Uint8Array(22);
-    const endView = new DataView(end.buffer);
-
-    endView.setUint32(0, 0x06054b50, true);
-    endView.setUint16(4, 0, true);
-    endView.setUint16(6, 0, true);
-    endView.setUint16(8, this.files.length, true);
-    endView.setUint16(10, this.files.length, true);
-    endView.setUint32(12, centralSize, true);
-    endView.setUint32(16, offset, true);
-    endView.setUint16(20, 0, true);
-
-    return new Blob([...localParts, ...centralParts, end], { type: 'application/zip' });
-  }
-}
-
-function crc32(data) {
-  let crc = -1;
-
-  for (let i = 0; i < data.length; i += 1) {
-    crc ^= data[i];
-
-    for (let j = 0; j < 8; j += 1) {
-      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-    }
-  }
-
-  return (crc ^ -1) >>> 0;
-}
-
-
-
 class SimpleGifEncoder {
+  // Palette slot given up for see-through pixels: the darkest blue.
+  static TRANSPARENT = 1;
+
   constructor({ width, height, repeat = 0 }) {
     this.width = width;
     this.height = height;
@@ -825,9 +783,10 @@ class SimpleGifEncoder {
     this.writeFixedPalette();
     this.writeLoopExtension(this.repeat);
 
+    const transparent = frames.some(({ imageData: { data } }) => data.some((value, index) => index % 4 === 3 && value < 128));
     for (const frame of frames) {
-      const indexed = this.indexImageData(frame.imageData);
-      this.writeGraphicControlExtension(frame.delay);
+      const indexed = this.indexImageData(frame.imageData, transparent);
+      this.writeGraphicControlExtension(frame.delay, transparent);
       this.writeImageDescriptor();
       this.writeImageDataUncompressed(indexed, 8);
     }
@@ -849,13 +808,13 @@ class SimpleGifEncoder {
     }
   }
 
-  indexImageData(imageData) {
+  indexImageData(imageData, transparent) {
     const data = imageData.data;
     const pixels = new Uint8Array(imageData.width * imageData.height);
 
     for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
       if (data[i + 3] < 128) {
-        pixels[p] = 0;
+        pixels[p] = SimpleGifEncoder.TRANSPARENT;
         continue;
       }
 
@@ -863,18 +822,19 @@ class SimpleGifEncoder {
       const g = data[i + 1] >> 5;
       const b = data[i + 2] >> 6;
       pixels[p] = (r << 5) | (g << 2) | b;
+      if (transparent && pixels[p] === SimpleGifEncoder.TRANSPARENT) pixels[p] = 0;
     }
 
     return pixels;
   }
 
-  writeGraphicControlExtension(delayCs) {
+  writeGraphicControlExtension(delayCs, transparent) {
     this.writeByte(0x21);
     this.writeByte(0xf9);
     this.writeByte(0x04);
-    this.writeByte(0x00);
+    this.writeByte(transparent ? 0x09 : 0x00); // clear to background + transparent index
     this.writeShort(Math.max(2, delayCs));
-    this.writeByte(0x00);
+    this.writeByte(transparent ? SimpleGifEncoder.TRANSPARENT : 0x00);
     this.writeByte(0x00);
   }
 

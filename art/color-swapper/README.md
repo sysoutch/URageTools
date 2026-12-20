@@ -18,17 +18,17 @@ A powerful web-based tool for swapping and modifying colors in images. This tool
 
 ## How to Use
 
-1. **Upload an Image**: Click the "Choose File" button to upload an image from your device
+1. **Upload an Image**: Click "Open an image", drop a file on the preview or paste an image
 2. **Select a Color**: 
    - Click directly on the image to select a color
    - Or click on a color swatch in the palette that appears
 3. **Swap Colors**:
    - Use the color picker to select a new color
-   - Click "Swap Selected Color" to apply the change
+   - Click "Swap color" to apply the change
 4. **Apply Presets**:
-   - Select a preset from the dropdown menu
-   - Adjust the color decimation slider to control palette complexity
-   - Click "Apply Hardware Filter" to apply the preset
+   - Under "Limit the colors", select a palette
+   - With the image's own colors, set how many of the most used ones to keep
+   - Click "Apply palette". It starts from the opened image again
 5. **Download**: Click the "Download PNG" button to save your modified image
 
 ## Technical Details

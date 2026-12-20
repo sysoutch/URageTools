@@ -6,23 +6,21 @@ This tool helps generate creative game ideas and concepts. It's perfect for game
 
 ## Features
 
-- Generate random game ideas with different themes
-- Customize parameters like genre, platform, and complexity
-- Save and organize your favorite ideas
-- Export ideas for further development
-- Responsive design for various screen sizes
+- Roll a random idea with genre, setting, mechanics and target platform
+- Limit the genre, theme, setting, mechanic or platform
+- Click a highlighted part of the sentence to swap only that part
+- Go back to recent ideas and save the good ones in the browser
+- Copy an idea, or send it as JSON through the dashboard
 
 ## How to Use
 
-1. Select your preferred game parameters (genre, platform, etc.)
-2. Click "Generate Idea" to get a new concept
-3. Save ideas you like for later
-4. Modify parameters to get different results
-5. Export your favorite ideas for development
+1. Pick a genre, theme, setting, mechanic or platform, or leave them on "Any"
+2. Click **Generate new idea**, or press Space or Enter
+3. Click the highlighted parts you do not like
+4. Save or copy the idea
 
 ## Technical Details
 
 - Client-side processing (no server required)
 - Responsive design that works on mobile and desktop
 - No external dependencies required
-- Random generation algorithm for creative ideas

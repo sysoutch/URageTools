@@ -58,6 +58,8 @@
     window.currentPlayers = Array.isArray(data.players) ? data.players.map(function (player) { return { col: player.col, row: player.row, variantIndex: player.variantIndex || 0 }; }) : [];
     if (typeof data.seed === "string" && data.seed) window.lastGenerationSeedLabel = data.seed;
 
+    if (window.generatorMode !== "topdown") window.showGeneratorMode("topdown");
+
     // Redraw through the normal topdown pipeline so both tabs render pixel-identically.
     if (!window.getSpriteType || !window.resizeCanvasForMap || typeof window.drawTopdownMapFromData !== "function") return;
     var cols = Math.max.apply(Math, [1].concat(window.currentMap.map(function (row) { return row.length; })));
@@ -66,6 +68,11 @@
     if (!platformImg) return;
     var stepX = window.getDrawWidth(platformImg);
     var stepY = window.getDrawHeight(platformImg);
+    if (window.isThreeQuarterStyle()) {
+      window.ThreeQuarterMapGenerator.renderExisting();
+      window.updatePreviewStats();
+      return;
+    }
     resizeCanvasForMap(cols, rows, mapStartX, mapStartY, stepX, stepY, mapEndX, mapEndY);
     drawTopdownMapFromData(cols, rows, platformImg, window.getSpriteImage(window.getSpriteType("hole")), stepX, stepY);
     if (typeof window.updatePreviewStats === "function") window.updatePreviewStats();

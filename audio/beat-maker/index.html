@@ -1,16 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
   <script src="../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../shared/css/tool-ui.css">
   <link rel="stylesheet" href="../../shared/libs/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/base.css?v=holds">
-  <link rel="stylesheet" href="css/layout.css?v=holds">
-  <link rel="stylesheet" href="css/components.css?v=holds">
-  <link rel="stylesheet" href="css/sidebar.css?v=holds">
-  <link rel="stylesheet" href="css/responsive.css?v=holds">
+  <link rel="stylesheet" href="style.css">
 <title>Beat Maker | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/audio/beat-maker/">
 <meta name="description" content="Offline browser sequencer for sketching simple beats and musical loops inside the dashboard tools workspace.">
@@ -27,91 +24,84 @@
 <meta name="twitter:image" content="https://urage.net/tools/audio/beat-maker/thumbnail.png">
 </head>
 <body class="beat-maker" data-dashboard-theme="fire">
-  <main class="app" data-dashboard-tool-sidebar-ignore>
-    <header class="studio-header">
-      <div class="studio-title">
-        <span class="studio-mark" aria-hidden="true"><i class="fas fa-wave-square"></i></span>
-        <h1>Beat Maker</h1>
-      </div>
-      <div class="project-status" id="projectStatus" role="status"></div>
-      <div class="export-tools" role="group" aria-label="Audio export">
-        <select id="wavLoops" aria-label="Loops to render">
+  <main class="tool-app studio" data-dashboard-tool-sidebar-ignore>
+    <header class="tool-head">
+      <div class="tool-title"><h1>Beat Maker</h1></div>
+      <div class="tool-status" id="projectStatus" role="status"></div>
+      <div class="tool-actions" role="group" aria-label="Audio export">
+        <select id="wavLoops" aria-label="Loops to render" title="How often the beat repeats in the file">
           <option value="1">1 loop</option>
           <option value="2">2 loops</option>
           <option value="4">4 loops</option>
           <option value="8">8 loops</option>
         </select>
-        <button class="control-btn export-btn" id="wavBtn" type="button"><i class="fas fa-download" aria-hidden="true"></i> Export WAV</button>
+        <button class="primary" id="wavBtn" type="button"><i class="bi bi-download" aria-hidden="true"></i> Export WAV</button>
       </div>
     </header>
 
-    <section class="studio-card deck" id="deck" aria-label="Transport">
-      <div class="deck-main">
-        <div class="deck-transport">
-          <button class="deck-play" id="deckPlay" type="button" aria-label="Play (Space)" title="Play or pause (Space)"><i class="fas fa-play" aria-hidden="true"></i></button>
-          <button id="playBtn" type="button" hidden>Play</button>
-          <button class="deck-stop" id="stopBtn" type="button" aria-label="Stop (S)" title="Stop (S)"><i class="fas fa-stop" aria-hidden="true"></i></button>
-        </div>
-        <div class="deck-info">
-          <strong id="deckPreset">Custom beat</strong>
-          <div class="deck-pattern">
-            <span>Pattern</span>
-            <div class="deck-ab" role="group" aria-label="Active pattern">
-              <button type="button" id="deckA" class="on" aria-label="Pattern A">A</button>
-              <button type="button" id="deckB" aria-label="Pattern B">B</button>
-            </div>
+    <section class="deck" id="deck" aria-label="Transport">
+      <div class="deck-transport">
+        <button class="primary deck-play" id="deckPlay" type="button" aria-label="Play" title="Play or pause (Space)"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+        <button id="playBtn" type="button" hidden>Play</button>
+        <button class="deck-stop" id="stopBtn" type="button" aria-label="Stop (S)" title="Stop (S)"><i class="bi bi-stop-fill" aria-hidden="true"></i></button>
+      </div>
+      <div class="deck-info">
+        <strong id="deckPreset">Custom beat</strong>
+        <div class="deck-pattern">
+          <span>Pattern</span>
+          <div class="tool-segments" role="group" aria-label="Active pattern">
+            <button type="button" id="deckA" aria-label="Pattern A" title="Pattern A (A)">A</button>
+            <button type="button" id="deckB" aria-label="Pattern B" title="Pattern B (B)">B</button>
           </div>
-        </div>
-        <div class="deck-timing">
-          <div class="deck-bpm">
-            <button type="button" id="bpmDown" aria-label="Decrease tempo">−</button>
-            <span><b id="deckBpm">112</b><small> BPM</small></span>
-            <button type="button" id="bpmUp" aria-label="Increase tempo">+</button>
-          </div>
-          <button class="control-btn" id="tapTempoBtn" type="button" title="Tap repeatedly to set the tempo">Tap tempo</button>
-        </div>
-        <div class="deck-arrangement">
-          <div class="deck-arrangement-meta">
-            <button class="control-btn party-btn on" id="partyBtn" type="button" title="Party mode adds fills, breakdowns, build-ups and drops over 16 bars"><i class="fas fa-glass-cheers" aria-hidden="true"></i> Party mode</button>
-            <span class="deck-section" id="deckSection">Groove</span>
-            <span class="deck-bar">Bar <b id="deckBar">1</b> / 16</span>
-            <span class="beat-pulse" id="beatPulse" aria-hidden="true"></span>
-          </div>
-          <div class="phrase" id="phrase" aria-label="Party mode phrase: 16 bars"></div>
         </div>
       </div>
-
+      <div class="deck-timing">
+        <div class="deck-bpm">
+          <button class="small icon" type="button" id="bpmDown" aria-label="Decrease tempo" title="Slower"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+          <span><b id="deckBpm">112</b> <small>BPM</small></span>
+          <button class="small icon" type="button" id="bpmUp" aria-label="Increase tempo" title="Faster"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+        </div>
+        <button class="small" id="tapTempoBtn" type="button" title="Tap repeatedly to set the tempo">Tap tempo</button>
+      </div>
+      <div class="deck-arrangement">
+        <button class="small party-btn" id="partyBtn" type="button" title="Party mode adds fills, breakdowns, build-ups and drops over 16 bars"><i class="bi bi-stars" aria-hidden="true"></i> Party mode</button>
+        <div class="deck-phrase">
+          <div class="deck-meta">
+            <span class="deck-section" id="deckSection">Groove</span>
+            <span class="deck-bar">Bar <b id="deckBar">1</b> of 16</span>
+            <span class="beat-pulse" id="beatPulse" aria-hidden="true"></span>
+          </div>
+          <div class="phrase" id="phrase" role="img" aria-label="Party mode phrase: 16 bars"></div>
+        </div>
+      </div>
     </section>
 
     <div class="studio-tabs" role="tablist" aria-label="Beat Maker panels">
-      <button type="button" role="tab" id="studioTab-sequencer" aria-controls="studioPanel-sequencer" aria-selected="true" data-studio-tab="sequencer"><i class="fas fa-th" aria-hidden="true"></i> Sequencer</button>
-      <button type="button" role="tab" id="studioTab-presets" aria-controls="studioPanel-presets" aria-selected="false" tabindex="-1" data-studio-tab="presets"><i class="fas fa-layer-group" aria-hidden="true"></i> Presets</button>
-      <button type="button" role="tab" id="studioTab-groove" aria-controls="studioPanel-groove" aria-selected="false" tabindex="-1" data-studio-tab="groove"><i class="fas fa-sliders-h" aria-hidden="true"></i> Groove</button>
-      <button type="button" role="tab" id="studioTab-automation" aria-controls="studioPanel-automation" aria-selected="false" aria-label="Auto random" tabindex="-1" data-studio-tab="automation"><i class="fas fa-sync-alt" aria-hidden="true"></i> Auto<span class="tab-extra"> random</span></button>
-      <button type="button" role="tab" id="studioTab-memory" aria-controls="studioPanel-memory" aria-selected="false" tabindex="-1" data-studio-tab="memory"><i class="fas fa-memory" aria-hidden="true"></i> Memories</button>
-      <button type="button" role="tab" id="studioTab-project" aria-controls="studioPanel-project" aria-selected="false" tabindex="-1" data-studio-tab="project"><i class="fas fa-folder" aria-hidden="true"></i> Project</button>
+      <button type="button" role="tab" id="studioTab-sequencer" aria-controls="studioPanel-sequencer" aria-selected="true" aria-label="Sequencer" title="Sequencer" data-studio-tab="sequencer"><i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i><span>Sequencer</span></button>
+      <button type="button" role="tab" id="studioTab-presets" aria-controls="studioPanel-presets" aria-selected="false" aria-label="Presets" title="Presets" tabindex="-1" data-studio-tab="presets"><i class="bi bi-collection-play" aria-hidden="true"></i><span>Presets</span></button>
+      <button type="button" role="tab" id="studioTab-groove" aria-controls="studioPanel-groove" aria-selected="false" aria-label="Groove" title="Groove" tabindex="-1" data-studio-tab="groove"><i class="bi bi-sliders" aria-hidden="true"></i><span>Groove</span></button>
+      <button type="button" role="tab" id="studioTab-automation" aria-controls="studioPanel-automation" aria-selected="false" aria-label="Auto random" title="Auto random" tabindex="-1" data-studio-tab="automation"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>Auto random</span></button>
+      <button type="button" role="tab" id="studioTab-memory" aria-controls="studioPanel-memory" aria-selected="false" aria-label="Memories" title="Memories" tabindex="-1" data-studio-tab="memory"><i class="bi bi-bookmark" aria-hidden="true"></i><span>Memories</span></button>
+      <button type="button" role="tab" id="studioTab-project" aria-controls="studioPanel-project" aria-selected="false" aria-label="Project" title="Project" tabindex="-1" data-studio-tab="project"><i class="bi bi-folder2-open" aria-hidden="true"></i><span>Project</span></button>
     </div>
 
-    <section class="studio-card studio-panel sequencer" id="studioPanel-sequencer" data-studio-panel="sequencer" role="tabpanel" aria-labelledby="studioTab-sequencer">
-      <div class="sequencer-header">
-        <div class="sequencer-title">
-          <h2 id="sequencerTitle">Step sequencer</h2>
-          <div class="transport-status">
-            <span class="transport-led" id="led" aria-hidden="true"></span>
-            <span>Pattern <b id="patternLabel">A</b></span>
-            <span>Step <b id="stepLabel">1</b> / <b id="lengthLabel">16</b></span>
-          </div>
-          <span class="scroll-hint" aria-hidden="true"><i class="fas fa-arrows-alt-h"></i> Scroll for more steps</span>
+    <section class="studio-panel sequencer" id="studioPanel-sequencer" data-studio-panel="sequencer" role="tabpanel" aria-labelledby="studioTab-sequencer">
+      <div class="panel-bar">
+        <h2 class="visually-hidden" id="sequencerTitle">Step sequencer</h2>
+        <div class="transport-status">
+          <span class="transport-led" id="led" aria-hidden="true"></span>
+          <span>Pattern <b id="patternLabel">A</b></span>
+          <span>Step <b id="stepLabel">1</b> of <b id="lengthLabel">16</b></span>
         </div>
         <div class="seq-actions" role="group" aria-label="Pattern controls">
-          <button class="control-btn square-btn" id="undoBtn" type="button" aria-label="Undo (Ctrl or Command + Z)" title="Undo (Ctrl or Command + Z)" disabled><i class="fas fa-undo" aria-hidden="true"></i></button>
-          <button class="control-btn square-btn" id="redoBtn" type="button" aria-label="Redo (Ctrl or Command + Shift + Z)" title="Redo (Ctrl or Command + Shift + Z)" disabled><i class="fas fa-redo" aria-hidden="true"></i></button>
-          <button class="control-btn" id="clearBtn" type="button" title="Clear every step (C)"><i class="fas fa-eraser" aria-hidden="true"></i> Clear</button>
-          <button class="control-btn" id="randomBtn" type="button" title="A new groove in this genre, clearly different every time (R)"><i class="fas fa-dice" aria-hidden="true"></i> Random</button>
-          <button class="control-btn" id="newSoundsBtn" type="button" title="New sounds for every lane from this genre (N)" aria-label="New sounds (N)"><i class="fas fa-random" aria-hidden="true"></i><span class="narrow-hide"> Sounds</span></button>
-          <button class="control-btn" id="holdBtn" type="button" title="Hold: drag along Bass, Chord or FX (or tap the start, then the end) to draw one long note. Shift + drag works any time (H)" aria-label="Hold, draw long notes (H)" aria-pressed="false"><i class="fas fa-arrows-alt-h" aria-hidden="true"></i><span class="narrow-hide"> Hold</span></button>
-          <button class="control-btn" id="duplicateBtn" type="button" title="Copy pattern A into B" aria-label="Copy A to B"><i class="fas fa-copy" aria-hidden="true"></i><span class="narrow-hide"> Copy</span><span class="action-extra">A → B</span></button>
-          <button class="control-btn" id="chainBtn" type="button" title="Play A and B in sequence" aria-label="Chain A and B" aria-pressed="false"><i class="fas fa-link" aria-hidden="true"></i><span class="narrow-hide"> Chain</span><span class="action-extra">A + B</span></button>
+          <button class="small icon" id="undoBtn" type="button" aria-label="Undo (Ctrl or Command + Z)" title="Undo (Ctrl or Command + Z)" disabled><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+          <button class="small icon" id="redoBtn" type="button" aria-label="Redo (Ctrl or Command + Shift + Z)" title="Redo (Ctrl or Command + Shift + Z)" disabled><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+          <button class="small" id="clearBtn" type="button" title="Clear every step (C)" aria-label="Clear every step (C)"><i class="bi bi-eraser" aria-hidden="true"></i><span class="act-text">Clear</span></button>
+          <button class="small" id="randomBtn" type="button" title="A new groove in this genre, clearly different every time (R)" aria-label="Random groove (R)"><i class="bi bi-dice-5" aria-hidden="true"></i><span class="act-text">Random</span></button>
+          <button class="small" id="newSoundsBtn" type="button" title="New sounds for every lane from this genre (N)" aria-label="New sounds (N)"><i class="bi bi-shuffle" aria-hidden="true"></i><span class="act-text">Sounds</span></button>
+          <button class="small" id="holdBtn" type="button" title="Hold: drag along Bass, Chord or FX (or tap the start, then the end) to draw one long note. Shift + drag works any time (H)" aria-label="Hold, draw long notes (H)" aria-pressed="false"><i class="bi bi-arrows" aria-hidden="true"></i><span class="act-text">Hold</span></button>
+          <button class="small" id="duplicateBtn" type="button" title="Copy pattern A into B" aria-label="Copy A to B"><i class="bi bi-copy" aria-hidden="true"></i><span class="act-text">Copy A to B</span></button>
+          <button class="small" id="chainBtn" type="button" title="Play A and B in sequence" aria-label="Chain A and B" aria-pressed="false"><i class="bi bi-link-45deg" aria-hidden="true"></i><span class="act-text">Chain A + B</span></button>
         </div>
       </div>
       <div class="sequence-grid" role="region" aria-label="Sequencer steps, scroll horizontally for more" tabindex="0">
@@ -120,324 +110,200 @@
       </div>
       <div class="sequencer-footer">
         <div class="grid-legend">
-          <span><i class="swatch silenced" aria-hidden="true"></i>Muted by arrangement</span>
-          <span><i class="swatch extra" aria-hidden="true"></i>Added by arrangement</span>
+          <span><i class="swatch silenced" aria-hidden="true"></i>Muted by party mode</span>
+          <span><i class="swatch extra" aria-hidden="true"></i>Added by party mode</span>
         </div>
-        <span class="keyboard-hint"><kbd>Space</kbd> play / pause <span aria-hidden="true">·</span> <kbd>S</kbd> stop <span aria-hidden="true">·</span> <kbd>←</kbd> <kbd>→</kbd> move between steps</span>
+        <div class="keyboard-hint">
+          <span><kbd>Space</kbd> play</span><span><kbd>S</kbd> stop</span><span><kbd>R</kbd> random</span><span><kbd>N</kbd> sounds</span><span><kbd>H</kbd> hold</span><span><kbd>A</kbd> <kbd>B</kbd> pattern</span><span><kbd>←</kbd> <kbd>→</kbd> steps</span>
+        </div>
       </div>
     </section>
 
-    <section class="studio-card studio-panel" id="studioPanel-presets" data-studio-panel="presets" role="tabpanel" aria-labelledby="studioTab-presets" hidden>
-      <header class="panel-head preset-head">
-        <h2>Preset library</h2>
-        <div class="preset-tools">
-          <span id="presetCount" role="status"></span>
-          <input id="presetSearch" type="search" aria-label="Search presets by name or style" placeholder="Search name or style">
-        </div>
-      </header>
+    <section class="studio-panel" id="studioPanel-presets" data-studio-panel="presets" role="tabpanel" aria-labelledby="studioTab-presets" hidden>
+      <div class="panel-bar">
+        <h2 class="visually-hidden">Preset library</h2>
+        <label class="search-field"><i class="bi bi-search" aria-hidden="true"></i><input id="presetSearch" type="search" aria-label="Search presets by name or style" placeholder="Search by name, style or tempo"></label>
+        <span class="tool-status" id="presetCount" role="status"></span>
+      </div>
       <div class="panel-scroll">
         <div class="preset-grid" id="presetGrid"></div>
+        <div class="tool-empty" id="presetEmpty" hidden><i class="bi bi-search" aria-hidden="true"></i><strong>No preset matches</strong><span>Try a style such as house, trap or disco.</span></div>
       </div>
     </section>
 
-    <section class="studio-card studio-panel" id="studioPanel-groove" data-studio-panel="groove" role="tabpanel" aria-labelledby="studioTab-groove" hidden>
-      <header class="panel-head"><h2>Groove settings</h2></header>
+    <section class="studio-panel" id="studioPanel-groove" data-studio-panel="groove" role="tabpanel" aria-labelledby="studioTab-groove" hidden>
+      <h2 class="visually-hidden">Groove settings</h2>
       <div class="panel-scroll">
         <div class="groove-controls" role="group" aria-label="Groove controls">
-          <label class="groove-field"><span>Tempo <b id="bpmValue">112</b></span><input id="bpm" type="range" min="70" max="180" value="112" /></label>
-          <label class="groove-field"><span>Swing <strong><b id="swingValue">12</b>%</strong></span><input id="swing" type="range" min="0" max="45" value="12" /></label>
-          <label class="groove-field"><span>Master <strong><b id="volumeValue">80</b>%</strong></span><input id="volume" type="range" min="0" max="100" value="80" /></label>
-          <label class="groove-field"><span>Steps <b id="stepsValue">16</b></span><input id="steps" type="range" min="8" max="32" value="16" step="1" /></label>
-          <label class="groove-field kit-field"><span>Genre</span><select id="genreSelect" aria-label="Genre"></select></label>
-          <div class="groove-field kit-field groove-pick">
-            <label for="grooveSelect"><span>Groove</span></label>
-            <div class="groove-row">
-              <select id="grooveSelect" aria-label="Groove"></select>
-              <button class="control-btn square-btn" id="varyGrooveBtn" type="button" title="A new variation of this groove" aria-label="Vary this groove"><i class="fas fa-dice" aria-hidden="true"></i></button>
+          <div class="tool-panel">
+            <h3>Style</h3>
+            <label class="tool-field groove-field"><span>Genre</span><select id="genreSelect" aria-label="Genre"></select><small>Picks a groove, kit, tempo and key that fit.</small></label>
+            <div class="tool-field groove-field">
+              <label for="grooveSelect">Groove</label>
+              <div class="groove-row">
+                <select id="grooveSelect" aria-label="Groove"></select>
+                <button class="icon" id="varyGrooveBtn" type="button" title="A new variation of this groove" aria-label="Vary this groove"><i class="bi bi-dice-5" aria-hidden="true"></i></button>
+              </div>
+            </div>
+            <div class="tool-field groove-field">
+              <span>Key</span>
+              <button id="newKeyBtn" type="button" title="Play the same beat in another key of this genre" aria-label="Another key"><i class="bi bi-music-note-beamed" aria-hidden="true"></i> <span id="keyLabel">Key</span></button>
             </div>
           </div>
-          <label class="groove-field kit-field"><span>Sound kit</span><select id="kitSelect" aria-label="Sound kit"></select></label>
-          <div class="groove-field kit-field wide-field">
-            <span>Sounds &amp; key</span>
-            <div class="groove-row">
-              <button class="control-btn" id="newSoundsBtn2" type="button" title="New sounds for every lane from this genre"><i class="fas fa-random" aria-hidden="true"></i> New sounds</button>
-              <button class="control-btn" id="newKeyBtn" type="button" title="Play the same beat in another key of this genre"><i class="fas fa-music" aria-hidden="true"></i> <span id="keyLabel">Key</span></button>
+          <div class="tool-panel">
+            <h3>Sounds</h3>
+            <label class="tool-field kit-field"><span>Sound kit</span><select id="kitSelect" aria-label="Sound kit"></select></label>
+            <div class="tool-field groove-field">
+              <span>All lanes</span>
+              <button id="newSoundsBtn2" type="button" title="New sounds for every lane from this genre"><i class="bi bi-shuffle" aria-hidden="true"></i> New sounds</button>
             </div>
+            <div class="tool-field"><label for="variation"><span>Variation</span><output id="variationValue" for="variation">0%</output></label><input id="variation" type="range" min="0" max="100" value="0"><small>Each hit a little different in loudness, pitch and brightness.</small></div>
+            <div class="tool-field"><label for="volume"><span>Master volume</span><span class="value"><b id="volumeValue">80</b>%</span></label><input id="volume" type="range" min="0" max="100" value="80"></div>
           </div>
-          <label class="groove-field" title="Vary the loudness, pitch and brightness of each hit"><span>Variation <b id="variationValue">0%</b></span><input id="variation" type="range" min="0" max="100" value="0" /></label>
+          <div class="tool-panel">
+            <h3>Timing</h3>
+            <div class="tool-field"><label for="bpm"><span>Tempo</span><span class="value"><b id="bpmValue">112</b> BPM</span></label><input id="bpm" type="range" min="70" max="180" value="112"></div>
+            <div class="tool-field"><label for="swing"><span>Swing</span><span class="value"><b id="swingValue">12</b>%</span></label><input id="swing" type="range" min="0" max="45" value="12"><small>Delays every second step.</small></div>
+            <div class="tool-field"><label for="steps"><span>Loop length</span><span class="value"><b id="stepsValue">16</b> steps</span></label><input id="steps" type="range" min="8" max="32" value="16" step="1"><small>16 steps are one bar.</small></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="studio-card studio-panel" id="studioPanel-automation" data-studio-panel="automation" role="tabpanel" aria-labelledby="studioTab-automation" hidden>
-      <div id="autoRandomPanel" class="automation-panel">
-        <header class="panel-head">
-          <h2>Auto random</h2>
-          <span class="status-pill" id="autoRandomStatus">Off</span>
-        </header>
-        <div class="panel-scroll automation-layout">
-          <div class="automation-overview">
-          <div class="side-intro">
-            <p>Evolve the pattern while it plays.</p>
-            <button class="control-btn" id="autoRandomBtn" type="button" aria-pressed="false"><i class="fas fa-sync-alt" aria-hidden="true"></i><span>Auto random</span></button>
-          </div>
-
-          <div class="stat-grid" id="autoRandomControls">
-            <label class="stat">
-              <span class="stat-label">Change every</span>
-              <strong><span id="arLoopsValue">4</span> loops</strong>
-              <input id="arLoops" type="range" min="1" max="32" value="4" />
-            </label>
-            <label class="stat">
-              <span class="stat-label">Stop after</span>
-              <strong><span id="arStopValue">∞</span> loops</strong>
-              <input id="arStop" type="range" min="0" max="64" value="0" />
-            </label>
-            <label class="stat span-2">
-              <span class="stat-label">Variety</span>
-              <select id="arVarietyMode">
-                <option value="full">Full random: a fresh pattern each cycle</option>
-                <option value="evolution" selected>Evolution: change 30–60% of steps</option>
-                <option value="drift">Drift: move one or two steps per loop</option>
-                <option value="genre">Genre: a new groove of the style</option>
-              </select>
-            </label>
-            <label class="stat span-2">
-              <span class="stat-label">Intensity</span>
-              <strong><span id="arIntensityValue">50%</span></strong>
-              <input id="arIntensity" type="range" min="10" max="90" value="50" />
-            </label>
-          </div>
-
-          <div class="ar-summary">
-            <span><i class="fas fa-redo" aria-hidden="true"></i><b id="arLoopCount">0</b> loops</span>
-            <span><i class="fas fa-history" aria-hidden="true"></i><b id="arLastChanged">—</b></span>
-            <span class="ar-modes"><i class="fas fa-layer-group" aria-hidden="true"></i><b id="arActiveModes">None</b></span>
-          </div>
+    <section class="studio-panel" id="studioPanel-automation" data-studio-panel="automation" role="tabpanel" aria-labelledby="studioTab-automation" hidden>
+      <h2 class="visually-hidden">Auto random</h2>
+      <div id="autoRandomPanel" class="panel-scroll">
+        <div class="automation-layout">
+          <div class="tool-panel automation-overview">
+            <div class="tool-panel-head">
+              <h3>Evolve while it plays</h3>
+              <span class="tool-badge" id="autoRandomStatus">Off</span>
+            </div>
+            <button id="autoRandomBtn" type="button" aria-pressed="false"><i class="bi bi-power" aria-hidden="true"></i><span>Auto random</span></button>
+            <div class="tool-fields" id="autoRandomControls">
+              <label class="tool-field"><span>Variety</span><select id="arVarietyMode"><option value="full">Full random: a fresh pattern each cycle</option><option value="evolution" selected>Evolution: change 30–60% of steps</option><option value="drift">Drift: move one or two steps per loop</option><option value="genre">Genre: a new groove of the style</option></select></label>
+              <div class="tool-field"><label for="arLoops"><span>Change every</span><output id="arLoopsValue" for="arLoops">4 loops</output></label><input id="arLoops" type="range" min="1" max="32" value="4"></div>
+              <div class="tool-field"><label for="arIntensity"><span>Intensity</span><output id="arIntensityValue" for="arIntensity">50%</output></label><input id="arIntensity" type="range" min="10" max="90" value="50"></div>
+              <div class="tool-field"><label for="arStop"><span>Stop after</span><output id="arStopValue" for="arStop">Never</output></label><input id="arStop" type="range" min="0" max="64" value="0"></div>
+              <label class="tool-switch"><span><b>New pattern on stop</b><small>Roll a fresh pattern when you press Stop.</small></span><input id="arRandomizeOnStop" type="checkbox" checked></label>
+            </div>
+            <dl class="tool-stats ar-summary">
+              <div><dt>Loops played</dt><dd id="arLoopCount">0</dd></div>
+              <div><dt>Last change</dt><dd id="arLastChanged">None yet</dd></div>
+              <div class="ar-modes"><dt>Extras on</dt><dd id="arActiveModes">None</dd></div>
+            </dl>
           </div>
 
           <div class="automation-options">
-          <details class="ar-group">
-            <summary><i class="fas fa-clock" aria-hidden="true"></i>Scheduling</summary>
-            <div class="stat-grid">
-              <label class="stat">
-                <span class="stat-label">Drum fill every</span>
-                <strong><span id="arFillEveryValue">8</span></strong>
-                <input id="arFillEvery" type="range" min="0" max="32" value="8" />
-                <small>0 = off. Adds fills on perc and FX.</small>
-              </label>
-              <label class="stat">
-                <span class="stat-label">Breakdown every</span>
-                <strong><span id="arBreakdownEveryValue">16</span></strong>
-                <input id="arBreakdownEvery" type="range" min="0" max="64" value="16" />
-                <small>0 = off. Strips hits gradually.</small>
-              </label>
-              <label class="stat">
-                <span class="stat-label">Build-up every</span>
-                <strong><span id="arBuildupEveryValue">32</span></strong>
-                <input id="arBuildupEvery" type="range" min="0" max="64" value="32" />
-                <small>0 = off. Layers hits gradually.</small>
-              </label>
-              <label class="stat">
-                <span class="stat-label">Tempo drift every</span>
-                <strong><span id="arBpmDriftStepValue">4</span></strong>
-                <input id="arBpmDriftStep" type="range" min="1" max="16" value="4" />
-                <small>Loops between tempo changes.</small>
-              </label>
-            </div>
-          </details>
-
-          <details class="ar-group">
-            <summary><i class="fas fa-dice" aria-hidden="true"></i>Where it changes</summary>
-            <div class="stat-grid">
-              <label class="stat span-2">
-                <span class="stat-label">Lanes</span>
-                <select id="arScope">
-                  <option value="all">All lanes (lock the ones to keep)</option>
-                  <option value="selected">Selected lanes only</option>
-                  <option value="single">One lane</option>
-                </select>
-              </label>
-              <div class="span-2 plain-block">
-                <span class="stat-label">Lane picks</span>
-                <div class="lane-chips" id="arLaneSelector"></div>
+            <details class="tool-panel ar-group">
+              <summary><i class="bi bi-bullseye" aria-hidden="true"></i>Where it changes</summary>
+              <div class="tool-fields">
+              <label class="tool-field"><span>Lanes</span><select id="arScope"><option value="all">All lanes (lock the ones to keep)</option><option value="selected">Selected lanes only</option><option value="single">One lane</option></select></label>
+              <div class="lane-chips" id="arLaneSelector" role="group" aria-label="Lane picks"></div>
+              <label class="tool-field"><span>Step weighting</span><select id="arProbMode"><option value="uniform">Even: every step alike</option><option value="beat" selected>On the beat: 1, 5, 9, 13…</option><option value="syncopate">Syncopated: off-beats first</option></select></label>
+              <div class="tool-field"><span>Density per lane</span><div class="density-list" id="laneIntensitySliders"></div></div>
               </div>
-              <label class="stat span-2">
-                <span class="stat-label">Step weighting</span>
-                <select id="arProbMode">
-                  <option value="uniform">Even: every step alike</option>
-                  <option value="beat" selected>On the beat: 1, 5, 9, 13…</option>
-                  <option value="syncopate">Syncopated: off-beats first</option>
-                </select>
-              </label>
-              <label class="stat span-2">
-                <span class="stat-label">Fill intensity</span>
-                <strong><span id="arFillChanceValue">20%</span></strong>
-                <input id="arFillChance" type="range" min="5" max="50" value="20" />
-              </label>
-              <div class="span-2 plain-block">
-                <span class="stat-label">Density per lane</span>
-                <div class="density-list" id="laneIntensitySliders"></div>
+            </details>
+            <details class="tool-panel ar-group">
+              <summary><i class="bi bi-bar-chart-steps" aria-hidden="true"></i>Breakdown and build-up</summary>
+              <div class="tool-fields">
+              <label class="tool-switch"><span><b>Breakdown</b><small>Strip hits down, then rebuild.</small></span><input id="arBreakdownMode" type="checkbox"></label>
+              <div class="tool-field"><label for="arBreakdownEvery"><span>Breakdown every</span><output id="arBreakdownEveryValue" for="arBreakdownEvery">16 loops</output></label><input id="arBreakdownEvery" type="range" min="0" max="64" value="16" disabled></div>
+              <div class="pair"><div class="tool-field"><label for="arBreakdownRate"><span>Speed</span><output id="arBreakdownRateValue" for="arBreakdownRate">2</output></label><input id="arBreakdownRate" type="range" min="1" max="5" value="2" disabled></div><div class="tool-field"><label for="arBreakdownMin"><span>Floor</span><output id="arBreakdownMinValue" for="arBreakdownMin">10%</output></label><input id="arBreakdownMin" type="range" min="5" max="40" value="10" disabled></div></div>
+              <label class="tool-switch"><span><b>Build-up</b><small>Layer hits in gradually.</small></span><input id="arBuildupMode" type="checkbox"></label>
+              <div class="tool-field"><label for="arBuildupEvery"><span>Build-up every</span><output id="arBuildupEveryValue" for="arBuildupEvery">32 loops</output></label><input id="arBuildupEvery" type="range" min="0" max="64" value="32" disabled></div>
+              <div class="pair"><div class="tool-field"><label for="arBuildupRate"><span>Speed</span><output id="arBuildupRateValue" for="arBuildupRate">2</output></label><input id="arBuildupRate" type="range" min="1" max="5" value="2" disabled></div><div class="tool-field"><label for="arBuildupMax"><span>Ceiling</span><output id="arBuildupMaxValue" for="arBuildupMax">70%</output></label><input id="arBuildupMax" type="range" min="30" max="90" value="70" disabled></div></div>
               </div>
-            </div>
-          </details>
-
-          <details class="ar-group">
-            <summary><i class="fas fa-chart-area" aria-hidden="true"></i>Breakdown &amp; build-up</summary>
-            <div class="stat-grid">
-              <label class="check-stat span-2">
-                <input id="arBreakdownMode" type="checkbox" />
-                <span><b>Breakdown mode</b><small>Strip hits down, then rebuild.</small></span>
-              </label>
-              <label class="stat">
-                <span class="stat-label">Speed</span>
-                <strong><span id="arBreakdownRateValue">2</span></strong>
-                <input id="arBreakdownRate" type="range" min="1" max="5" value="2" disabled />
-              </label>
-              <label class="stat">
-                <span class="stat-label">Floor</span>
-                <strong><span id="arBreakdownMinValue">10%</span></strong>
-                <input id="arBreakdownMin" type="range" min="5" max="40" value="10" disabled />
-              </label>
-              <label class="check-stat span-2">
-                <input id="arBuildupMode" type="checkbox" />
-                <span><b>Build-up mode</b><small>Layer hits in gradually.</small></span>
-              </label>
-              <label class="stat">
-                <span class="stat-label">Speed</span>
-                <strong><span id="arBuildupRateValue">2</span></strong>
-                <input id="arBuildupRate" type="range" min="1" max="5" value="2" disabled />
-              </label>
-              <label class="stat">
-                <span class="stat-label">Ceiling</span>
-                <strong><span id="arBuildupMaxValue">70%</span></strong>
-                <input id="arBuildupMax" type="range" min="30" max="90" value="70" disabled />
-              </label>
-            </div>
-          </details>
-
-          <details class="ar-group">
-            <summary><i class="fas fa-wave-square" aria-hidden="true"></i>Groove &amp; feel</summary>
-            <div class="stat-grid">
-              <label class="check-stat">
-                <input id="arHumanize" type="checkbox" />
-                <span><b>Humanize</b><small>Small random flips.</small></span>
-              </label>
-              <label class="stat">
-                <span class="stat-label">Amount</span>
-                <strong><span id="arHumanizeValue">15%</span></strong>
-                <input id="arHumanizeAmount" type="range" min="5" max="40" value="15" disabled />
-              </label>
-              <label class="check-stat">
-                <input id="arSwingVar" type="checkbox" />
-                <span><b>Swing variation</b><small>Nudge swing each cycle.</small></span>
-              </label>
-              <label class="stat">
-                <span class="stat-label">Range ±</span>
-                <strong><span id="arSwingRangeValue">3</span></strong>
-                <input id="arSwingRange" type="range" min="1" max="10" value="3" disabled />
-              </label>
-              <label class="check-stat">
-                <input id="arStepVar" type="checkbox" />
-                <span><b>Step variation</b><small>Vary the loop length.</small></span>
-              </label>
-              <label class="stat">
-                <span class="stat-label">Amount ±</span>
-                <strong><span id="arStepVaryAmountValue">2</span></strong>
-                <input id="arStepVaryAmount" type="range" min="1" max="8" value="2" disabled />
-              </label>
-              <label class="check-stat">
-                <input id="arRandomBPM" type="checkbox" />
-                <span><b>Tempo drift</b><small>Slowly vary the BPM.</small></span>
-              </label>
-              <label class="stat">
-                <span class="stat-label">Range ±</span>
-                <strong><span id="arBpmDriftRangeValue">5 BPM</span></strong>
-                <input id="arBpmDriftRange" type="range" min="1" max="20" value="5" disabled />
-              </label>
-              <label class="check-stat">
-                <input id="arBassPulse" type="checkbox" />
-                <span><b>Bass pulse</b><small>Bass follows the kick.</small></span>
-              </label>
-              <label class="check-stat">
-                <input id="arChordStab" type="checkbox" />
-                <span><b>Chord stabs</b><small>Accents on each beat group.</small></span>
-              </label>
-              <label class="stat span-2">
-                <span class="stat-label">Accent chance</span>
-                <strong><span id="arAccentChanceValue">15%</span></strong>
-                <input id="arAccentChance" type="range" min="0" max="60" value="15" />
-              </label>
-            </div>
-          </details>
-
-          <details class="ar-group">
-            <summary><i class="fas fa-exchange-alt" aria-hidden="true"></i>Transitions</summary>
-            <div class="stat-grid">
-              <label class="check-stat">
-                <input id="arPatternTransition" type="checkbox" />
-                <span><b>Crossfade A ↔ B</b><small>While chaining.</small></span>
-              </label>
-              <label class="stat">
-                <span class="stat-label">Duration</span>
-                <strong id="arTransitionDurationValue">800ms</strong>
-                <input id="arTransitionDuration" type="range" min="200" max="4000" step="100" value="800" disabled />
-              </label>
-              <label class="check-stat span-2">
-                <input id="arRandomizeOnStop" type="checkbox" checked />
-                <span><b>New pattern on stop</b><small>Roll a fresh pattern when you press Stop.</small></span>
-              </label>
-            </div>
-          </details>
+            </details>
+            <details class="tool-panel ar-group">
+              <summary><i class="bi bi-soundwave" aria-hidden="true"></i>Groove and feel</summary>
+              <div class="tool-fields">
+              <label class="tool-switch"><span><b>Humanize</b><small>Small random flips.</small></span><input id="arHumanize" type="checkbox"></label>
+              <div class="tool-field"><label for="arHumanizeAmount"><span>Amount</span><output id="arHumanizeValue" for="arHumanizeAmount">15%</output></label><input id="arHumanizeAmount" type="range" min="5" max="40" value="15" disabled></div>
+              <label class="tool-switch"><span><b>Swing variation</b><small>Nudge swing each cycle.</small></span><input id="arSwingVar" type="checkbox"></label>
+              <div class="tool-field"><label for="arSwingRange"><span>Range</span><output id="arSwingRangeValue" for="arSwingRange">±3%</output></label><input id="arSwingRange" type="range" min="1" max="10" value="3" disabled></div>
+              <label class="tool-switch"><span><b>Step variation</b><small>Vary the loop length.</small></span><input id="arStepVar" type="checkbox"></label>
+              <div class="tool-field"><label for="arStepVaryAmount"><span>Amount</span><output id="arStepVaryAmountValue" for="arStepVaryAmount">±2 steps</output></label><input id="arStepVaryAmount" type="range" min="1" max="8" value="2" disabled></div>
+              <label class="tool-switch"><span><b>Tempo drift</b><small>Slowly vary the tempo.</small></span><input id="arRandomBPM" type="checkbox"></label>
+              <div class="pair"><div class="tool-field"><label for="arBpmDriftStep"><span>Every</span><output id="arBpmDriftStepValue" for="arBpmDriftStep">4 loops</output></label><input id="arBpmDriftStep" type="range" min="1" max="16" value="4" disabled></div><div class="tool-field"><label for="arBpmDriftRange"><span>Range</span><output id="arBpmDriftRangeValue" for="arBpmDriftRange">±5 BPM</output></label><input id="arBpmDriftRange" type="range" min="1" max="20" value="5" disabled></div></div>
+              </div>
+            </details>
+            <details class="tool-panel ar-group">
+              <summary><i class="bi bi-lightning-charge" aria-hidden="true"></i>Fills and accents</summary>
+              <div class="tool-fields">
+              <div class="tool-field"><label for="arFillEvery"><span>Drum fill every</span><output id="arFillEveryValue" for="arFillEvery">8 loops</output></label><input id="arFillEvery" type="range" min="0" max="32" value="8"></div>
+              <div class="tool-field"><label for="arFillChance"><span>Fill intensity</span><output id="arFillChanceValue" for="arFillChance">20%</output></label><input id="arFillChance" type="range" min="5" max="50" value="20"></div>
+              <div class="tool-field"><label for="arAccentChance"><span>Extra Perc and FX hits</span><output id="arAccentChanceValue" for="arAccentChance">15%</output></label><input id="arAccentChance" type="range" min="0" max="60" value="15"></div>
+              <label class="tool-switch"><span><b>Bass pulse</b><small>Bass follows the kick.</small></span><input id="arBassPulse" type="checkbox"></label>
+              <label class="tool-switch"><span><b>Chord stabs</b><small>Accents on each beat group.</small></span><input id="arChordStab" type="checkbox"></label>
+              </div>
+            </details>
+            <details class="tool-panel ar-group">
+              <summary><i class="bi bi-shuffle" aria-hidden="true"></i>Transitions</summary>
+              <div class="tool-fields">
+              <label class="tool-switch"><span><b>Crossfade A and B</b><small>While Chain A + B is on.</small></span><input id="arPatternTransition" type="checkbox"></label>
+              <div class="tool-field"><label for="arTransitionDuration"><span>Duration</span><output id="arTransitionDurationValue" for="arTransitionDuration">0.8 s</output></label><input id="arTransitionDuration" type="range" min="200" max="4000" value="800" step="100" disabled></div>
+              </div>
+            </details>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="studio-card studio-panel" id="studioPanel-memory" data-studio-panel="memory" role="tabpanel" aria-labelledby="studioTab-memory" hidden>
-        <header class="panel-head"><h2>Pattern memories</h2></header>
-        <div class="panel-scroll">
-          <p class="side-hint"><kbd>1</kbd>–<kbd>4</kbd> load a slot, <kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>4</kbd> saves to it.</p>
-          <div class="memory-grid" id="memoryGrid"></div>
-        </div>
+    <section class="studio-panel" id="studioPanel-memory" data-studio-panel="memory" role="tabpanel" aria-labelledby="studioTab-memory" hidden>
+      <h2 class="visually-hidden">Pattern memories</h2>
+      <div class="panel-scroll">
+        <p class="tool-hint side-hint"><kbd>1</kbd>–<kbd>4</kbd> load a slot into the active pattern, <kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>4</kbd> saves to it.</p>
+        <div class="memory-grid" id="memoryGrid"></div>
+      </div>
     </section>
 
-    <section class="studio-card studio-panel" id="studioPanel-project" data-studio-panel="project" role="tabpanel" aria-labelledby="studioTab-project" hidden>
-        <header class="panel-head"><h2>Project files</h2></header>
-        <div class="panel-scroll project-controls">
-          <div class="io-grid">
-            <button class="control-btn" id="downloadProjectBtn" type="button"><i class="fas fa-download" aria-hidden="true"></i> Download project</button>
-            <button class="control-btn" id="openProjectBtn" type="button"><i class="fas fa-folder-open" aria-hidden="true"></i> Open project</button>
-            <input id="projectFile" type="file" accept=".json,application/json" hidden />
-            <button class="control-btn" id="saveLocalBtn" type="button"><i class="fas fa-save" aria-hidden="true"></i> Save in browser</button>
-            <button class="control-btn" id="loadLocalBtn" type="button"><i class="fas fa-history" aria-hidden="true"></i> Load from browser</button>
+    <section class="studio-panel" id="studioPanel-project" data-studio-panel="project" role="tabpanel" aria-labelledby="studioTab-project" hidden>
+      <h2 class="visually-hidden">Project files</h2>
+      <div class="panel-scroll project-controls">
+        <div class="project-files">
+          <div class="tool-panel">
+            <h3>Project file</h3>
+            <p class="tool-hint">Both patterns, sounds and memories in one file.</p>
+            <button class="tool-drop" id="openProjectBtn" type="button"><i class="bi bi-folder2-open" aria-hidden="true"></i><strong>Open project</strong><span>Choose or drop a JSON file</span></button>
+            <input id="projectFile" type="file" accept=".json,application/json" aria-label="Project file" hidden>
+            <button id="downloadProjectBtn" type="button"><i class="bi bi-download" aria-hidden="true"></i> Download project</button>
           </div>
-          <details class="ar-group">
-            <summary><i class="fas fa-code" aria-hidden="true"></i>Pattern JSON text</summary>
-            <div class="json-controls">
-              <textarea class="export-box" id="ioBox" aria-label="Pattern JSON" placeholder="Copy or paste pattern JSON here."></textarea>
-              <div class="io-grid">
-                <button class="control-btn" id="exportBtn" type="button"><i class="fas fa-file-export" aria-hidden="true"></i> Export JSON</button>
-                <button class="control-btn" id="importBtn" type="button"><i class="fas fa-file-import" aria-hidden="true"></i> Import JSON</button>
-              </div>
+          <div class="tool-panel">
+            <h3>This browser</h3>
+            <p class="tool-hint">Every change is saved here by itself.</p>
+            <div class="tool-row fill">
+              <button id="saveLocalBtn" type="button"><i class="bi bi-floppy" aria-hidden="true"></i> Save in browser</button>
+              <button id="loadLocalBtn" type="button"><i class="bi bi-clock-history" aria-hidden="true"></i> Load from browser</button>
             </div>
-          </details>
+          </div>
         </div>
+        <div class="tool-panel json-controls">
+          <div class="tool-panel-head">
+            <h3>Pattern JSON text</h3>
+            <div class="tool-row">
+              <button class="small" id="exportBtn" type="button"><i class="bi bi-box-arrow-down" aria-hidden="true"></i> Export JSON</button>
+              <button class="small" id="importBtn" type="button"><i class="bi bi-box-arrow-in-up" aria-hidden="true"></i> Import JSON</button>
+            </div>
+          </div>
+          <textarea class="tool-code" id="ioBox" aria-label="Pattern JSON" placeholder="Export puts this project here to copy. Or paste a project and import it." spellcheck="false"></textarea>
+        </div>
+      </div>
     </section>
   </main>
 
-  <script src="js/beat-engine.js"></script>
-  <script src="js/beat-sounds.js?v=holds"></script>
-  <script src="js/beat-grooves.js?v=holds"></script>
-  <script src="js/config.js"></script>
-  <script src="js/state.js"></script>
-  <script src="js/project.js?v=holds"></script>
-  <script src="js/wav-export.js"></script>
-  <script src="js/audio-engine.js"></script>
-  <script src="js/sequencer.js"></script>
-  <script src="js/ui.js?v=holds"></script>
-  <script src="js/deck.js?v=holds"></script>
-  <script src="js/main.js?v=holds"></script>
+  <script src="js/beat-engine.js?v=studio"></script>
+  <script src="js/beat-sounds.js?v=studio"></script>
+  <script src="js/beat-grooves.js?v=studio"></script>
+  <script src="js/config.js?v=studio"></script>
+  <script src="js/state.js?v=studio"></script>
+  <script src="js/project.js?v=studio"></script>
+  <script src="js/wav-export.js?v=studio"></script>
+  <script src="js/audio-engine.js?v=studio"></script>
+  <script src="js/sequencer.js?v=studio"></script>
+  <script src="js/ui.js?v=studio"></script>
+  <script src="js/deck.js?v=studio"></script>
+  <script src="js/main.js?v=studio"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 
 </body>

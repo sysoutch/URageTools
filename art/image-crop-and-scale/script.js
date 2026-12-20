@@ -1,34 +1,29 @@
-const fileInput = document.getElementById('file-input');
-const dropZone = document.getElementById('drop-zone') || document.querySelector('#crop-upload-wrapper .upload-card') || document.getElementById('crop-upload-wrapper');
-const previews = document.getElementById('previews');
-const dlAllBtn = document.getElementById('download-all-btn');
-const modeSelect = document.getElementById('mode-select');
-const globalStrategy = document.getElementById('global-strategy');
-const bgPicker = document.getElementById('bg-picker');
-const resetFocusBtn = document.getElementById('reset-focus');
-
-const transparentBgEnabled = document.createElement('input');
-transparentBgEnabled.type = 'checkbox';
-transparentBgEnabled.id = 'transparent-bg-enabled';
-
-const autoCropEnabled = document.createElement('input');
-autoCropEnabled.type = 'checkbox';
-autoCropEnabled.id = 'auto-crop-enabled';
-
-const autoCropMode = document.createElement('select');
-autoCropMode.id = 'auto-crop-mode';
-autoCropMode.innerHTML = `
-    <option value="tight">Crop on both axes</option>
-    <option value="square">Keep square aspect ratio</option>
-`;
+const $ = id => document.getElementById(id);
+const fileInput = $('file-input');
+const previews = $('previews');
+const dlAllBtn = $('download-all-btn');
+const modeSelect = $('mode-select');
+const globalStrategy = $('global-strategy');
+const bgPicker = $('bg-picker');
+const resetFocusBtn = $('reset-focus');
+const transparentBgEnabled = $('transparent-bg-enabled');
+const autoCropEnabled = $('auto-crop-enabled');
+const autoCropMode = $('auto-crop-mode');
+const MAX_SIDE = 8192;
 
 let sourceBounds = null;
 let sourceImg = null;
+let sourceName = '';
 let customList = [];
 let overrides = {};
 let focusPoint = { x: 0.5, y: 0.5 };
 
-function loadSourceImage(source) {
+function setStatus(text, tone = '') {
+    $('status').textContent = text;
+    $('status').dataset.tone = tone;
+}
+
+function loadSourceImage(source, name = '') {
     return new Promise((resolve, reject) => {
         const normalizedSource = String(source || '').trim();
         if (!normalizedSource) {
@@ -38,53 +33,25 @@ function loadSourceImage(source) {
         const img = new Image();
         img.onload = () => {
             sourceImg = img;
+            sourceName = name;
             sourceBounds = null;
             focusPoint = { x: 0.5, y: 0.5 };
             render();
-            dlAllBtn.disabled = false;
             resolve();
         };
-        img.onerror = () => reject(new Error('Failed to load image.'));
+        img.onerror = () => {
+            setStatus(`${name || 'This file'} could not be read as an image. Try a PNG, JPEG or WebP.`, 'error');
+            reject(new Error('Failed to load image.'));
+        };
         img.src = normalizedSource;
     });
 }
 
-function addTransparencyControls() {
-    const bgGroup = bgPicker && bgPicker.closest('.control-group');
-    if (bgGroup && !document.getElementById('transparent-bg-enabled')) {
-        const row = document.createElement('label');
-        row.className = 'toggle-row';
-        row.htmlFor = 'transparent-bg-enabled';
-        row.appendChild(transparentBgEnabled);
-        row.appendChild(document.createElement('span')).textContent = 'Transparent output background';
-        bgGroup.appendChild(row);
-    }
-}
-
-function addAutoCropControls() {
-    if (document.getElementById('auto-crop-controls')) return;
-
-    const group = document.createElement('div');
-    group.className = 'control-group';
-    group.id = 'auto-crop-controls';
-    group.innerHTML = `
-        <label>Transparent Auto Crop</label>
-        <label class="toggle-row" for="auto-crop-enabled">
-            <span>Trim transparent pixels</span>
-        </label>
-        <label for="auto-crop-mode">Crop Shape</label>
-    `;
-
-    const toggleLabel = group.querySelector('.toggle-row');
-    toggleLabel.prepend(autoCropEnabled);
-    group.appendChild(autoCropMode);
-
-    const anchor = bgPicker && bgPicker.closest('.control-group') ? bgPicker.closest('.control-group') : resetFocusBtn.parentElement;
-    if (anchor && anchor.parentElement) {
-        anchor.insertAdjacentElement('afterend', group);
-    } else {
-        document.body.prepend(group);
-    }
+function loadFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => loadSourceImage(reader.result, file.name).catch(() => {});
+    reader.readAsDataURL(file);
 }
 
 function getSourceBounds() {
@@ -146,19 +113,6 @@ function calculateOpaqueBounds(img, mode = 'tight') {
     return { x, y, w, h };
 }
 
-function applyDashboardTheme(theme) {
-    if (typeof window.applyDashboardThemeVars === 'function') {
-        window.applyDashboardThemeVars(theme || document.body.getAttribute('data-dashboard-theme') || 'fire');
-        return;
-    }
-    document.body.setAttribute('data-dashboard-theme', String(theme || 'fire').trim() || 'fire');
-}
-
-resetFocusBtn.onclick = () => {
-    focusPoint = { x: 0.5, y: 0.5 };
-    if (sourceImg) render();
-};
-
 const presets = {
     unity: [{id:'u1', name:'Cover', w:1950, h:1300},{id:'u2', name:'Social', w:1200, h:630},{id:'u3', name:'Card', w:420, h:280},{id:'u4', name:'Icon', w:160, h:160}],
     steam: [{id:'s1', name:'Main', w:616, h:353},{id:'s2', name:'Header', w:460, h:215},{id:'s3', name:'Small', w:231, h:87},{id:'s4', name:'Hero', w:1920, h:620}],
@@ -167,87 +121,120 @@ const presets = {
     social: [{id:'so1', name:'YT Thumb', w:1280, h:720},{id:'so2', name:'X Header', w:1500, h:500},{id:'so3', name:'IG Post', w:1080, h:1080}]
 };
 
-globalStrategy.onchange = () => { if (sourceImg) render(); };
-bgPicker.oninput = () => { if (sourceImg) render(); };
+const currentSpecs = () => modeSelect.value === 'custom' ? customList : presets[modeSelect.value];
+const strategyOf = id => overrides[id] || globalStrategy.value;
+
+globalStrategy.onchange = () => { overrides = {}; render(); };
+bgPicker.oninput = draw;
 transparentBgEnabled.onchange = () => {
     bgPicker.disabled = transparentBgEnabled.checked;
-    if (sourceImg) render();
+    draw();
 };
-autoCropEnabled.onchange = () => { sourceBounds = null; focusPoint = { x: 0.5, y: 0.5 }; if (sourceImg) render(); };
-autoCropMode.onchange = () => { sourceBounds = null; focusPoint = { x: 0.5, y: 0.5 }; if (sourceImg) render(); };
-addTransparencyControls();
-addAutoCropControls();
+autoCropEnabled.onchange = autoCropMode.onchange = () => {
+    autoCropMode.disabled = !autoCropEnabled.checked;
+    sourceBounds = null;
+    focusPoint = { x: 0.5, y: 0.5 };
+    draw();
+};
 modeSelect.onchange = () => {
-    document.getElementById('custom-ui').style.display = modeSelect.value === 'custom' ? 'block' : 'none';
-    if (sourceImg) render();
-};
-
-if (dropZone && fileInput) {
-    dropZone.onclick = event => {
-        if (event.target !== fileInput) fileInput.click();
-    };
-    dropZone.addEventListener('dragover', event => {
-        event.preventDefault();
-        dropZone.classList.add('dragover');
-        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-    });
-    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-    dropZone.addEventListener('drop', event => {
-        event.preventDefault();
-        dropZone.classList.remove('dragover');
-        const file = event.dataTransfer && event.dataTransfer.files ? event.dataTransfer.files[0] : null;
-        if (!file || !file.type.startsWith('image/')) return;
-        const reader = new FileReader();
-        reader.onload = ev => loadSourceImage(ev.target.result).catch(error => console.error(error));
-        reader.readAsDataURL(file);
-    });
-}
-fileInput.onchange = e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => loadSourceImage(ev.target.result).catch(error => console.error(error));
-    reader.readAsDataURL(file);
-};
-
-function render() {
-    previews.innerHTML = '';
-    const specs = modeSelect.value === 'custom' ? customList : presets[modeSelect.value];
-    if (!sourceImg) return;
-
-    specs.forEach(spec => {
-        const strategy = overrides[spec.id] || globalStrategy.value;
-        const card = document.createElement('div');
-        card.className = 'asset-card';
-        card.innerHTML = `
-            <div class="asset-header"><strong>${spec.name}</strong><span>${spec.w}×${spec.h}</span></div>
-            <div class="canvas-container" onclick="setFocus(event, '${spec.id}', ${spec.w}, ${spec.h})"><canvas id="canvas-${spec.id}"></canvas></div>
-            <div class="card-actions">
-                <div style="display:flex; align-items:center; justify-content:space-between;">
-                    <label style="font-size:0.6rem">Individual Strategy:</label>
-                    <select class="strategy-select" onchange="updateOverride('${spec.id}', this.value)">
-                        <option value="cover" ${strategy === 'cover' ? 'selected' : ''}>Crop</option>
-                        <option value="contain" ${strategy === 'contain' ? 'selected' : ''}>Scale</option>
-                    </select>
-                </div>
-                <div style="display:flex; gap:6px;">
-                    <button class="btn btn-primary" style="flex:1; font-size:0.65rem;" onclick="downloadSingle('${spec.id}', '${spec.name}')">PNG</button>
-                    ${modeSelect.value === 'custom' ? `<button class="btn btn-danger" style="padding:5px;" onclick="removeCustom('${spec.id}')">Remove</button>` : ''}
-                </div>
-            </div>`;
-        previews.appendChild(card);
-        drawCrop(spec, strategy);
-    });
-}
-
-window.updateOverride = (id, value) => {
-    overrides[id] = value;
+    $('custom-ui').hidden = modeSelect.value !== 'custom';
     render();
 };
+resetFocusBtn.onclick = () => {
+    focusPoint = { x: 0.5, y: 0.5 };
+    draw();
+};
+
+fileInput.onchange = () => {
+    loadFile(fileInput.files[0]);
+    fileInput.value = '';
+};
+document.addEventListener('dragover', event => {
+    event.preventDefault();
+    document.body.classList.add('dragging');
+});
+document.addEventListener('dragleave', event => {
+    if (!event.relatedTarget) document.body.classList.remove('dragging');
+});
+document.addEventListener('drop', event => {
+    event.preventDefault();
+    document.body.classList.remove('dragging');
+    loadFile(event.dataTransfer.files[0]);
+});
+document.addEventListener('paste', event => loadFile(event.clipboardData.files[0]));
+
+function iconButton(icon, label, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon';
+    button.title = button.ariaLabel = label;
+    button.innerHTML = `<i class="bi bi-${icon}" aria-hidden="true"></i>`;
+    button.onclick = onClick;
+    return button;
+}
+
+// Builds the list of sizes and one card per size, then draws them.
+function render() {
+    const specs = currentSpecs();
+    const custom = modeSelect.value === 'custom';
+    $('size-list').replaceChildren(...specs.map(spec => {
+        const row = document.createElement('li');
+        row.innerHTML = '<b></b><span></span>';
+        row.firstChild.textContent = custom ? 'Own size' : spec.name;
+        row.lastChild.textContent = `${spec.w} × ${spec.h}`;
+        if (custom) {
+            const remove = iconButton('x-lg', `Remove ${spec.w} × ${spec.h}`, () => removeCustom(spec.id));
+            remove.classList.add('small', 'ghost');
+            row.append(remove);
+        }
+        return row;
+    }));
+    const ready = Boolean(sourceImg && specs.length);
+    $('empty-state').hidden = Boolean(sourceImg);
+    $('empty-sizes').hidden = !sourceImg || ready;
+    previews.hidden = !ready;
+    dlAllBtn.disabled = !ready;
+    resetFocusBtn.disabled = !ready;
+    previews.replaceChildren(...(ready ? specs.map(buildCard) : []));
+    if (!sourceImg) return;
+    setStatus([sourceName, `${sourceImg.width} × ${sourceImg.height} px`, `${specs.length} size${specs.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '));
+    draw();
+}
+
+function buildCard(spec) {
+    const card = document.createElement('article');
+    card.className = 'asset-card';
+    card.innerHTML = `
+        <div class="asset-header"><strong>${modeSelect.value === 'custom' ? 'Own size' : spec.name}</strong><span>${spec.w} × ${spec.h}</span></div>
+        <div class="canvas-container tool-checker"><canvas id="canvas-${spec.id}" aria-label="${spec.name}"></canvas></div>
+        <div class="card-actions">
+            <select class="strategy-select" aria-label="Fit for ${spec.name}">
+                <option value="cover">Crop to fill</option>
+                <option value="contain">Scale to fit</option>
+            </select>
+        </div>`;
+    card.querySelector('canvas').onclick = event => setFocus(event, spec);
+    const select = card.querySelector('select');
+    select.value = strategyOf(spec.id);
+    select.onchange = () => {
+        overrides[spec.id] = select.value;
+        drawCrop(spec, select.value);
+    };
+    card.querySelector('.card-actions').append(
+        ...(modeSelect.value === 'custom' ? [iconButton('trash3', `Remove ${spec.name}`, () => removeCustom(spec.id))] : []),
+        iconButton('download', `Download ${spec.name} as PNG`, () => downloadSingle(spec)));
+    return card;
+}
+
+function draw() {
+    if (sourceImg) currentSpecs().forEach(spec => drawCrop(spec, strategyOf(spec.id)));
+}
 
 function drawCrop(spec, strategy) {
-    const canvas = document.getElementById(`canvas-${spec.id}`);
+    const canvas = $(`canvas-${spec.id}`);
     const ctx = canvas.getContext('2d');
+    canvas.classList.toggle('can-focus', strategy === 'cover');
+    canvas.title = strategy === 'cover' ? 'Click the spot that should stay in the middle' : '';
     canvas.width = spec.w;
     canvas.height = spec.h;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -280,9 +267,8 @@ function drawCrop(spec, strategy) {
     ctx.drawImage(sourceImg, bounds.x, bounds.y, bounds.w, bounds.h, drawX, drawY, bounds.w * scale, bounds.h * scale);
 }
 
-window.setFocus = (event, id, targetW, targetH) => {
-    const strategy = overrides[id] || globalStrategy.value;
-    if (strategy === 'contain') return;
+function setFocus(event, { id, w: targetW, h: targetH }) {
+    if (strategyOf(id) === 'contain') return;
     const rect = event.currentTarget.getBoundingClientRect();
     const clickX = (event.clientX - rect.left) / rect.width;
     const clickY = (event.clientY - rect.top) / rect.height;
@@ -294,54 +280,57 @@ window.setFocus = (event, id, targetW, targetH) => {
     const drawY = Math.min(0, Math.max((targetH / 2) - (centerY * scale), targetH - bounds.h * scale));
     focusPoint.x = Math.min(1, Math.max(0, (clickX * targetW - drawX) / (scale * bounds.w)));
     focusPoint.y = Math.min(1, Math.max(0, (clickY * targetH - drawY) / (scale * bounds.h)));
+    draw();
+}
+
+
+$('custom-ui').onsubmit = event => {
+    event.preventDefault();
+    const w = parseInt($('custom-w').value, 10);
+    const h = parseInt($('custom-h').value, 10);
+    if (!(w > 0 && h > 0 && w <= MAX_SIDE && h <= MAX_SIDE)) return setStatus(`Width and height must be between 1 and ${MAX_SIDE} px.`, 'error');
+    if (customList.some(item => item.w === w && item.h === h)) return setStatus(`${w} × ${h} is already in the list.`, 'error');
+    customList.push({ id: 'c' + Date.now(), name: `Custom ${w}x${h}`, w, h });
     render();
 };
 
-document.getElementById('add-custom').onclick = () => {
-    const w = parseInt(document.getElementById('custom-w').value, 10);
-    const h = parseInt(document.getElementById('custom-h').value, 10);
-    if (w > 0 && h > 0) {
-        customList.push({ id: 'c' + Date.now(), name: `Custom ${w}x${h}`, w, h });
-        render();
-    }
-};
-
-window.removeCustom = id => {
+function removeCustom(id) {
     customList = customList.filter(item => item.id !== id);
     render();
-};
+}
 
-window.downloadSingle = (id, name) => {
-    const canvas = document.getElementById(`canvas-${id}`);
+function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.download = `${name}.png`;
-    link.href = canvas.toDataURL();
+    link.href = url;
+    link.download = name;
     link.click();
-};
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus(`Downloaded ${name}.`, 'success');
+}
+
+async function encode(spec) {
+    const blob = await new Promise(resolve => $('canvas-' + spec.id).toBlob(resolve));
+    if (!blob) throw new Error(`${spec.name} could not be saved. Try a smaller size.`);
+    return blob;
+}
+
+async function downloadSingle(spec) {
+    try {
+        downloadBlob(await encode(spec), `${spec.name}.png`);
+    } catch (error) {
+        setStatus(error.message, 'error');
+    }
+}
 
 dlAllBtn.onclick = async () => {
-    const specs = modeSelect.value === 'custom' ? customList : presets[modeSelect.value];
-    const canvases = specs.map(spec => ({spec, canvas: document.getElementById('canvas-' + spec.id)}));
     dlAllBtn.disabled = true;
     try {
         const zip = new ZipWriter();
-        const usedNames = new Set();
-        for (const {spec, canvas} of canvases) {
-            const blob = await new Promise(resolve => canvas.toBlob(resolve));
-            if (!blob) throw new Error('Could not encode ' + spec.name);
-            let name = spec.name + '.png';
-            for (let suffix = 2; usedNames.has(name); suffix++) name = spec.name + '-' + suffix + '.png';
-            usedNames.add(name);
-            zip.add(name, new Uint8Array(await blob.arrayBuffer()));
-        }
-        const url = URL.createObjectURL(zip.finish());
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'assets.zip';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        for (const spec of currentSpecs()) zip.add(spec.name + '.png', new Uint8Array(await (await encode(spec)).arrayBuffer()));
+        downloadBlob(zip.finish(), 'assets.zip');
     } catch (error) {
-        alert(error.message);
+        setStatus(error.message, 'error');
     } finally {
         dlAllBtn.disabled = false;
     }
@@ -371,16 +360,9 @@ function describeCurrentAssets() {
     return descriptors;
 }
 
-window.addEventListener('message', event => {
-    const message = event && event.data ? event.data : null;
-    if (!message || message.source !== 'urage-dashboard') return;
-    if (message.type === 'tool:theme') applyDashboardTheme(message.payload && message.payload.theme);
-});
-
 if (typeof window.registerDashboardToolBridge === 'function') {
     window.registerDashboardToolBridge({
-        onTheme: applyDashboardTheme,
-        onLoadAsset: payload => loadSourceImage(payload && (payload.dataUrl || payload.imageUrl || payload.previewImageUrl || payload.url)),
+        onLoadAsset: payload => loadSourceImage(payload && (payload.dataUrl || payload.imageUrl || payload.previewImageUrl || payload.url), payload && (payload.imageFileName || payload.fileName)),
         onExportImage: () => {
             const first = describeCurrentAssets()[0];
             if (!first) throw new Error('Load an image first.');
@@ -390,4 +372,5 @@ if (typeof window.registerDashboardToolBridge === 'function') {
     });
 }
 
-applyDashboardTheme(document.body.getAttribute('data-dashboard-theme') || 'fire');
+
+render();

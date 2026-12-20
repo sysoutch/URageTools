@@ -11,6 +11,8 @@ export function registerRenderingModule(app) {
             .replace(/'/g, '&#39;');
     }
 
+    const captionHeight = 132;
+
     async function loadImageFromSource(source) {
         return new Promise((resolve, reject) => {
             const image = new Image();
@@ -164,14 +166,14 @@ export function registerRenderingModule(app) {
             if (data.image && (!data.mediaKind || data.mediaKind === 'image')) {
                 try {
                     const image = await loadImageFromSource(data.image);
-                    const textAreaHeight = data.text ? 132 : 0;
+                    const textAreaHeight = data.text ? captionHeight : 0;
                     const imageHeight = pageHeight - textAreaHeight;
-                    pageCtx.drawImage(image, 0, 0, pageWidth, imageHeight);
-                    if (data.text) {
-                        pageCtx.fillStyle = 'rgba(253,251,240,0.94)';
-                        pageCtx.fillRect(0, imageHeight, pageWidth, textAreaHeight);
-                    }
-                } catch {}
+                    // The whole picture fits on the page without being stretched.
+                    const fit = Math.min(pageWidth / image.width, imageHeight / image.height);
+                    pageCtx.drawImage(image, (pageWidth - image.width * fit) / 2, (imageHeight - image.height * fit) / 2, image.width * fit, image.height * fit);
+                } catch {
+                    drawMediaPlaceholder(pageCtx, data);
+                }
             } else if (data.image && data.mediaKind !== 'image') {
                 const media = state.mediaElements.get(data.id) || null;
                 const snap = state.mediaSnapshots.get(data.id) || null;
@@ -182,52 +184,9 @@ export function registerRenderingModule(app) {
                         sourceForFrame = state.mediaElements.get(data.id) || state.mediaSnapshots.get(data.id) || null;
                     } catch {}
                 }
-                if (sourceForFrame) {
-                    try {
-                        let sw;
-                        let sh;
-                        let sx = 0;
-                        let sy = 0;
-                        if (snap instanceof HTMLCanvasElement) {
-                            pageCtx.drawImage(snap, 0, 0);
-                            return pageCanvas;
-                        }
-                        if (sourceForFrame.tagName === 'VIDEO') {
-                            sw = sourceForFrame.videoWidth || pageWidth;
-                            sh = sourceForFrame.videoHeight || pageHeight;
-                        } else if (sourceForFrame.naturalWidth) {
-                            sw = sourceForFrame.naturalWidth || sourceForFrame.width || pageWidth;
-                            sh = sourceForFrame.naturalHeight || sourceForFrame.height || pageHeight;
-                        } else {
-                            sw = pageWidth;
-                            sh = pageHeight;
-                        }
-                        const mediaAspect = sw / sh;
-                        if (mediaAspect > pageWidth / pageHeight) {
-                            sw = sh * (pageWidth / pageHeight);
-                            sx = Math.max(0, ((sourceForFrame.videoWidth || sourceForFrame.naturalWidth) - sw)) / 2;
-                        } else {
-                            sh = sw * (pageHeight / pageWidth);
-                            sy = Math.max(0, ((sourceForFrame.videoHeight || sourceForFrame.naturalHeight) - sh)) / 2;
-                        }
-                        if (sourceForFrame.tagName === 'VIDEO') {
-                            pageCtx.drawImage(sourceForFrame, sx, sy, sw, sh, 0, 0, pageWidth, pageHeight);
-                        } else {
-                            const imgAspect = sourceForFrame.naturalWidth / sourceForFrame.naturalHeight;
-                            let ix = 0;
-                            let iy = 0;
-                            let iw = sourceForFrame.naturalWidth;
-                            let ih = sourceForFrame.naturalHeight;
-                            if (imgAspect > pageWidth / pageHeight) {
-                                iw = sourceForFrame.naturalHeight * (pageWidth / pageHeight);
-                                ix = (sourceForFrame.naturalWidth - iw) / 2;
-                            } else {
-                                ih = sourceForFrame.naturalWidth * (pageHeight / pageWidth);
-                                iy = (sourceForFrame.naturalHeight - ih) / 2;
-                            }
-                            pageCtx.drawImage(sourceForFrame, ix, iy, iw, ih, 0, 0, pageWidth, pageHeight);
-                        }
-                    } catch {}
+                const frame = sourceForFrame instanceof HTMLCanvasElement ? sourceForFrame : sourceForFrame && await createMediaSnapshot(sourceForFrame);
+                if (frame) {
+                    pageCtx.drawImage(frame, 0, 0);
                 } else {
                     drawMediaPlaceholder(pageCtx, data);
                 }
@@ -271,9 +230,11 @@ export function registerRenderingModule(app) {
         const words = String(text || '').split(/\s+/).filter(Boolean);
         const lines = [];
         let current = '';
+        let overflow = false;
 
         const pushLine = line => {
             if (lines.length < maxLines) lines.push(line);
+            else overflow = true;
         };
         const trimLineWithEllipsis = line => {
             let trimmed = String(line || '').trim();
@@ -296,12 +257,14 @@ export function registerRenderingModule(app) {
                 pushLine(trimLineWithEllipsis(word));
                 break;
             }
-            if (lines.length >= maxLines) break;
+            if (lines.length >= maxLines) {
+                overflow = true;
+                break;
+            }
             current = word;
         }
-        if (current && lines.length < maxLines) pushLine(current);
-        if (lines.length > maxLines) lines.length = maxLines;
-        if (lines.length === maxLines && words.length > 0) {
+        if (current && !overflow) pushLine(current);
+        if (overflow) {
             lines[lines.length - 1] = trimLineWithEllipsis(lines[lines.length - 1]);
         }
         return lines;
@@ -309,16 +272,23 @@ export function registerRenderingModule(app) {
 
     function drawText(pageCtx, data) {
         pageCtx.save();
-        pageCtx.fillStyle = data.textColor || (data.bg === '#2a2a2a' ? '#ffffff' : '#000');
+        pageCtx.fillStyle = data.textColor || (['#2a2a2a', '#1a1a2e'].includes(data.bg) ? '#ffffff' : '#222');
         pageCtx.font = `bold ${data.fontSize || state.fontSize || 24}px Georgia`;
         pageCtx.textAlign = 'center';
-        pageCtx.shadowColor = 'rgba(0,0,0,0.35)';
-        pageCtx.shadowBlur = 6;
         const maxWidth = pageWidth - 52;
-        const textLines = wrapTextLines(pageCtx, String(data.text || ''), maxWidth, data.image ? 4 : 6);
-        const lineHeight = data.image ? Math.max(24, (data.fontSize || state.fontSize || 24) * 1.25) : Math.max(38, (data.fontSize || state.fontSize || 24) * 1.6);
+        const fontSize = data.fontSize || state.fontSize || 24;
+        const lineHeight = data.image ? Math.max(24, fontSize * 1.2) : Math.max(38, fontSize * 1.6);
+        const textLines = wrapTextLines(pageCtx, String(data.text || ''), maxWidth, data.image ? Math.min(4, Math.floor(captionHeight / lineHeight)) : 6);
         const totalTextHeight = textLines.length * lineHeight;
-        const startY = data.image ? pageHeight - 92 : Math.max(170, (pageHeight - totalTextHeight) / 2 + 24);
+        let startY = Math.max(170, (pageHeight - totalTextHeight) / 2 + 24);
+        if (data.image) {
+            // The caption sits centered in its own band under the picture.
+            const textColor = pageCtx.fillStyle;
+            pageCtx.fillStyle = data.bg || state.bgColor;
+            pageCtx.fillRect(0, pageHeight - captionHeight, pageWidth, captionHeight);
+            pageCtx.fillStyle = textColor;
+            startY = pageHeight - captionHeight + (captionHeight - totalTextHeight) / 2 + lineHeight * 0.76;
+        }
         textLines.forEach((line, index) => {
             pageCtx.fillText(line, pageWidth / 2, startY + (index * lineHeight));
         });
@@ -335,7 +305,7 @@ export function registerRenderingModule(app) {
         pageCtx.fillStyle = '#fff3da';
         pageCtx.textAlign = 'center';
         pageCtx.font = '700 24px Inter, system-ui, sans-serif';
-        pageCtx.fillText(data.mediaKind === 'video' ? 'VIDEO PAGE' : 'ANIMATED GIF', pageWidth / 2, pageHeight / 2 - 12);
+        pageCtx.fillText(data.mediaKind === 'video' ? 'Video' : data.mediaKind === 'gif' ? 'Animated GIF' : 'This picture cannot be shown', pageWidth / 2, pageHeight / 2 - 12);
         pageCtx.font = '500 14px Inter, system-ui, sans-serif';
         pageCtx.fillStyle = 'rgba(255,243,218,0.72)';
         pageCtx.fillText(data.name || 'Animated page', pageWidth / 2, pageHeight / 2 + 22);
@@ -436,7 +406,13 @@ export function registerRenderingModule(app) {
         pageCtx.fillStyle = '#fff3da';
         pageCtx.textAlign = 'center';
         pageCtx.font = '700 38px Georgia';
-        pageCtx.fillText(titleText || 'MY JOURNAL', pageWidth / 2, pageHeight - 132);
+        const title = titleText || 'MY JOURNAL';
+        if (pageCtx.measureText(title).width <= pageWidth - 110) {
+            pageCtx.fillText(title, pageWidth / 2, pageHeight - 132);
+        } else {
+            pageCtx.font = '700 26px Georgia';
+            wrapTextLines(pageCtx, title, pageWidth - 110, 2).forEach((line, index) => pageCtx.fillText(line, pageWidth / 2, pageHeight - 156 + index * 30));
+        }
         pageCtx.font = '600 15px Inter, system-ui, sans-serif';
         pageCtx.fillStyle = 'rgba(255,243,218,0.84)';
         pageCtx.fillText('enchanted pages - living stories', pageWidth / 2, pageHeight - 100);
@@ -940,10 +916,9 @@ export function registerRenderingModule(app) {
         lensCtx.fillStyle = shine;
         lensCtx.fillRect(0, 0, lensSize, lensSize);
         lensCtx.restore();
-        const offsetX = 34;
-        const offsetY = 34;
-        const left = Math.max(12, Math.min(stageRect.width - lensSize - 12, sourceX + offsetX));
-        const top = Math.max(12, Math.min(stageRect.height - lensSize - 12, sourceY - radius - offsetY));
+        const box = els.canvas.getBoundingClientRect();
+        const left = box.left - stageRect.left + sourceX * box.width / els.canvas.width - radius;
+        const top = box.top - stageRect.top + sourceY * box.height / els.canvas.height - radius;
         lens.style.left = `${left}px`;
         lens.style.top = `${top}px`;
         lens.classList.remove('hidden');
@@ -1165,6 +1140,7 @@ export function registerRenderingModule(app) {
                     overlay.element.style.top = `${offsetY + (margin * scaleY)}px`;
                     overlay.element.style.width = `${pageWidth * scaleX}px`;
                     overlay.element.style.height = `${pageHeight * scaleY}px`;
+                    overlay.element.style.clipPath = pageData.text ? `inset(0 0 ${captionHeight * scaleY}px 0)` : '';
                     overlay.element.style.display = 'block';
                     if (overlay.element.tagName === 'VIDEO') overlay.element.play().catch(() => {});
                 } catch (err) {
@@ -1237,14 +1213,14 @@ export function registerRenderingModule(app) {
         const pageData = pagesData[index];
         if (!pageData || pageData.isVoid) return;
         const hasMediaSnapshot = pageData.mediaKind && pageData.mediaKind !== 'image' && state.mediaSnapshots.has(pageData.id);
-        if (hasMediaSnapshot) {
+        const pageCanvas = getRenderedPageCanvas(index, pagesData);
+        if (hasMediaSnapshot && !pageCanvas) {
             const snap = state.mediaSnapshots.get(pageData.id);
             ctx.drawImage(snap, x, y, pageWidth, pageHeight);
             drawLiveMediaPage(pageData, x, y);
             void ensurePageRendered(index, state.activeRenderToken);
             return;
         }
-        const pageCanvas = getRenderedPageCanvas(index, pagesData);
         if (!pageCanvas) {
             drawLoadingPage(x, y);
             void ensurePageRendered(index, state.activeRenderToken);
@@ -1506,6 +1482,7 @@ export function registerRenderingModule(app) {
         updateClosedBookHoverPresentation();
         app.updateInspectPresentationMotion();
         app.syncClosedBookUi(pagesData);
+        app.updatePageBar(pagesData);
         app.updateViewOffset(pagesData);
         ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
         updateMediaOverlays();

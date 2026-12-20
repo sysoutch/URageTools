@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-  <script src="../../shared/dashboard-theme.js"></script>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <title>Gamejuice Generator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/gamejuice-generator/">
 <meta name="description" content="An interactive HTML5 dashboard for prototyping and previewing game &quot;juice&quot; — the visual and audio feedback effects that make games feel satisfying. Generate particles, screenshake, easing animations, sound timing, sprite animations, and export ready-to-use code snippets for popular game engines.">
@@ -22,91 +22,105 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/gamejuice-generator/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <div class="app">
-    <aside class="left-rail">
-      <div class="brand"><div class="brand-mark">JG</div><div><h1>Juice Generator</h1><p>visual feedback lab</p></div></div>
-      <section class="panel">
-        <label for="input">Actions</label>
-        <textarea id="input" spellcheck="false">jump
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Gamejuice Generator</h1>
+        <p>List your game's actions, tune how each one feels, and copy the code for your engine.</p>
+      </div>
+    </header>
+    <div class="tool-editor">
+      <aside class="tool-side">
+        <div class="tool-side-scroll">
+          <section class="tool-section">
+            <label class="tool-field" for="input"><span>Actions, one per line</span>
+              <textarea id="input" rows="5" spellcheck="false">jump
 hit
 explosion
-pickup</textarea>
-        <div class="btn-row"><button id="generateBtn" class="primary">Generate</button><button id="resetBtn" class="ghost">Reset</button></div>
-      </section>
-      <section class="panel">
-        <label>Quick add</label>
-        <div class="chips">
-          <button class="chip" data-add="dash">dash</button>
-          <button class="chip" data-add="land">land</button>
-          <button class="chip" data-add="coin">coin</button>
-          <button class="chip" data-add="boss hit">boss hit</button>
-          <button class="chip" data-add="powerup">powerup</button>
+pickup</textarea></label>
+            <div class="chips" role="group" aria-label="Quick add">
+              <button class="small" type="button" data-add="dash"><i class="bi bi-plus-lg" aria-hidden="true"></i>dash</button>
+              <button class="small" type="button" data-add="land"><i class="bi bi-plus-lg" aria-hidden="true"></i>land</button>
+              <button class="small" type="button" data-add="coin"><i class="bi bi-plus-lg" aria-hidden="true"></i>coin</button>
+              <button class="small" type="button" data-add="boss hit"><i class="bi bi-plus-lg" aria-hidden="true"></i>boss hit</button>
+              <button class="small" type="button" data-add="powerup"><i class="bi bi-plus-lg" aria-hidden="true"></i>powerup</button>
+            </div>
+            <div class="tool-row fill">
+              <button id="resetBtn" type="button">Reset all</button>
+              <button id="generateBtn" class="primary" type="button">Generate</button>
+            </div>
+          </section>
+          <section class="tool-section" id="inspector" aria-labelledby="inspectTitle">
+            <div class="tool-panel-head">
+              <h2 id="inspectTitle"></h2>
+              <span class="tool-badge" id="inspectType"></span>
+            </div>
+            <form class="tool-fields" id="inspectGrid">
+              <label class="tool-field" for="presetParticles"><span>Particles <output id="particlesValue"></output></span>
+                <input type="range" id="presetParticles" min="0" max="120"></label>
+              <label class="tool-field" for="presetSprite"><span>Particle sprite</span>
+                <select id="presetSprite"></select></label>
+              <label class="tool-field" for="presetShake"><span>Shake strength <output id="shakeValue"></output></span>
+                <input type="range" id="presetShake" min="0" max="0.05" step="0.001"></label>
+              <label class="tool-field" for="presetShakeMs"><span>Shake time <output id="shakeMsValue"></output></span>
+                <input type="range" id="presetShakeMs" min="0" max="800" step="5"></label>
+              <div class="tool-grid">
+                <label class="tool-field" for="presetEaseOut"><span>Easing out</span>
+                  <select id="presetEaseOut"></select></label>
+                <label class="tool-field" for="presetEaseBack"><span>Easing back</span>
+                  <select id="presetEaseBack"></select></label>
+              </div>
+              <label class="tool-field" for="presetSound"><span>Sound timing</span>
+                <input type="text" id="presetSound"></label>
+              <label class="tool-field" for="presetAnimation"><span>Animation timing</span>
+                <input type="text" id="presetAnimation"></label>
+              <p class="tool-hint">Both timings are notes that go into the exported code. The preview has no sound.</p>
+            </form>
+          </section>
         </div>
-      </section>
-      <section class="panel">
-        <label for="framework">Export</label>
-        <select id="framework"><option value="phaser">Phaser</option><option value="pixijs">PixiJS</option><option value="babylon">Babylon.js</option><option value="unity">Unity C#</option></select>
-      </section>
-      <section class="panel preset-panel">
-        <div class="panel-headline">
-          <label>Editable presets</label>
-          <p class="muted">Change values here, then replay an action.</p>
+      </aside>
+
+      <main class="tool-stage">
+        <div class="tool-stage-bar">
+          <div id="stageActions" class="tool-segments" role="group" aria-label="Play an action"></div>
+          <button class="small" id="replayBtn" type="button" aria-label="Play again"><i class="bi bi-play-fill" aria-hidden="true"></i><span class="wide-only">Play again</span></button>
         </div>
-        <div id="cards" class="cards"></div>
-      </section>
-    </aside>
-
-    <main class="main">
-      <header class="hero">
-        <div class="hero-copy"><p class="eyebrow">HTML5 Game Juice Generator</p><h2>Click an action. Feel the juice.</h2><p>A responsive game-feel dashboard for particles, screenshake, easing, sound timing, animation timing, downloadable sprites, and engine snippets.</p></div>
-        <div class="metrics">
-          <div class="metric"><span>Actions</span><strong id="actionCount">4</strong></div>
-          <div class="metric"><span>Export</span><strong id="exportName">Phaser</strong></div>
-          <div class="metric"><span>Assets</span><strong id="assetCount">19 PNGs</strong></div>
-          <div class="metric"><span>Mode</span><strong>Juicy</strong></div>
+        <div class="stage-frame">
+          <div id="stage"><div class="ground"></div><div id="player" class="player"></div></div>
+          <div class="tool-empty" id="stageEmpty" hidden>
+            <i class="bi bi-controller" aria-hidden="true"></i>
+            <strong>No actions yet</strong>
+            <span>Write one action per line, such as jump, and press Generate.</span>
+          </div>
         </div>
-      </header>
+      </main>
 
-      <details class="foldout" id="assetFoldout">
-        <summary><div><p class="eyebrow">Downloadable sprite pack</p><p class="muted">Player and particle PNGs. Open the foldout to browse and download assets.</p></div></summary>
-        <div class="asset-content">
-          <div class="asset-toolbar"><button id="downloadAllSprites">Download All PNGs</button></div>
-          <div id="assetBrowser" class="asset-browser"></div>
+      <section class="juice-dock" aria-label="Export">
+        <div class="tool-stage-bar">
+          <div class="tool-segments" role="tablist" aria-label="Export">
+            <button type="button" role="tab" id="codeTab" aria-controls="codePanel" aria-selected="true">Code</button>
+            <button type="button" role="tab" id="spritesTab" aria-controls="spritePanel" aria-selected="false">Sprites</button>
+          </div>
+          <div class="tool-row" id="codeActions">
+            <select id="framework" aria-label="Game engine"><option value="phaser">Phaser</option><option value="pixijs">PixiJS</option><option value="babylon">Babylon.js</option><option value="unity">Unity C#</option></select>
+            <button id="copyCodeBtn" type="button" aria-label="Copy code"><i class="bi bi-copy" aria-hidden="true"></i><span class="wide-only">Copy code</span></button>
+          </div>
+          <button id="downloadAllSprites" type="button" hidden><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>Download all</button>
         </div>
-      </details>
-
-      <section class="stage-panel">
-        <div class="stage-head"><div><p class="eyebrow">Live preview</p><p class="muted">Generated actions become playable buttons</p></div><div id="stageActions" class="stage-actions"></div></div>
-        <div id="stage"><div class="ground"></div><div id="player" class="player"></div></div>
+        <div class="dock-body" id="codePanel" role="tabpanel" aria-labelledby="codeTab">
+          <pre class="tool-code" tabindex="0"><code id="codeOutput"></code></pre>
+        </div>
+        <div class="dock-body" id="spritePanel" role="tabpanel" aria-labelledby="spritesTab" hidden>
+          <p class="tool-hint">32 × 32 px PNGs with a transparent background. Click one to download it.</p>
+          <div id="assetBrowser"></div>
+        </div>
+        <p class="visually-hidden" id="status" role="status" aria-live="polite"></p>
       </section>
-    </main>
-
-    <aside class="right-rail">
-      <div class="right-head"><p class="eyebrow">Docked Sidebar</p><h2>Inspector & Export</h2><p class="muted">Own scrollbar on desktop. Moves below the main content before it crushes the layout.</p></div>
-      <div class="right-scroll">
-        <section class="side-panel">
-          <div class="side-head"><h3>Preset Inspector</h3><span class="eyebrow">Live</span></div>
-          <div class="side-body"><div class="mini-preview"><div class="mini-player"></div><div class="mini-ground"></div></div><div id="inspectGrid" class="inspect-grid"></div></div>
-        </section>
-        <section class="side-panel">
-          <div class="side-head"><h3>Export Targets</h3><span class="eyebrow">Runtime</span></div>
-          <div class="side-body"><div class="engine-list">
-            <div class="engine-item"><div><strong>Phaser</strong><span>Emitter + sprite frame</span></div><span>Ready</span></div>
-            <div class="engine-item"><div><strong>PixiJS</strong><span>Sprite burst particles</span></div><span>Ready</span></div>
-            <div class="engine-item"><div><strong>Babylon.js</strong><span>ParticleSystem texture</span></div><span>Ready</span></div>
-            <div class="engine-item"><div><strong>Unity C#</strong><span>ParticleSystem sprites</span></div><span>Ready</span></div>
-          </div></div>
-        </section>
-        <section class="code-panel">
-          <div class="code-head"><div><p class="eyebrow">Snippet</p><h3 id="codeTitle">Phaser</h3></div><div class="tabs"><button data-fw="phaser" class="active">Phaser</button><button data-fw="pixijs">Pixi</button><button data-fw="babylon">Babylon</button><button data-fw="unity">Unity</button></div></div>
-          <pre><code id="codeOutput"></code></pre>
-        </section>
-      </div>
-    </aside>
+    </div>
   </div>
 
+  <script src="../../shared/zip-writer.js"></script>
   <script src="script.js"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
 </body>
 </html>

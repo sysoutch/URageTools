@@ -8,20 +8,15 @@ A combined 2D and 3D map generator tool with a unified interface. Accessible via
 map-generator/
 ├── index.html          # Main entry point (tab bar + iframe switcher)
 ├── README.md           # This file
-├── css/
-│   ├── tab-bar.css     # Tab bar styling
-│   └── styles.css      # Shared layout styles
-├── images/             # Shared icons and backgrounds
+├── style.css           # Styles of the shell and both views, on top of shared/css/tool-ui.css
 ├── js/
 │   └── tab-bar.js      # Tab switching logic
 ├── 2d/                 # 2D Map Generator (standalone)
 │   ├── index.html
-│   ├── css/
 │   ├── js/
 │   └── images/
 └── 3d/                 # 3D Map Generator (standalone)
     ├── index.html
-    ├── css/
     └── js/
 ```
 
@@ -39,7 +34,7 @@ Open `index.html` in a browser. Use the **2D** tab for tile-based map generation
 
 ### Shared 2D/3D map state
 
-Generating a map in either tab now transfers the generated grid to the other tab. The shell retains both iframe instances while switching tabs, so controls, camera position, and the latest preview are not recreated. Use **Sync view** to resend the active view without generating a new seed. 2D sprite placements are transferred with the grid and render as upright billboards in the 3D view by default.
+Generating a map in either tab now transfers the generated grid to the other tab. The shell retains both iframe instances while switching tabs, so controls, camera position, and the latest preview are not recreated. Use **Send to 3D** (or **Send to 2D**) to resend the active view without generating a new seed. 2D sprite placements are transferred with the grid and render as upright billboards in the 3D view by default.
 
 ### 3D Tab Features
 - Three.js-based 3D map/blockout generator and model viewer
@@ -49,7 +44,7 @@ Generating a map in either tab now transfers the generated grid to the other tab
 - Export PNG, JSON, or ZIP archive
 
 ### ZIP Export (Both Tabs)
-Click **Export ZIP** to download a complete package containing:
+Click **ZIP** to download a complete package containing:
 - `map.json` - Structured map data with tiles, items, and players
 - `settings.json` - Current generator settings and options
 - `sprite-catalog.json` (2D) / `models/` folder (3D) - Sprite or model metadata
@@ -72,12 +67,8 @@ The combined tab shell forwards dashboard requests to the active 2D or 3D iframe
 ## Dependencies
 
 ### Shared
-- Font Awesome 6+ (via `../../shared/libs/fontawesome/`)
+- Tool design system (`../../shared/css/tool-ui.css`)
 - Dashboard theme bridge (`../../shared/dashboard-theme.js`)
-
-### 2D Tab (CDN)
-- Bootstrap 5.3+ (jsdelivr CDN)
-- Popper.js 2.x (jsdelivr CDN)
 
 ### 3D Tab (local)
 - Three.js (via `../../shared/libs/three/`)

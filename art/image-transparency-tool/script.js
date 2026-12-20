@@ -1,3 +1,3 @@
-import { initTransparencyTool } from "./js/main.js?v=2";
+import { initTransparencyTool } from "./js/main.js?v=3";
 
 initTransparencyTool();

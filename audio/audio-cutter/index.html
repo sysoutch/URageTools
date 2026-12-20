@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-  <script src="../../shared/dashboard-theme.js"></script>
-  <link rel="stylesheet" href="style.css">
+    <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <title>Audio Cutter | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/audio/audio-cutter/">
 <meta name="description" content="Trim audio recordings and export the selected section directly in your browser.">
@@ -22,61 +22,55 @@
 <meta name="twitter:image" content="https://urage.net/tools/audio/audio-cutter/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <div class="app">
-    <header>
-      <div>
+  <div class="tool-app cut-app">
+    <header class="tool-head">
+      <div class="tool-title">
         <h1>Audio Cutter</h1>
-        <p>Load MP3, WAV, M4A, OGG, AAC, or any browser-supported audio, select a region, preview it, then export as WAV.</p>
+        <p>Drag over the part you want and export it as a WAV file. Nothing is uploaded.</p>
       </div>
-      <label class="file-button">
-        Load audio
-        <input id="fileInput" type="file" accept="audio/*" />
-      </label>
     </header>
 
-    <main>
-      <section class="card status">
-        <div id="fileInfo">No file loaded.</div>
-        <div id="durationInfo">Duration: 0:00.000</div>
+    <div class="tool-stage-bar">
+      <label class="btn small" for="fileInput">
+        <input id="fileInput" class="visually-hidden" type="file" accept="audio/*">
+        <i class="bi bi-folder2-open" aria-hidden="true"></i>Open audio
+      </label>
+      <p class="tool-status" id="fileInfo" role="status" aria-live="polite">No file open.</p>
+      <span class="tool-badge" id="durationInfo" hidden></span>
+    </div>
+
+    <main class="cut-main">
+      <section class="wave-wrap" id="waveWrap" aria-label="Waveform">
+        <canvas id="waveCanvas" aria-hidden="true"></canvas>
+        <div id="selection" class="selection" hidden></div>
+        <div id="playhead" class="playhead" hidden></div>
+        <div id="leftHandle" class="handle" role="slider" tabindex="0" aria-label="Start" title="Start: drag, or use the arrow keys" hidden><i class="bi bi-chevron-bar-left" aria-hidden="true"></i></div>
+        <div id="rightHandle" class="handle end" role="slider" tabindex="0" aria-label="End" title="End: drag, or use the arrow keys" hidden><i class="bi bi-chevron-bar-right" aria-hidden="true"></i></div>
+        <label class="tool-empty" id="emptyState" for="fileInput">
+          <i class="bi bi-soundwave" aria-hidden="true"></i>
+          <strong>Drop or choose an audio file</strong>
+          <span>MP3, WAV, M4A, OGG, AAC or FLAC. It stays on your computer.</span>
+        </label>
       </section>
 
-      <section class="wave-wrap" id="waveWrap" aria-label="Audio waveform editor">
-        <canvas id="waveCanvas"></canvas>
-        <div id="selection" class="selection"></div>
-        <div id="leftHandle" class="handle" title="Trim start"></div>
-        <div id="rightHandle" class="handle" title="Trim end"></div>
-        <div id="playhead" class="playhead"></div>
+      <section class="cut-bar" aria-label="Cut" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Cut Controls">
+        <div class="cut-times">
+          <label class="tool-field" for="startInput"><span>Start (s)</span><input id="startInput" type="number" value="0" min="0" step="0.001" disabled></label>
+          <label class="tool-field" for="endInput"><span>End (s)</span><input id="endInput" type="number" value="0" min="0" step="0.001" disabled></label>
+          <label class="tool-field" for="lengthInput"><span>Length (s)</span><input id="lengthInput" type="number" value="0" min="0" step="0.001" disabled></label>
+        </div>
+        <div class="tool-row cut-play">
+          <button id="playCutBtn" type="button" title="Play the selected part (Space)" disabled><i class="bi bi-play-fill" aria-hidden="true"></i>Play cut</button>
+          <button id="playFullBtn" type="button" disabled><i class="bi bi-play" aria-hidden="true"></i>Play all</button>
+          <button id="stopBtn" type="button" disabled><i class="bi bi-stop-fill" aria-hidden="true"></i>Stop</button>
+        </div>
+        <button id="exportBtn" class="primary" type="button" disabled><i class="bi bi-scissors" aria-hidden="true"></i>Cut and export WAV</button>
       </section>
 
-      <section class="card controls" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Cut Controls">
-        <div class="time-grid">
-          <label>
-            <span>Start time, seconds</span>
-            <input id="startInput" type="number" value="0" min="0" step="0.001" disabled />
-          </label>
-          <label>
-            <span>End time, seconds</span>
-            <input id="endInput" type="number" value="0" min="0" step="0.001" disabled />
-          </label>
-          <label>
-            <span>Selected length</span>
-            <input id="lengthInput" type="number" value="0" step="0.001" disabled />
-          </label>
-        </div>
-
-        <div class="buttons">
-          <button id="playFullBtn" disabled>Play full</button>
-          <button id="playCutBtn" class="green" disabled>Preview cut</button>
-          <button id="stopBtn" disabled>Stop</button>
-          <button id="exportBtn" class="primary" disabled>Cut & export WAV</button>
-          <a id="downloadLink" class="download disabled" download="cut-audio.wav">Download cut</a>
-        </div>
-
-        <div class="hint">
-          Drag the green handles to set the cut region. Export uses the decoded audio and writes a WAV file locally in your browser.
-        </div>
-
+      <section class="cut-result" id="result" aria-label="Exported cut" hidden>
+        <p class="cut-name" id="resultName"></p>
         <audio id="audioPreview" controls></audio>
+        <a id="downloadLink" class="btn" download="cut-audio.wav"><i class="bi bi-download" aria-hidden="true"></i>Download again</a>
       </section>
     </main>
   </div>

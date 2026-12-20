@@ -21,7 +21,7 @@ export function getDomElements() {
   const upload = document.getElementById("upload");
   return {
     upload,
-    dropZone: document.getElementById("dropZone") || document.getElementById("transparency-upload-wrapper") || upload?.closest("label"),
+    dropZone: document.getElementById("dropZone"),
     canvas: document.getElementById("canvas"),
     opacityRange: document.getElementById("opacityRange"),
     opacityValue: document.getElementById("opacityValue"),
@@ -30,6 +30,9 @@ export function getDomElements() {
     cleanupMode: document.getElementById("cleanupMode"),
     replacementColor: document.getElementById("replacementColor"),
     replacementColorField: document.getElementById("replacementColorField"),
+    thresholdField: document.getElementById("thresholdField"),
+    canvasWrap: document.getElementById("canvasWrap"),
+    emptyState: document.getElementById("emptyState"),
     imageInfo: document.getElementById("imageInfo"),
     status: document.getElementById("toolStatus"),
     downloadBtn: document.getElementById("download")

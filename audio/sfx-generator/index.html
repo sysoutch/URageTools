@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css?v=workspace">
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <title>Sfx Generator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/audio/sfx-generator/">
 <meta name="description" content="A powerful Web Audio API-based sound effects generator that allows you to create custom audio samples with various waveforms, parameters, and presets.">
@@ -22,95 +22,100 @@
 <meta name="twitter:image" content="https://urage.net/tools/audio/sfx-generator/thumbnail.png">
 </head>
 <body class="sfx-generator" data-dashboard-theme="fire">
-    <main class="app-wrapper" data-dashboard-tool-sidebar-ignore>
-        <section class="sfx-editor" aria-label="Sound effect editor">
-            <h1>URage Pulse</h1>
-            
-            <span class="section-label">Presets</span>
-            <div class="button-group">
-                <button onclick="applyPreset('jump')">🚀 Jump</button>
-                <button onclick="applyPreset('explosion')">💥 Boom</button>
-                <button onclick="applyPreset('blip')">✨ Blip</button>
-                <button onclick="applyPreset('laser')">🔫 Laser</button>
-                <button onclick="applyPreset('powerup')">⚡ Powerup</button>
-                <button onclick="applyPreset('shoot')">🎯 Shoot</button>
-                <button onclick="applyPreset('hit')">💥 Hit</button>
-                <button onclick="applyPreset('bounce')">🏀 Bounce</button>
-            </div>
-
-            <span class="section-label">Waveform</span>
-            <div class="button-group" id="waveSelectors">
-                <button onclick="setWave('square')" data-wave="square" class="active" aria-pressed="true">Square</button>
-                <button onclick="setWave('sawtooth')" data-wave="sawtooth" aria-pressed="false">Saw</button>
-                <button onclick="setWave('sine')" data-wave="sine" aria-pressed="false">Sine</button>
-                <button onclick="setWave('triangle')" data-wave="triangle" aria-pressed="false">Tri</button>
-                <button class="lock-btn" id="lock-wave" onclick="toggleLock(this)" aria-pressed="false">🔓 Lock waveform</button>
-            </div>
-
-
-            <div class="visualizer-container">
-                <canvas id="canvas"></canvas>
-            </div>
-
-            <button class="btn-random" onclick="randomize()">🎲 Randomize Params</button>
-
-            <div class="controls">
-                <div class="control-group">
-                    <div class="control-header">
-                        <label for="freq">Freq</label>
-                    </div>
-                    <input type="range" id="freq" min="50" max="2000" value="440">
-                    <button class="lock-btn" id="lock-freq" onclick="toggleLock(this)" aria-label="Lock frequency" aria-pressed="false">🔓</button>
-                </div>
-
-                <div class="control-group">
-                    <div class="control-header">
-                        <label for="duration">Length</label>
-                    </div>
-                    <input type="range" id="duration" min="0.05" max="2.0" step="0.05" value="0.3">
-                    <button class="lock-btn" id="lock-duration" onclick="toggleLock(this)" aria-label="Lock length" aria-pressed="false">🔓</button>
-                </div>
-
-                <div class="control-group">
-                    <div class="control-header">
-                        <label for="slide">Slide</label>
-                    </div>
-                    <input type="range" id="slide" min="-1500" max="1000" step="10" value="-400">
-                    <button class="lock-btn" id="lock-slide" onclick="toggleLock(this)" aria-label="Lock slide" aria-pressed="false">🔓</button>
-                </div>
-
-                <span class="section-label">Envelope (ADSR)</span>
-                <div class="adsr-grid">
-                    <div class="control-group">
-                        <label for="attack">Attack</label>
-                        <input type="range" id="attack" min="0" max="0.5" step="0.01" value="0.01">
-                        <button class="lock-btn" id="lock-attack" onclick="toggleLock(this)" aria-label="Lock attack" aria-pressed="false">🔓</button>
-                    </div>
-                    <div class="control-group">
-                        <label for="decay">Decay</label>
-                        <input type="range" id="decay" min="0" max="0.5" step="0.01" value="0.1">
-                        <button class="lock-btn" id="lock-decay" onclick="toggleLock(this)" aria-label="Lock decay" aria-pressed="false">🔓</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="main-actions">
-                <button class="btn-play" onclick="playSFX()">🔊 PLAY</button>
-                <button class="btn-download" onclick="downloadSFX()">💾 WAV</button>
-                <button class="btn-save" onclick="savePreset()">💾 Save Preset</button>
-                <button class="btn-load" onclick="loadPresets()">📂 Load Preset</button>
-            </div>
+<div class="tool-app" data-dashboard-tool-sidebar-ignore>
+  <header class="tool-head">
+    <div class="tool-title">
+      <h1>SFX Generator</h1>
+      <p>Pick a sound, change it until it fits your game and download it as WAV.</p>
+    </div>
+  </header>
+  <div class="tool-editor">
+    <aside class="tool-side" aria-label="Sounds">
+      <div class="tool-side-scroll">
+        <section class="tool-section" aria-labelledby="startTitle">
+          <h2 id="startTitle">Start with</h2>
+          <div class="sfx-presets">
+            <button type="button" onclick="applyPreset('jump')"><i class="bi bi-arrow-up-circle" aria-hidden="true"></i>Jump</button>
+            <button type="button" onclick="applyPreset('explosion')"><i class="bi bi-fire" aria-hidden="true"></i>Boom</button>
+            <button type="button" onclick="applyPreset('blip')"><i class="bi bi-stars" aria-hidden="true"></i>Blip</button>
+            <button type="button" onclick="applyPreset('laser')"><i class="bi bi-broadcast" aria-hidden="true"></i>Laser</button>
+            <button type="button" onclick="applyPreset('powerup')"><i class="bi bi-lightning-charge" aria-hidden="true"></i>Power-up</button>
+            <button type="button" onclick="applyPreset('shoot')"><i class="bi bi-bullseye" aria-hidden="true"></i>Shoot</button>
+            <button type="button" onclick="applyPreset('hit')"><i class="bi bi-hammer" aria-hidden="true"></i>Hit</button>
+            <button type="button" onclick="applyPreset('bounce')"><i class="bi bi-dribbble" aria-hidden="true"></i>Bounce</button>
+          </div>
         </section>
+        <section class="tool-section" aria-labelledby="savedPresetsHeading">
+          <h2 id="savedPresetsHeading" tabindex="-1">My sounds</h2>
+          <form class="sfx-save" id="saveForm">
+            <input type="text" id="presetName" maxlength="60" placeholder="Name this sound" aria-label="Name for the current sound" autocomplete="off">
+            <button type="submit"><i class="bi bi-plus-lg" aria-hidden="true"></i>Save</button>
+          </form>
+          <div id="presets-container"></div>
+          <div class="sfx-undo" id="undoRow" role="status" hidden><span></span><button class="small" id="undoDelete" type="button">Undo</button></div>
+        </section>
+      </div>
+    </aside>
 
-        <aside class="presets-sidebar" aria-labelledby="savedPresetsHeading">
-            <h2 id="savedPresetsHeading" tabindex="-1">Saved Presets</h2>
-            <div id="presets-container">
-                <!-- Presets will be displayed here -->
-            </div>
-        </aside>
+    <main class="tool-stage">
+      <div class="tool-stage-bar">
+        <div class="tool-row">
+          <button class="primary" id="playButton" type="button" onclick="playSFX()" title="Play (Space)"><i class="bi bi-play-fill" aria-hidden="true"></i>Play</button>
+          <button type="button" onclick="randomize()" title="Change everything that is not locked"><i class="bi bi-dice-5" aria-hidden="true"></i>Randomize</button>
+        </div>
+        <button type="button" onclick="downloadSFX()" aria-label="Download WAV" title="Download WAV"><i class="bi bi-download" aria-hidden="true"></i><span class="wide-only">Download WAV</span></button>
+      </div>
+      <div class="sfx-view">
+        <canvas id="canvas" role="img" aria-label="The sound over time, with its pitch as a line"></canvas>
+        <p class="sfx-legend" aria-hidden="true"><span><i class="loud"></i>Loudness</span><span><i class="pitch"></i>Pitch</span></p>
+      </div>
+      <p class="tool-status sfx-status" id="status" role="status"></p>
     </main>
-    <script src="script.js?v=workspace"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 
+    <aside class="tool-side" aria-label="Sound settings">
+      <div class="tool-side-scroll">
+        <section class="tool-section" aria-labelledby="toneTitle">
+          <h2 id="toneTitle">Tone</h2>
+          <div class="sfx-control">
+            <div class="tool-field"><span>Waveform <output id="waveValue">Square</output></span>
+              <div class="tool-segments" id="waveSelectors" role="group" aria-label="Waveform">
+              <button type="button" onclick="setWave('square')" data-wave="square" aria-pressed="true" class="active" title="Square" aria-label="Square"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 12V4h7v8h7V4h1"/></svg></button>
+              <button type="button" onclick="setWave('sawtooth')" data-wave="sawtooth" aria-pressed="false" title="Saw" aria-label="Saw"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 12 8 4v8l7-8v8"/></svg></button>
+              <button type="button" onclick="setWave('sine')" data-wave="sine" aria-pressed="false" title="Sine" aria-label="Sine"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8c2-6 5-6 7 0s5 6 7 0"/></svg></button>
+              <button type="button" onclick="setWave('triangle')" data-wave="triangle" aria-pressed="false" title="Triangle" aria-label="Triangle"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 12 5 4l6 8 4-8"/></svg></button>
+              </div>
+            </div>
+            <button class="lock-btn small icon ghost" id="lock-wave" type="button" onclick="toggleLock(this)" aria-label="Keep the waveform when randomizing" title="Keep the waveform when randomizing" aria-pressed="false"><i class="bi bi-unlock" aria-hidden="true"></i></button>
+          </div>
+          <div class="sfx-control">
+            <label class="tool-field" for="freq"><span>Pitch <output id="freqValue" for="freq"></output></span><input type="range" id="freq" min="50" max="2000" step="1" value="440"></label>
+            <button class="lock-btn small icon ghost" id="lock-freq" type="button" onclick="toggleLock(this)" aria-label="Keep the pitch when randomizing" title="Keep the pitch when randomizing" aria-pressed="false"><i class="bi bi-unlock" aria-hidden="true"></i></button>
+          </div>
+          <div class="sfx-control">
+            <label class="tool-field" for="slide"><span>Pitch slide <output id="slideValue" for="slide"></output></span><input type="range" id="slide" min="-1500" max="1000" step="10" value="-400"></label>
+            <button class="lock-btn small icon ghost" id="lock-slide" type="button" onclick="toggleLock(this)" aria-label="Keep the slide when randomizing" title="Keep the slide when randomizing" aria-pressed="false"><i class="bi bi-unlock" aria-hidden="true"></i></button>
+          </div>
+        </section>
+        <section class="tool-section" aria-labelledby="timeTitle">
+          <h2 id="timeTitle">Time</h2>
+          <div class="sfx-control">
+            <label class="tool-field" for="duration"><span>Length <output id="durationValue" for="duration"></output></span><input type="range" id="duration" min="0.05" max="2.0" step="0.05" value="0.3"></label>
+            <button class="lock-btn small icon ghost" id="lock-duration" type="button" onclick="toggleLock(this)" aria-label="Keep the length when randomizing" title="Keep the length when randomizing" aria-pressed="false"><i class="bi bi-unlock" aria-hidden="true"></i></button>
+          </div>
+          <div class="sfx-control">
+            <label class="tool-field" for="attack"><span>Fade in <output id="attackValue" for="attack"></output></span><input type="range" id="attack" min="0" max="0.5" step="0.01" value="0.01"></label>
+            <button class="lock-btn small icon ghost" id="lock-attack" type="button" onclick="toggleLock(this)" aria-label="Keep the fade in when randomizing" title="Keep the fade in when randomizing" aria-pressed="false"><i class="bi bi-unlock" aria-hidden="true"></i></button>
+          </div>
+          <div class="sfx-control">
+            <label class="tool-field" for="decay"><span>Fade out <output id="decayValue" for="decay"></output></span><input type="range" id="decay" min="0" max="0.5" step="0.01" value="0.1"></label>
+            <button class="lock-btn small icon ghost" id="lock-decay" type="button" onclick="toggleLock(this)" aria-label="Keep the fade out when randomizing" title="Keep the fade out when randomizing" aria-pressed="false"><i class="bi bi-unlock" aria-hidden="true"></i></button>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="script.js"></script>
+<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

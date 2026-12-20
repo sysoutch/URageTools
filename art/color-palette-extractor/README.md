@@ -14,7 +14,7 @@ The Color Palette Extractor is a web-based tool that analyzes images and extract
 - **Palette Customization**: Adjust the number of colors (4-64 swatches)
 - **Sorting Options**: Sort colors by popularity or luminance
 - **Layout Views**: Switch between grid and strip views for color palettes
-- **Accessibility Hub**: Real-time WCAG contrast analysis for color combinations
+- **Text contrast**: WCAG contrast of every color on white and on black
 - **History Tracking**: Save and revisit previous palette analyses
 - **Texture Export**: Download color palettes as PNG texture maps
 - **Theme Support**: Light and dark mode toggle
@@ -28,17 +28,17 @@ The Color Palette Extractor is a web-based tool that analyzes images and extract
 
 2. **Customize Palette**:
    - Adjust the number of swatches using the slider (4-64 colors)
-   - Choose sorting method (Popularity or Luminance)
+   - Choose sorting method (most used or brightest first)
    - Select layout view (Grid or Strip)
 
 3. **Analyze Colors**:
    - View extracted color palette
-   - Check accessibility contrast ratios in the Accessibility Hub
-   - Review history of previous analyses
+   - Click a color to copy its hex code, or use Copy all
+   - Check text contrast on white and on black under Text contrast
 
 4. **Export Results**:
    - Download the color palette as a PNG texture map
-   - Revisit previous analyses from the History Log
+   - Revisit previous analyses from Recent images
 
 ## Technical Details
 

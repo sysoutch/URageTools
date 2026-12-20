@@ -1,107 +1,112 @@
 <!DOCTYPE html>
-<html lang="en" data-dashboard-theme="urage">
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ultimate Texas Hold'em</title>
+  <script src="../../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="./assets/style.css">
   <script type="module" src="./js/main.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CN8iVGN_.css">
-  <link rel="stylesheet" href="./assets/static-overrides.css">
 </head>
-<body class="theme-classic">
+<body class="theme-classic" data-dashboard-theme="fire">
+  <div class="tool-app" id="app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Ultimate Texas Hold'em</h1>
+        <p>You against the dealer, from the Dusty Spur to the Black Diamond.</p>
+      </div>
+      <div class="tool-actions">
+        <button type="button" id="btn-saloon"><i class="bi bi-map" aria-hidden="true"></i>Saloons</button>
+        <button type="button" id="btn-sound"><i class="bi bi-volume-up" aria-hidden="true"></i><span>Sound on</span></button>
+        <button type="button" id="btn-settings"><i class="bi bi-gear" aria-hidden="true"></i>Settings</button>
+      </div>
+    </header>
 
-  <div id="loading-overlay">
-    <div class="loader"></div>
-  </div>
-
-  <div id="app">
-    <div class="table-wrapper">
-      <aside class="table-hud">
-        <section class="info-card info-card--bankroll">
-          <div class="info-card__label">Your Bankroll</div>
-          <div class="bankroll-display" id="bankroll-display"></div>
-          <div class="info-card__hint">Hover the stack for the exact value</div>
-          <div class="info-card__actions">
-            <button class="info-card__action info-card__action--cash" id="btn-add-cash">Add Cash</button>
-          </div>
-        </section>
-
-        <section class="info-card info-card--stats">
-          <div class="info-card__label">Table Stats</div>
-          <div class="info-card__stat">
-            <span>Saloon</span>
-            <strong id="current-saloon-name">Dusty Spur</strong>
-          </div>
-          <div class="info-card__stat">
-            <span>Hands Played</span>
-            <strong id="hands-played-display">0</strong>
-          </div>
-          <div class="info-card__stat">
-            <span>Last Result</span>
-            <strong id="last-result-display">Waiting</strong>
-          </div>
-          <label class="info-card__toggle">
-            <input type="checkbox" id="toggle-show-dealer-upcard" />
-            <span>Show 1 dealer card</span>
-          </label>
-          <label class="info-card__toggle">
-            <input type="checkbox" id="toggle-official-rules" checked />
-            <span>Official UTH rules</span>
-          </label>
-        </section>
-
-        <div class="pay-table" id="pay-table">
-          <h3 class="pay-table__title">Trips Payout</h3>
-
-          <div class="pay-section pay-section--trips">
-            <ul class="pay-list">
-              <li><span>Royal Flush</span><span>50 to 1</span></li>
-              <li><span>Straight Flush</span><span>40 to 1</span></li>
-              <li><span>Quads</span><span>25 to 1</span></li>
-              <li><span>Full House</span><span>8 to 1</span></li>
-              <li><span>Flush</span><span>6 to 1</span></li>
-              <li><span>Straight</span><span>4 to 1</span></li>
-              <li><span>Trips</span><span>3 to 1</span></li>
-            </ul>
-          </div>
-
-          <div class="pay-section">
-            <h4 class="pay-section__heading pay-section__heading--red">Blind Payout</h4>
-            <ul class="pay-list pay-list--compact">
-              <li><span>Royal Flush</span><span>500 to 1</span></li>
-              <li><span>Straight Flush</span><span>50 to 1</span></li>
-              <li><span>Quads</span><span>10 to 1</span></li>
-              <li><span>Full House</span><span>3 to 1</span></li>
-              <li><span>Flush</span><span>3 to 2</span></li>
-              <li><span>Straight</span><span>1 to 1</span></li>
-              <li><span>Other Hands</span><span>Push</span></li>
-            </ul>
-          </div>
+    <div class="tool-editor">
+      <aside class="tool-side">
+        <div class="tool-side-scroll">
+          <section class="tool-section" aria-labelledby="bankroll-title">
+            <h2 id="bankroll-title">Your bankroll</h2>
+            <div class="bankroll-row">
+              <strong id="bankroll-display"></strong>
+              <button type="button" class="small" id="btn-add-cash"><i class="bi bi-cash-coin" aria-hidden="true"></i>Add cash</button>
+            </div>
+            <div class="chip-rack" role="group" aria-label="Add a chip to the ante">
+              <button type="button" class="chip chip--red" data-chip="5" aria-label="Add $5 to the ante">5</button>
+              <button type="button" class="chip chip--green" data-chip="25" aria-label="Add $25 to the ante">25</button>
+              <button type="button" class="chip chip--black" data-chip="100" aria-label="Add $100 to the ante">100</button>
+              <button type="button" class="chip chip--purple" data-chip="500" aria-label="Add $500 to the ante">500</button>
+            </div>
+            <p class="tool-hint">Click a chip to add it to the ante.</p>
+          </section>
+          <section class="tool-section" aria-labelledby="table-title">
+            <h2 id="table-title">Table</h2>
+            <dl class="tool-stats">
+              <div><dt>Saloon</dt><dd id="current-saloon-name">Dusty Spur</dd></div>
+              <div><dt>Hands played</dt><dd id="hands-played-display">0</dd></div>
+              <div><dt>Last hand</dt><dd id="last-result-display">None yet</dd></div>
+            </dl>
+            <label class="tool-switch"><span>Show one dealer card</span><input type="checkbox" id="toggle-show-dealer-upcard"></label>
+            <label class="tool-switch"><span>Official rules, with a blind bet</span><input type="checkbox" id="toggle-official-rules" checked></label>
+          </section>
+          <section class="tool-section" aria-labelledby="pay-title" id="pay-table">
+            <h2 id="pay-title">What pays</h2>
+            <div class="tool-table-wrap">
+              <table class="tool-table pay-table">
+                <thead><tr><th>Your hand</th><th>Trips</th><th>Blind</th></tr></thead>
+                <tbody>
+                  <tr><td>Royal flush</td><td>50 to 1</td><td>500 to 1</td></tr>
+                  <tr><td>Straight flush</td><td>40 to 1</td><td>50 to 1</td></tr>
+                  <tr><td>Four of a kind</td><td>25 to 1</td><td>10 to 1</td></tr>
+                  <tr><td>Full house</td><td>8 to 1</td><td>3 to 1</td></tr>
+                  <tr><td>Flush</td><td>6 to 1</td><td>3 to 2</td></tr>
+                  <tr><td>Straight</td><td>4 to 1</td><td>1 to 1</td></tr>
+                  <tr><td>Three of a kind</td><td>3 to 1</td><td>Push</td></tr>
+                  <tr><td>Anything else</td><td>Loses</td><td>Push</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="tool-hint">Trips pays by your own hand. Blind pays only when you beat the dealer.</p>
+          </section>
+          <details class="tool-section">
+            <summary>How a hand goes</summary>
+            <div class="tool-fields">
+              <ol class="uth-list">
+                <li>Place an ante. The blind is always the same amount. Trips is a side bet.</li>
+                <li>Look at your two cards: check, or raise 3 or 4 times the ante.</li>
+                <li>After three table cards: check, or raise twice the ante.</li>
+                <li>After all five: raise once the ante, or fold.</li>
+                <li>You can raise only once in a hand. The better hand of five wins.</li>
+              </ol>
+            </div>
+          </details>
+          <details class="tool-section">
+            <summary>Keyboard</summary>
+            <div class="tool-fields">
+              <ul class="uth-list uth-keys">
+                <li><kbd>D</kbd> Deal, or the next hand</li>
+                <li><kbd>C</kbd> Check</li>
+                <li><kbd>R</kbd> Raise</li>
+                <li><kbd>F</kbd> Fold</li>
+              </ul>
+            </div>
+          </details>
         </div>
       </aside>
 
-      <main class="table-stage">
-        <section class="table-playfield">
-          <div class="table-utility-actions">
-            <button class="table-utility-actions__button" id="btn-settings" type="button">Settings</button>
-          </div>
-
-          <section class="table-ai-seats" id="table-ai-seats" aria-label="Table guests" aria-live="polite">
+      <main class="tool-stage table-stage">
+        <section class="table-playfield" aria-label="Table">
+          <div class="table-ai-seats" id="table-ai-seats" role="group" aria-label="Table guests">
             <div class="ai-seat ai-seat--north-west" data-ai-seat="0"></div>
             <div class="ai-seat ai-seat--north-east" data-ai-seat="1"></div>
             <div class="ai-seat ai-seat--west" data-ai-seat="2"></div>
             <div class="ai-seat ai-seat--east" data-ai-seat="3"></div>
-          </section>
+          </div>
 
-          <div class="table-marquee" aria-hidden="true">
-            <div class="table-marquee__tray">
-              <span class="table-marquee__chip table-marquee__chip--black"></span>
-              <span class="table-marquee__chip table-marquee__chip--green"></span>
-              <span class="table-marquee__chip table-marquee__chip--red"></span>
-              <span class="table-marquee__chip table-marquee__chip--black"></span>
-              <span class="table-marquee__chip table-marquee__chip--gold"></span>
-              <span class="table-marquee__chip table-marquee__chip--purple"></span>
-            </div>
+          <div class="dealer-area">
+            <h3 class="area-label">Dealer</h3>
+            <div id="dealer-area"><div class="dealer-cards" id="dealer-cards"></div></div>
           </div>
 
           <div class="board-area">
@@ -112,102 +117,72 @@
               <div class="card-slot"></div>
               <div class="card-slot"></div>
             </div>
-            <div class="board-label board-label--line">Community Cards</div>
+            <p class="board-banner" id="board-banner"></p>
           </div>
 
-          <div class="board-banner" id="board-banner">Official UTH: Blind pays on winning straights or better</div>
-
-          <div class="dealer-area">
-            <div class="dealer-label dealer-label--line">Dealer Hand</div>
-            <div class="dealer-hand-shell" id="dealer-area">
-              <div class="dealer-cards" id="dealer-cards"></div>
+          <div class="bet-zone bet-zone--ante">
+            <h3 class="bet-zone__title">Ante</h3>
+            <div class="bet-controls">
+              <button type="button" class="bet-btn" id="btn-ante-minus" aria-label="Less ante" title="Less"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+              <label class="bet-amount-field" for="ante-amount"><span aria-hidden="true">$</span><input class="bet-amount-display" id="ante-amount" type="number" min="0" step="5" value="0" inputmode="numeric" aria-label="Ante"></label>
+              <button type="button" class="bet-btn" id="btn-ante-plus" aria-label="More ante" title="More"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
             </div>
+            <p class="bet-zone__hint">Your bet</p>
           </div>
-
+          <div class="bet-zone bet-zone--blind" id="blind-zone">
+            <h3 class="bet-zone__title">Blind</h3>
+            <div class="bet-controls">
+              <label class="bet-amount-field" for="blind-amount"><span aria-hidden="true">$</span><input class="bet-amount-display" id="blind-amount" type="number" min="0" step="5" value="0" aria-label="Blind" readonly disabled></label>
+            </div>
+            <p class="bet-zone__hint">Same as ante</p>
+          </div>
           <div class="player-area" id="player-area">
-            <div class="player-bets">
-              <div class="bet-zone bet-zone--circle">
-                <h4 class="bet-zone__title">Ante</h4>
-                <div class="bet-controls">
-                  <button class="bet-btn bet-btn--minus" id="btn-ante-minus" title="Decrease ante">-</button>
-                  <label class="bet-amount-field" for="ante-amount">
-                    <span class="bet-amount-field__currency">$</span>
-                    <input class="bet-amount-display" id="ante-amount" type="number" min="0" step="5" value="0" inputmode="numeric" />
-                  </label>
-                  <button class="bet-btn bet-btn--plus" id="btn-ante-plus" title="Increase ante">+</button>
-                </div>
-              </div>
-
-              <div class="bet-zone bet-zone--circle">
-                <h4 class="bet-zone__title">Trips</h4>
-                <div class="bet-controls">
-                  <button class="bet-btn bet-btn--minus" id="btn-trips-minus" title="Decrease trips bet">-</button>
-                  <label class="bet-amount-field" for="trips-amount">
-                    <span class="bet-amount-field__currency">$</span>
-                    <input class="bet-amount-display" id="trips-amount" type="number" min="0" step="5" value="0" inputmode="numeric" />
-                  </label>
-                  <button class="bet-btn bet-btn--plus" id="btn-trips-plus" title="Increase trips bet">+</button>
-                </div>
-              </div>
-
-              <div class="bet-zone bet-zone--circle bet-zone--blind" id="blind-zone">
-                <h4 class="bet-zone__title">Blind</h4>
-                <div class="bet-controls">
-                  <label class="bet-amount-field bet-amount-field--readonly" for="blind-amount">
-                    <span class="bet-amount-field__currency">$</span>
-                    <input class="bet-amount-display" id="blind-amount" type="number" min="0" step="5" value="0" inputmode="numeric" readonly disabled />
-                  </label>
-                </div>
-              </div>
-
-              <div class="bet-zone bet-zone--circle">
-                <h4 class="bet-zone__title">Play</h4>
-                <div class="bet-controls">
-                  <button class="bet-btn bet-btn--minus" id="btn-play-minus" title="Decrease play bet" disabled>-</button>
-                  <label class="bet-amount-field" for="play-amount">
-                    <span class="bet-amount-field__currency">$</span>
-                    <input class="bet-amount-display" id="play-amount" type="number" min="0" step="5" value="0" inputmode="numeric" />
-                  </label>
-                  <button class="bet-btn bet-btn--plus" id="btn-play-plus" title="Increase play bet" disabled>+</button>
-                </div>
-              </div>
+            <div class="player-cards" id="player-cards"></div>
+            <p class="area-label" id="current-hand" aria-live="polite">Your hand</p>
           </div>
-
-          <div class="player-label player-label--line">Your Hand</div>
-          <div class="current-hand" id="current-hand" aria-live="polite">Current hand: Waiting for deal</div>
-          <div class="player-cards" id="player-cards"></div>
-          <div class="round-end-actions">
-              <button class="action-btn action-btn--restart" id="btn-restart" style="display:none;">Restart</button>
-          </div>
-          </div>
-
-          <div class="center-message" id="result-display">
-            <span id="hand-name">Place your ante, add Trips if you want it, then deal</span>
-            <span id="net-profit">-</span>
-            <div class="result-details">
-              <span id="player-hand-summary">Player: -</span>
-              <span id="dealer-hand-summary">Dealer: -</span>
-              <div class="payout-breakdown" id="payout-breakdown" aria-live="polite"></div>
+          <div class="bet-zone bet-zone--trips">
+            <h3 class="bet-zone__title">Trips</h3>
+            <div class="bet-controls">
+              <button type="button" class="bet-btn" id="btn-trips-minus" aria-label="Less trips" title="Less"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+              <label class="bet-amount-field" for="trips-amount"><span aria-hidden="true">$</span><input class="bet-amount-display" id="trips-amount" type="number" min="0" step="5" value="0" inputmode="numeric" aria-label="Trips"></label>
+              <button type="button" class="bet-btn" id="btn-trips-plus" aria-label="More trips" title="More"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
             </div>
+            <p class="bet-zone__hint">Side bet</p>
           </div>
-
-          <div class="controls-area" id="controls-area">
-            <div class="action-zone">
-              <button class="action-btn action-btn--deal" id="btn-deal">Deal</button>
-              <button class="action-btn action-btn--fold" id="btn-fold" disabled>Fold</button>
-              <button class="action-btn action-btn--check" id="btn-check" disabled>Check</button>
-              <button class="action-btn action-btn--bet" id="btn-bet" disabled>Bet</button>
+          <div class="bet-zone bet-zone--play">
+            <h3 class="bet-zone__title">Play</h3>
+            <div class="bet-controls">
+              <button type="button" class="bet-btn" id="btn-play-minus" aria-label="Less play" title="Less" disabled><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+              <label class="bet-amount-field" for="play-amount"><span aria-hidden="true">$</span><input class="bet-amount-display" id="play-amount" type="number" min="0" step="5" value="0" inputmode="numeric" aria-label="Play"></label>
+              <button type="button" class="bet-btn" id="btn-play-plus" aria-label="More play" title="More" disabled><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
             </div>
+            <p class="bet-zone__hint">Your raise</p>
           </div>
         </section>
+
+        <div class="table-foot">
+          <div class="center-message" id="result-display" role="status" aria-live="polite">
+            <p class="result-line"><strong id="hand-name"></strong> <span id="net-profit"></span></p>
+            <div class="result-details">
+              <p><span id="player-hand-summary"></span><span id="dealer-hand-summary"></span></p>
+              <div class="payout-breakdown" id="payout-breakdown"></div>
+            </div>
+          </div>
+          <div class="action-zone" id="controls-area">
+            <button type="button" class="action-btn primary" id="btn-restart" hidden><i class="bi bi-arrow-right" aria-hidden="true"></i>Next hand</button>
+            <button type="button" class="action-btn primary" id="btn-deal">Deal</button>
+            <button type="button" class="action-btn danger" id="btn-fold" hidden disabled>Fold</button>
+            <button type="button" class="action-btn" id="btn-check" hidden disabled>Check</button>
+            <button type="button" class="action-btn primary" id="btn-bet" hidden disabled>Raise</button>
+          </div>
+        </div>
       </main>
     </div>
   </div>
 
-  <div class="modal-overlay" id="modal-container"></div>
-  <div class="modal-overlay" id="saloon-menu-container"></div>
+  <div id="modal-container"></div>
+  <div id="saloon-menu-container"></div>
 
   <script src="../../../shared/dashboard-current-output-autodescribe.js"></script>
-  <script src="../../../shared/dashboard-theme.js"></script>
 </body>
 </html>

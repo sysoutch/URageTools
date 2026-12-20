@@ -41,9 +41,10 @@
     return value || fallback;
   }
 
-  function getCssColor(name, fallback) {
-    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    return value || fallback;
+  // The raised sides are a darker shade of the platform image, so they fit any sprite.
+  function sideColor(amount) {
+    const image = window.getSpriteImage(window.getSpriteType("platform"));
+    return window.shadeHex(window.getSpriteAverageColor(image, "#8fd36a"), amount);
   }
 
   function clampFillPercent(value) {
@@ -71,9 +72,6 @@
     state.mirrorCenterRowOnce = readChecked("mirrorCenterRowOnce", defaults.mirrorCenterRowOnce);
     state.mirrorCenterColOnce = readChecked("mirrorCenterColOnce", defaults.mirrorCenterColOnce);
     updateMirrorShapePreview();
-    if (window.generatorMode === "threequarter") {
-      window.exportQuality = state.exportQuality;
-    }
     if (triggerGenerate !== false && typeof window.generateMapIfReady === "function") {
       window.generateMapIfReady();
     }
@@ -159,14 +157,14 @@
   }
 
   function drawFrontFace(x, y, width, height) {
-    window.ctx.fillStyle = getCssColor("--accent-2", "#ff6136");
+    window.ctx.fillStyle = sideColor(-70);
     window.ctx.fillRect(x, y, width, height);
     window.ctx.fillStyle = "rgba(0,0,0,0.14)";
     window.ctx.fillRect(x, y + height - 4, width, 4);
   }
 
   function drawRightFace(x, y, width, height) {
-    window.ctx.fillStyle = getCssColor("--panel-soft", "#2b1d1d");
+    window.ctx.fillStyle = sideColor(-100);
     window.ctx.beginPath();
     window.ctx.moveTo(x, y);
     window.ctx.lineTo(x + width, y + 6);
@@ -181,7 +179,7 @@
       window.drawSprite(img, x, y);
       return;
     }
-    window.ctx.fillStyle = getCssColor("--accent", "#8fd36a");
+    window.ctx.fillStyle = "#8fd36a";
     window.ctx.fillRect(x, y, window.getDrawWidth(window.getSpriteImage(window.getSpriteType("platform"))), window.getDrawHeight(window.getSpriteImage(window.getSpriteType("platform"))));
   }
 
@@ -194,10 +192,9 @@
     }
     const width = Math.ceil((Math.max(0, state.startX) + dims.cols * stepX + state.edgeDepth + state.endX) * window.canvasScale);
     const height = Math.ceil((Math.max(0, state.startY) + dims.rows * stepY + state.edgeHeight + state.edgeDepth + state.endY) * window.canvasScale);
-    window.canvas.width = Math.max(window.canvasBaseWidth, width);
-    window.canvas.height = Math.max(window.canvasBaseHeight, height);
-    window.canvas.style.width = window.canvas.width + "px";
-    window.canvas.style.height = window.canvas.height + "px";
+    window.canvas.width = width;
+    window.canvas.height = height;
+    window.setCanvasStyleSize(width, height);
     window.setCanvasScale();
     window.clearAndDrawBackground();
 
@@ -358,6 +355,7 @@
     defaults,
     state,
     setOptions: syncFromDom,
+    readOptions: () => { syncFromDom(false); return state; },
     updateMirrorShapePreview,
     generate,
     renderExisting,

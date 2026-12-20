@@ -1,38 +1,110 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-<script src="../../../shared/dashboard-theme.js"></script>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>HTML5 Billiards</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #1a1a1a;
-      touch-action: none;
-    }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-  </style>
-  <script type="module" crossorigin src="./assets/index-QQOKh8no.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="./assets/style.css">
+  <title>Billiards | URage Tools</title>
 </head>
 <body data-dashboard-theme="fire">
-  <canvas id="gameCanvas"></canvas>
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Billiards</h1>
+        <p>Eight-ball against the computer or a friend on the same screen.</p>
+      </div>
+    </header>
+    <div class="tool-editor">
+      <aside class="tool-side">
+        <div class="tool-side-scroll">
+          <section class="tool-section" aria-labelledby="gameTitle">
+            <h2 id="gameTitle">Opponent</h2>
+            <div class="tool-segments" role="group" aria-labelledby="gameTitle">
+              <button type="button" data-mode="computer">Computer</button>
+              <button type="button" data-mode="friend">Second player</button>
+            </div>
+            <div class="tool-field" id="level">
+              <span id="levelTitle">How good is it?</span>
+              <div class="tool-segments" role="group" aria-labelledby="levelTitle">
+                <button type="button" data-level="easy">Easy</button>
+                <button type="button" data-level="medium">Medium</button>
+                <button type="button" data-level="hard">Hard</button>
+              </div>
+            </div>
+          </section>
+          <section class="tool-section" aria-labelledby="optionsTitle">
+            <h2 id="optionsTitle">Options</h2>
+            <label class="tool-switch"><span>Show the aiming line</span><input type="checkbox" id="guideToggle"></label>
+            <label class="tool-switch"><span>Sound</span><input type="checkbox" id="soundToggle"></label>
+          </section>
+          <details class="tool-section">
+            <summary>Rules</summary>
+            <div class="tool-fields">
+              <ul class="bil-list">
+                <li>The first ball you pot after the break decides: solids (1 to 7) or stripes (9 to 15).</li>
+                <li>Pot one of yours and you go on. Pot none and it is the other side's turn.</li>
+                <li>Hit one of your own balls first. A wrong ball, no ball or a potted white is a foul, and the other side may place the white ball.</li>
+                <li>When all of yours are gone, pot the eight to win. Pot it earlier or with a foul and you lose.</li>
+              </ul>
+            </div>
+          </details>
+          <details class="tool-section">
+            <summary>Keyboard</summary>
+            <div class="tool-fields">
+              <ul class="bil-list bil-keys">
+                <li><span><kbd>Left</kbd> <kbd>Right</kbd></span>Aim, with <kbd>Shift</kbd> in fine steps</li>
+                <li><span><kbd>Up</kbd> <kbd>Down</kbd></span>Power</li>
+                <li><span><kbd>Space</kbd></span>Shoot</li>
+                <li><span><kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></span>Move the white ball after a foul</li>
+                <li><span><kbd>R</kbd></span>New game</li>
+              </ul>
+            </div>
+          </details>
+          <details class="tool-section">
+            <summary>Show the physics</summary>
+            <div class="tool-fields">
+              <label class="tool-switch"><span>Cushions <kbd>D</kbd></span><input type="checkbox" id="debug-cushions"></label>
+              <label class="tool-switch"><span>Pocket reach <kbd>P</kbd></span><input type="checkbox" id="debug-pockets"></label>
+              <label class="tool-switch"><span>Speed <kbd>V</kbd></span><input type="checkbox" id="debug-speed"></label>
+              <label class="tool-switch"><span>Ball outlines <kbd>C</kbd></span><input type="checkbox" id="debug-circles"></label>
+              <p class="tool-hint" id="debugInfo"></p>
+            </div>
+          </details>
+        </div>
+      </aside>
 
-<script src="../../../shared/dashboard-tool-bridge.js"></script>
-<script src="../../../shared/dashboard-current-output-autodescribe.js"></script>
-<script src="../../../shared/dashboard-generic-input-receiver.js"></script>
+      <main class="tool-stage">
+        <div class="tool-stage-bar bil-score">
+          <div class="bil-player" id="player0"><strong>Player 1</strong><span class="bil-balls"></span></div>
+          <p class="tool-status" id="message" role="status" aria-live="polite"></p>
+          <div class="bil-player" id="player1"><strong>Computer</strong><span class="bil-balls"></span></div>
+          <button type="button" class="small" id="newBtn" aria-label="New game" title="New game"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+        </div>
+        <div class="bil-table">
+          <canvas id="gameCanvas" role="img" aria-label="Billiard table"></canvas>
+          <div class="bil-over" id="over" hidden>
+            <strong id="overTitle"></strong>
+            <p id="overText"></p>
+            <button type="button" class="primary" id="againBtn"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Play again</button>
+          </div>
+        </div>
+        <div class="bil-controls">
+          <div class="tool-row bil-aim">
+            <button type="button" class="icon" id="aimLeft" aria-label="Aim a little left" title="Aim a little left"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+            <button type="button" class="icon" id="aimRight" aria-label="Aim a little right" title="Aim a little right"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+          </div>
+          <label class="tool-field" for="power"><span>Power <output id="powerValue">60%</output></span><input type="range" id="power" min="5" max="100" step="1" value="60"></label>
+          <button type="button" class="primary" id="shootBtn">Shoot</button>
+          <p class="tool-hint" id="hint"></p>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="./assets/billards.js"></script>
+  <script src="../../../shared/dashboard-tool-bridge.js"></script>
+  <script src="../../../shared/dashboard-current-output-autodescribe.js"></script>
+  <script src="../../../shared/dashboard-generic-input-receiver.js"></script>
 </body>
 </html>

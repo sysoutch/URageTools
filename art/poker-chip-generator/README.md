@@ -114,7 +114,7 @@ For example:
 casino-demo-001
 ```
 
-Enter the seed and generate the chips again to reproduce the same designs.
+Enter the seed with the same settings to get the same designs again.
 
 Changing the seed produces a different collection.
 

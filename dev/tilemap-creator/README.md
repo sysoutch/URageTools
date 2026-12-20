@@ -2,13 +2,9 @@
 
 A powerful browser-based 2D tilemap editor designed for fast level building, layered environment painting, procedural workflows, and game-ready export pipelines.
 
-## Compact Brush Controls
+## Layout
 
-The Brush foldout is designed to remain usable inside the dashboard's narrow tool sidebar. Brush action, source mode, shape, transforms, and selection operations use icon-first controls with accessible labels and hover tooltips; keyboard shortcuts remain available without forcing long text into tiny buttons.
-
-## Compact Brush Controls
-
-The Brush foldout is designed to remain usable inside the dashboard's narrow tool sidebar. Brush action, source mode, shape, transforms, and selection operations use icon-first controls with accessible labels and hover tooltips; keyboard shortcuts remain available without forcing long text into tiny buttons.
+Tilesets and the map size are on the left, the map with its tools in the middle, and layers, brush options and auto walls on the right. The folds remember whether they were open. Below 860 px the map stays on top and the panels follow underneath.
 
 Unity package source for an EditorWindow version now lives in `unity-package/com.urage.tilemap-creator/`.
 
@@ -29,9 +25,9 @@ Features:
 * Multiple active tilesets.
 * Fast tileset switching.
 * Multi-image upload as separate tilesets or one combined tileset.
-* Floating tileset browser.
-* Floating layer manager with layer selection, visibility, erase, reorder, and opacity controls.
-* Floating layer rows are rendered through `js/layerPanel.js`, keeping row controls and action binding out of the main editor script.
+* Tileset browser with zoom, next to the map.
+* Layer list with selection, visibility, erase, delete, reorder, and opacity controls.
+* Layer rows are rendered through `js/layerPanel.js`, keeping row controls and action binding out of the main editor script.
 * Paint source selection is backed by `js/paintOptions.js`, keeping random and ordered tile-pool picking separate from the canvas paint loop.
 * Hover tile previews.
 * Tab and Shift+Tab switching.
@@ -101,8 +97,7 @@ Supports:
 
 Features:
 
-* Visual assignment cards.
-* Connection preview icons.
+* One button per wall position with a connection icon or its tiles.
 * Tile previews.
 * Auto role mapping.
 * Auto role mapping now preserves preview cards when the source brush is a multi-tile or cropped nested selection.
@@ -206,7 +201,7 @@ Features:
 * Shift-drag panning.
 * Mouse-wheel zoom.
 * Viewport fitting.
-* Floating helper panels.
+* Two-finger panning and pinch zoom on touch screens.
 * Responsive dashboard layout.
 * Fast large-map navigation.
 * Isometric projection mode keeps painting, hover previews, selection overlays, and PNG export aligned to the diamond grid.
@@ -219,7 +214,6 @@ A polished browser-based dashboard interface designed for real production workfl
 
 Features:
 
-* Floating helper panels.
 * Collapsible sidebar sections.
 * Remembered UI state.
 * Dashboard media tray support.
@@ -379,7 +373,7 @@ Mirror systems and fast editing tools make the editor ideal for:
 | Rect Outline shape               | 4 or O                                      |
 | Pick tile mode                   | I                                           |
 | Move mode                        | M                                           |
-| Switch active tileset            | Tab / Shift+Tab                             |
+| Switch active tileset            | Tab / Shift+Tab over the map or tileset     |
 | Paint tile                       | Left click or drag                          |
 | Erase tile                       | Erase mode or right click                   |
 | Straight-line paint              | Hold Ctrl while painting                    |
@@ -389,9 +383,9 @@ Mirror systems and fast editing tools make the editor ideal for:
 | Flip selected map area           | Use the Selection buttons                   |
 | Undo                             | Ctrl+Z                                      |
 | Redo                             | Ctrl+Y or Ctrl+Shift+Z                      |
-| Pan view                         | Middle mouse or Shift-drag                  |
-| Zoom view                        | Mouse wheel                                 |
-| Select tile/brush                | Click or drag in the floating tileset panel |
+| Pan view                         | Middle mouse, Shift-drag or two fingers     |
+| Zoom view                        | Mouse wheel or pinch                        |
+| Select tile/brush                | Click, drag or arrow keys in the tileset    |
 | Toggle smart wall brush          | W                                           |
 | Toggle map mirror X              | X                                           |
 | Toggle map mirror Y              | Y                                           |

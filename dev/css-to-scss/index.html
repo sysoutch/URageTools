@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html>
+<html lang="en" data-tool-ui>
 <head>
-
-    <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css?v=2">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css">
 <title>Css To Scss | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/css-to-scss/">
 <meta name="description" content="A professional-grade utility to refactor monolithic CSS into modular SCSS partials with built-in compilation support.">
@@ -19,59 +21,68 @@
 <meta name="twitter:description" content="A professional-grade utility to refactor monolithic CSS into modular SCSS partials with built-in compilation support.">
 <meta name="twitter:image" content="https://urage.net/tools/dev/css-to-scss/thumbnail.png">
 </head>
-<body class="scss-converter" data-dashboard-theme="fire">
+<body data-dashboard-theme="fire">
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>CSS to SCSS</h1>
+        <p>Split a stylesheet into SCSS files and turn repeated colors and sizes into variables.</p>
+      </div>
+    </header>
 
-<header>
-    <h2 style="margin:0; font-size:18px; color: var(--accent);">CSS Architect <span style="color:#fff">Refactor Pro</span></h2>
-    <div>
-        <button onclick="processCSS()">Analyze CSS</button>
-        <button id="dlBtn" style="background:var(--blue); margin-left:10px;" onclick="downloadZip()" disabled>Download ZIP</button>
-    </div>
-</header>
-
-<div class="main">
-    <div class="column" id="input-col">
-        <h3 style="margin-top:0">Raw CSS Input</h3>
-        <textarea id="cssInput" placeholder="Paste CSS here..."></textarea>
-        
-        <div class="build-box">
-            <h3 style="margin-top:0">Options</h3>
-            <div class="toggle-container">
-                <span>Production Minify</span>
-                <input type="checkbox" id="minifyToggle" onchange="generateScript()" checked>
-            </div>
-            <div class="toggle-container">
-                <span>Auto-Var Spacing/Fonts</span>
-                <input type="checkbox" id="autoVarToggle" checked>
-            </div>
-            
-            <h3>Compiler Script</h3>
-            <select id="langSelect" onchange="generateScript()">
-                <option value="npm">NPM / Package.json</option>
-                <option value="bash">Terminal (Sass CLI)</option>
-                <option value="python">Python (libsass)</option>
-            </select>
-            <pre id="scriptOutput" style="font-size:11px; height:60px; flex:none; color:#d1d1d1;"></pre>
+    <div class="scss-work">
+      <section class="scss-col" id="input-col" aria-labelledby="inputTitle">
+        <div class="scss-bar">
+          <h2 id="inputTitle"><label for="cssInput">CSS</label></h2>
+          <label class="btn small" for="cssFile"><input id="cssFile" type="file" class="visually-hidden" accept=".css,text/css"><i class="bi bi-folder2-open" aria-hidden="true"></i>Open file</label>
         </div>
-    </div>
+        <textarea id="cssInput" class="scss-code" spellcheck="false" placeholder="Paste CSS or drop a .css file"></textarea>
+        <div class="scss-foot">
+          <label class="tool-check"><input type="checkbox" id="autoVarToggle" checked> Make variables for sizes too</label>
+          <button id="analyzeBtn" class="primary" type="button" title="Ctrl + Enter">Convert to SCSS</button>
+        </div>
+      </section>
 
-    <div class="column" id="explorer-col" style="overflow-y: auto;">
-        <h3 style="margin-top:0">Detected Variables</h3>
-        <div id="varExplorer"></div>
-        <hr style="border:0; border-top:1px solid #333; margin:15px 0;">
-        <h3>SCSS Modules</h3>
-        <div id="fileExplorer"></div>
-    </div>
+      <section class="scss-col" id="preview-col" aria-labelledby="currentFileName">
+        <div class="scss-bar">
+          <h2 id="currentFileName">SCSS files</h2>
+          <div class="tool-row">
+            <button id="copyBtn" class="small" type="button" aria-label="Copy this file" title="Copy this file" disabled><i class="bi bi-copy" aria-hidden="true"></i><span class="wide-only">Copy</span></button>
+            <button id="dlBtn" class="small" type="button" disabled><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>Download ZIP</button>
+          </div>
+        </div>
+        <div id="fileExplorer" class="scss-files" role="tablist" aria-label="SCSS files" hidden></div>
+        <pre id="filePreview" class="scss-code" tabindex="0" hidden></pre>
+        <div id="emptyPreview" class="tool-empty">
+          <i class="bi bi-filetype-scss" aria-hidden="true"></i>
+          <strong>The SCSS files appear here</strong>
+          <span>Reset, typography, layout and component rules each get their own file, in the order they were written.</span>
+        </div>
+        <p id="status" class="tool-status scss-status" role="status" aria-live="polite"></p>
+      </section>
 
-    <div class="column" id="preview-col">
-        <h3 id="currentFileName">Preview</h3>
-        <pre id="filePreview">/* Awaiting Analysis... */</pre>
+      <aside class="scss-col" id="explorer-col" aria-label="Variables and build command">
+        <div class="scss-bar"><h2>Variables <span id="varCount" class="tool-badge" hidden></span></h2></div>
+        <div id="varExplorer" class="scss-vars"></div>
+        <div class="scss-build">
+          <h2>Build command</h2>
+          <label class="tool-field" for="langSelect"><span>Run with</span>
+            <select id="langSelect">
+              <option value="npm">npm script</option>
+              <option value="bash">Sass in the terminal</option>
+              <option value="python">Python (libsass)</option>
+            </select>
+          </label>
+          <label class="tool-check"><input type="checkbox" id="minifyToggle" checked> Minify the CSS</label>
+          <pre id="scriptOutput" class="tool-code" tabindex="0"></pre>
+          <button id="copyScript" class="small" type="button"><i class="bi bi-copy" aria-hidden="true"></i>Copy command</button>
+        </div>
+      </aside>
     </div>
-</div>
+  </div>
 
-<script src="../../shared/zip-writer.js"></script>
-<script src="script.js?v=2"></script>
+  <script src="../../shared/zip-writer.js"></script>
+  <script src="script.js?v=3"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
 </body>
 </html>

@@ -1,11 +1,11 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-  <script src="../../shared/dashboard-theme.js"></script>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css?v=3">
 <title>Ai Legit Matrix | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/plan/ai-legit-matrix/">
 <meta name="description" content="An editable planning matrix for assessing AI use cases across source ownership, permission, protected-expression copying, transformation, and disclosure.">
@@ -22,60 +22,84 @@
 <meta name="twitter:image" content="https://urage.net/tools/plan/ai-legit-matrix/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire" data-dashboard-scroll-document>
-  <main class="app">
-    <header>
-      <h1>Is Using AI Legit?</h1>
-      <p class="subtitle">
-        A practical matrix for judging AI use cases. Click the circles to cycle between blank, ✓, ✕, and ?. Edit any cell directly. The tool gives a rough verdict based on ownership, rights, transformation, and disclosure. Because apparently ethics needs a UI now.
-      </p>
-    </header>
+    <div class="tool-app alm">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>Is using AI legit?</h1>
+                <p>Answer five questions per use case and get a rough verdict. Click any text to edit it.</p>
+            </div>
+            <div class="tool-actions" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Matrix Controls">
+                <button class="primary" id="addRow" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add use case</button>
+                <button id="copyMarkdown" type="button" aria-label="Copy Markdown" title="Copy the table as Markdown"><i class="bi bi-markdown" aria-hidden="true"></i><span class="wide-only">Copy Markdown</span></button>
+                <button id="exportJson" type="button" aria-label="Export JSON" title="Download the table as JSON"><i class="bi bi-download" aria-hidden="true"></i><span class="wide-only">Export JSON</span></button>
+                <button class="ghost" id="resetRows" type="button" aria-label="Reset examples" title="Bring back the examples"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="alm-wide">Reset examples</span></button>
+                <button class="ghost" id="clearRows" type="button" aria-label="Clear all" title="Remove every use case"><i class="bi bi-trash" aria-hidden="true"></i><span class="alm-wide">Clear all</span></button>
+            </div>
+        </header>
 
-    <div class="toolbar" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Matrix Controls">
-      <button class="primary" id="addRow">+ Add row</button>
-      <button id="resetRows">Reset examples</button>
-      <button id="exportJson">Export JSON</button>
-      <button id="copyMarkdown">Copy Markdown</button>
-      <button class="danger" id="clearRows">Clear all</button>
+        <div class="alm-legend">
+            <ul aria-label="Answers">
+                <li><i class="bi bi-check-lg" aria-hidden="true"></i>Yes</li>
+                <li><i class="bi bi-x-lg" aria-hidden="true"></i>No</li>
+                <li><i class="bi bi-question-lg" aria-hidden="true"></i>Depends</li>
+                <li class="good"><span class="alm-dot"></span>Helps</li>
+                <li class="bad"><span class="alm-dot"></span>Hurts</li>
+            </ul>
+            <div class="alm-status">
+                <p class="tool-status" id="status" role="status">Click an answer to change it.</p>
+                <button class="small" id="undoButton" type="button" hidden><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Undo</button>
+            </div>
+        </div>
+
+        <main class="alm-scroll">
+            <table id="matrix" class="tool-table">
+                <thead>
+                    <tr>
+                        <th scope="col" class="action">AI action</th>
+                        <th scope="col" class="source">Input / source</th>
+                        <th scope="col" class="answer">You made it?</th>
+                        <th scope="col" class="answer">Licensed / permission?</th>
+                        <th scope="col" class="answer">Copies protected expression?</th>
+                        <th scope="col" class="answer">Transformative?</th>
+                        <th scope="col" class="answer">Disclosed?</th>
+                        <th scope="col" class="verdict-col">Verdict</th>
+                        <th scope="col" class="notes">Notes</th>
+                        <th scope="col" class="remove"><span class="visually-hidden">Remove</span></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            <div class="tool-empty" id="emptyState" hidden>
+                <i class="bi bi-ui-checks-grid" aria-hidden="true"></i>
+                <strong>No use cases yet</strong>
+                <span>Add a use case, or bring back the examples with Reset examples.</span>
+            </div>
+
+            <section class="alm-guide" aria-label="Rules of thumb">
+                <div>
+                    <h2>Usually safer</h2>
+                    <p>Your own material, public-domain or openly licensed material, and AI for description, accessibility, summaries or analysis that does not copy protected expression.</p>
+                </div>
+                <div>
+                    <h2>Usually riskier</h2>
+                    <p>Close substitutes for copyrighted or licensed characters, text taken from images you do not own, models or assets rebuilt from someone else’s image, and commercial use without checking the rights.</p>
+                </div>
+                <div>
+                    <h2>Not legal advice</h2>
+                    <p>The verdict adds up your answers. It helps you think; it does not replace a lawyer. Ethics needed a UI, apparently.</p>
+                </div>
+            </section>
+
+            <section class="alm-output" id="outputSection" hidden>
+                <label class="tool-field" for="jsonOut">
+                    <span id="outputTitle">Exported text</span>
+                    <textarea class="tool-code" id="jsonOut" readonly rows="10"></textarea>
+                </label>
+            </section>
+        </main>
     </div>
 
-    <section class="card">
-      <div class="table-wrap">
-        <table id="matrix">
-          <thead>
-            <tr>
-              <th class="wide">AI action</th>
-              <th class="wide">Input / source</th>
-              <th class="small">You made it?</th>
-              <th class="small">Licensed / permission?</th>
-              <th class="small">Copies protected expression?</th>
-              <th class="small">Transformative?</th>
-              <th class="small">Disclosed?</th>
-              <th class="medium">Verdict</th>
-              <th class="wide">Notes</th>
-              <th class="small">Remove</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <div class="legend">
-        <span class="pill"><strong style="color:var(--ok)">✓</strong> usually helps legitimacy</span>
-        <span class="pill"><strong style="color:var(--bad)">✕</strong> usually hurts legitimacy</span>
-        <span class="pill"><strong style="color:var(--maybe)">?</strong> depends on context</span>
-        <span class="pill">Verdicts are guidance, not legal advice. Civilization remains complicated.</span>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h2>Quick read</h2>
-      <div class="note">
-        Generally safer: using your own material, public-domain/openly licensed material, or AI for description, accessibility, summarization, or analysis without copying protected expression. Riskier: generating close substitutes for copyrighted/licensed characters, extracting text from images you do not own, rebuilding models/assets from someone else’s image, or using outputs commercially without checking rights.
-      </div>
-      <textarea id="jsonOut" placeholder="Exported JSON or copied Markdown status appears here. The machines need somewhere to whisper."></textarea>
-    </section>
-  </main>
-
-  <script src="script.js"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
+    <script src="script.js?v=3"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

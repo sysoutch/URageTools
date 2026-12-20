@@ -1,330 +1,295 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
   <meta charset="UTF-8">
   <title>Map Generator - v0.2</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="x-ua-compatible" content="ie=edge">
-
-  <!-- Shared libs -->
-  <link rel="stylesheet" href="../../../shared/libs/fontawesome/css/fontawesome.css">
-  <link rel="stylesheet" href="../../../shared/libs/fontawesome/css/brands.css">
-  <link rel="stylesheet" href="../../../shared/libs/fontawesome/css/solid.css">
-
-  <!-- Local CSS (same directory) -->
-  <link rel="stylesheet" href="css/app/layout.css">
+  <script src="../../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="../style.css">
 </head>
 <body data-dashboard-theme="fire">
-  <div class="app-shell">
-    <aside class="side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Map Generator Controls">
-      <div class="panel-title">
-        <h2>Generator Tools</h2>
-        <span class="sprite-pill"><i class="fas fa-layer-group"></i> Dynamic Sprites</span>
-      </div>
-
-      <div class="mode-tabs">
-        <button id="topdownModeTab" class="mode-tab active" type="button" onclick="setGeneratorMode('topdown')"><i class="fas fa-border-all"></i> Topdown</button>
-        <button id="isometricModeTab" class="mode-tab" type="button" onclick="setGeneratorMode('isometric')"><i class="fas fa-cubes"></i> Isometric</button>
-        <button id="sidescrollerModeTab" class="mode-tab" type="button" onclick="setGeneratorMode('sidescroller')"><i class="fas fa-mountain"></i> Sidescroller</button>
-      </div>
-
-      <div class="sprite-upload-panel">
-        <h5>Default Sprite Size</h5>
-        <div class="field-row three">
-          <input id="defaultSpriteWidth" type="number" min="1" value="64" onchange="setDefaultSpriteSize()" placeholder="Width">
-          <input id="defaultSpriteHeight" type="number" min="1" value="64" onchange="setDefaultSpriteSize()" placeholder="Height">
-          <button class="btn btn-sm btn-secondary" onclick="applyPlatformSpriteSize()">Use Platform</button>
+  <h1 class="visually-hidden">2D map generator</h1>
+  <div class="tool-app">
+    <div class="tool-editor">
+    <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Map Generator Controls">
+      <div class="side-top">
+        <div class="tool-segments" role="group" aria-label="Map type">
+          <button id="topdownModeTab" class="active" type="button" onclick="setGeneratorMode('topdown')"><i class="bi bi-grid-3x3" aria-hidden="true"></i>Topdown</button>
+          <button id="isometricModeTab" type="button" onclick="setGeneratorMode('isometric')"><i class="bi bi-box" aria-hidden="true"></i>Isometric</button>
+          <button id="sidescrollerModeTab" type="button" onclick="setGeneratorMode('sidescroller')"><i class="bi bi-bar-chart-steps" aria-hidden="true"></i>Side view</button>
         </div>
-        <label class="toggle-row">
-          <input id="autoScaleSprites" type="checkbox" checked onchange="setAutoScaleSprites()">
-          Auto scale sprites to default size
-        </label>
-        <div class="field-row seed-row">
-          <input id="generationSeed" type="text" placeholder="Seed (blank = random every run)" onchange="setGenerationSeed()">
-          <button class="btn btn-sm btn-secondary" type="button" onclick="randomizeGenerationSeed()">Randomize</button>
-          <button class="btn btn-sm btn-secondary" type="button" onclick="clearGenerationSeed()">Clear</button>
-        </div>
-        <small class="field-help">Use a seed to reproduce the same layout with the same settings. Leave it blank for a fresh random result every generation.</small>
-        <div class="field-row config-action-row">
-          <button class="btn btn-sm btn-secondary" type="button" onclick="exportGeneratorSetup()">Export Setup</button>
-          <button class="btn btn-sm btn-secondary" type="button" onclick="openGeneratorSetupImport()">Import Setup</button>
-        </div>
-        <input id="importGeneratorSetupInput" type="file" accept="application/json,.json" class="hidden-assets">
       </div>
-
+      <div class="tool-side-scroll">
       <div id="topdownModePanel" class="mode-panel">
-      <div class="sprite-upload-panel">
-        <h5>Map Defaults</h5>
-        <div class="settings-grid">
-          <label>Render Style
-            <select id="topdownRenderStyle" onchange="setTopdownRenderStyle()">
-              <option value="topdown" selected>Flat</option>
-              <option value="threequarter">3/4 RPG depth</option>
-            </select>
-          </label>
-          <label>Tiles X<input id="mapTilesX" type="number" min="1" value="13" onchange="setGeneratorOptions()"></label>
-          <label>Tiles Y<input id="mapTilesY" type="number" min="1" value="7" onchange="setGeneratorOptions()"></label>
-          <label>Start X<input id="mapStartX" type="number" value="128" onchange="setGeneratorOptions()"></label>
-          <label>Start Y<input id="mapStartY" type="number" value="122" onchange="setGeneratorOptions()"></label>
-          <label>End Padding X<input id="mapEndX" type="number" min="0" value="96" onchange="setGeneratorOptions()"></label>
-          <label>End Padding Y<input id="mapEndY" type="number" min="0" value="96" onchange="setGeneratorOptions()"></label>
-            <label>Direction
-              <select id="mapDirection" onchange="setGeneratorOptions()">
-                <option value="row-right-down" selected>Rows: left → right, top → bottom</option>
-                <option value="row-left-down" >Rows: right → left, top → bottom</option>
-                <option value="row-right-up" >Rows: left → right, bottom → top</option>
-                <option value="row-left-up" >Rows: right → left, bottom → top</option>
-                <option value="column-down-right" >Columns: top → bottom, left → right</option>
-                <option value="column-up-right" >Columns: bottom → top, left → right</option>
-                <option value="column-down-left" >Columns: top → bottom, right → left</option>
-                <option value="column-up-left" >Columns: bottom → top, right → left</option>
-              </select>
-            </label>
-          <label>Canvas Scale<input id="canvasScale" type="number" min="0.1" max="4" step="0.1" value="0.5" onchange="setGeneratorOptions()"></label>
-          <label>JPEG Quality<input id="exportQuality" type="number" min="1" max="100" value="65" onchange="setGeneratorOptions()"></label>
-        </div>
-        <div class="field-row">
-          <label class="toggle-row"><input id="placePlayers" type="checkbox" checked onchange="setGeneratorOptions()"> Place players</label>
-          <span class="mini-value">Count</span>
-          <input id="topdownPlayerCount" type="number" min="0" value="1" onchange="setGeneratorOptions()">
-        </div>
-        <div class="field-row"><input id="backgroundFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="replaceBackgroundFromDisk(this.files[0], 'topdown')"><span class="mini-value">BG</span></div>
-
-        <div id="threeQuarterModePanel" class="integrated-depth-options" hidden>
-          <div class="settings-divider">3/4 Depth Options</div>
-          <div class="settings-grid">
-            <label>Edge Height<input id="threeQuarterEdgeHeight" type="number" min="0" value="22" onchange="window.ThreeQuarterMapGenerator && window.ThreeQuarterMapGenerator.setOptions()"></label>
-            <label>Edge Depth<input id="threeQuarterEdgeDepth" type="number" min="0" value="16" onchange="window.ThreeQuarterMapGenerator && window.ThreeQuarterMapGenerator.setOptions()"></label>
+        <details class="tool-section" data-sidebar-section="topdown-map" open>
+          <summary>Map</summary>
+          <div class="tool-fields">
+          <div class="tool-grid">
+            <label class="tool-field"><span>Tiles across</span><input id="mapTilesX" type="number" min="1" value="13" onchange="setGeneratorOptions()"></label>
+            <label class="tool-field"><span>Tiles down</span><input id="mapTilesY" type="number" min="1" value="7" onchange="setGeneratorOptions()"></label>
           </div>
-          <div class="field-row">
-            <label class="toggle-row"><input id="threeQuarterPlacePlayers" type="checkbox" checked onchange="window.ThreeQuarterMapGenerator && window.ThreeQuarterMapGenerator.setOptions()"> Place players on the first raised tile</label>
-            <span class="mini-value">Count</span>
-            <input id="threeQuarterPlayerCount" type="number" min="0" value="1" onchange="window.ThreeQuarterMapGenerator && window.ThreeQuarterMapGenerator.setOptions()">
+          <label class="tool-field"><span>Look</span><select id="topdownRenderStyle" onchange="setTopdownRenderStyle()"><option value="topdown" selected>Flat</option><option value="threequarter">3/4 view with raised edges</option></select></label>
+          <div id="threeQuarterModePanel" class="tool-fields" hidden>
+            <div class="tool-grid">
+            <label class="tool-field"><span>Edge height</span><input id="threeQuarterEdgeHeight" type="number" min="0" value="22" onchange="window.ThreeQuarterMapGenerator && window.ThreeQuarterMapGenerator.setOptions()"></label>
+            <label class="tool-field"><span>Edge depth</span><input id="threeQuarterEdgeDepth" type="number" min="0" value="16" onchange="window.ThreeQuarterMapGenerator && window.ThreeQuarterMapGenerator.setOptions()"></label>
           </div>
-          <label class="toggle-row"><input id="threeQuarterFrameEdges" type="checkbox" checked onchange="window.ThreeQuarterMapGenerator && window.ThreeQuarterMapGenerator.setOptions()"> Force framed outer arena edges</label>
-          <div class="field-row"><input id="threeQuarterBackgroundFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="replaceBackgroundFromDisk(this.files[0], 'threequarter')"><span class="mini-value">3/4 BG</span></div>
-          <small class="field-help">These options only appear for the 3/4 render style. Shared map size, start/end padding, direction, JPEG quality, and mirror settings stay in the normal controls above.</small>
-        </div>
-      </div>
-
-      <div class="sprite-upload-panel">
-        <h5>Mirror Options</h5>
-        <div class="settings-grid">
-          <label>Mirror Pattern
-            <select id="mirrorPattern" onchange="setMirrorOptions()">
-              <option value="xy" selected>Both axes / old default</option>
-              <option value="x">Horizontal only</option>
-              <option value="y">Vertical only</option>
-              <option value="none">No mirroring</option>
-              <option value="diagonal-main">Diagonal TL ↔ BR</option>
-              <option value="diagonal-anti">Diagonal TR ↔ BL</option>
-              <option value="diagonal-both">Both diagonals</option>
-              <option value="all">Axes + both diagonals</option>
-            </select>
-          </label>
-          <label>Horizontal Mirrors<input id="mirrorRepeatX" type="number" min="0" max="12" value="1" onchange="setMirrorOptions()"></label>
-          <label>Vertical Mirrors<input id="mirrorRepeatY" type="number" min="0" max="12" value="1" onchange="setMirrorOptions()"></label>
-          <label>Output Size<input id="mirrorShapePreview" type="text" value="26 x 13" readonly></label>
-        </div>
-        <label class="toggle-row"><input id="mirrorCenterRowOnce" type="checkbox" checked onchange="setMirrorOptions()"> Share center row once</label>
-        <label class="toggle-row"><input id="mirrorCenterColOnce" type="checkbox" onchange="setMirrorOptions()"> Share center column once</label>
-        <small class="field-help">Defaults match the old generator. Increase mirror counts for repeated mirrored blocks. Diagonal modes mirror TL ↔ BR, TR ↔ BL, or both.</small>
-      </div>
+            <label class="tool-check"><input id="threeQuarterFrameEdges" type="checkbox" checked onchange="window.ThreeQuarterMapGenerator && window.ThreeQuarterMapGenerator.setOptions()"> Close the outer edge with tiles</label>
+            <div class="count-row"><label class="tool-check"><input id="threeQuarterPlacePlayers" type="checkbox" checked onchange="window.ThreeQuarterMapGenerator && window.ThreeQuarterMapGenerator.setOptions()"> Place players</label><input id="threeQuarterPlayerCount" type="number" min="0" value="1" aria-label="Number of players" title="Number of players" onchange="window.ThreeQuarterMapGenerator && window.ThreeQuarterMapGenerator.setOptions()"></div>
+            <div class="tool-field"><span>Background for the 3/4 view</span><div class="file-row">
+            <label class="tool-drop compact" for="threeQuarterBackgroundFile"><input id="threeQuarterBackgroundFile" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="replaceBackgroundFromDisk(this.files[0], 'threequarter')"><i class="bi bi-image" aria-hidden="true"></i><strong>Choose an image</strong></label>
+            <button class="icon" type="button" data-clear-background="threequarter" aria-label="Remove the background image" title="Remove the background image" hidden><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+          </div></div>
+          </div>
+          <div data-flat-only><div class="count-row"><label class="tool-check"><input id="placePlayers" type="checkbox" checked onchange="setGeneratorOptions()"> Place players</label><input id="topdownPlayerCount" type="number" min="0" value="1" aria-label="Number of players" title="Number of players" onchange="setGeneratorOptions()"></div></div>
+          </div>
+        </details>
+        <details class="tool-section" data-sidebar-section="topdown-mirror" open>
+          <summary>Mirroring</summary>
+          <div class="tool-fields">
+          <label class="tool-field"><span>Pattern</span><select id="mirrorPattern" onchange="setMirrorOptions()"><option value="none">No mirroring</option><option value="x">Left and right</option><option value="y">Top and bottom</option><option value="xy" selected>Both axes</option><option value="diagonal-main">Diagonal: top left to bottom right</option><option value="diagonal-anti">Diagonal: top right to bottom left</option><option value="diagonal-both">Both diagonals</option><option value="all">Axes and both diagonals</option></select></label>
+          <div class="tool-grid">
+            <label class="tool-field"><span>Copies sideways</span><input id="mirrorRepeatX" type="number" min="0" max="12" value="1" onchange="setMirrorOptions()"></label>
+            <label class="tool-field"><span>Copies down</span><input id="mirrorRepeatY" type="number" min="0" max="12" value="1" onchange="setMirrorOptions()"></label>
+          </div>
+          <div><label class="tool-check"><input id="mirrorCenterRowOnce" type="checkbox" checked onchange="setMirrorOptions()"> Draw the middle row only once</label><label class="tool-check"><input id="mirrorCenterColOnce" type="checkbox" onchange="setMirrorOptions()"> Draw the middle column only once</label></div>
+          <label class="tool-field"><span>Finished map, in tiles</span><input id="mirrorShapePreview" type="text" value="26 x 13" readonly></label>
+          </div>
+        </details>
+        <details class="tool-section" data-sidebar-section="topdown-space">
+          <summary>Margins and draw order</summary>
+          <div class="tool-fields">
+          <div class="tool-grid">
+            <label class="tool-field"><span>Left margin</span><input id="mapStartX" type="number" value="128" onchange="setGeneratorOptions()"></label>
+            <label class="tool-field"><span>Top margin</span><input id="mapStartY" type="number" value="122" onchange="setGeneratorOptions()"></label>
+            <label class="tool-field"><span>Right margin</span><input id="mapEndX" type="number" min="0" value="96" onchange="setGeneratorOptions()"></label>
+            <label class="tool-field"><span>Bottom margin</span><input id="mapEndY" type="number" min="0" value="96" onchange="setGeneratorOptions()"></label>
+          </div>
+          <label class="tool-field"><span>Draw order</span><select id="mapDirection" onchange="setGeneratorOptions()"><option value="row-right-down" selected>Rows: left to right, top to bottom</option><option value="row-left-down">Rows: right to left, top to bottom</option><option value="row-right-up">Rows: left to right, bottom to top</option><option value="row-left-up">Rows: right to left, bottom to top</option><option value="column-down-right">Columns: top to bottom, left to right</option><option value="column-up-right">Columns: bottom to top, left to right</option><option value="column-down-left">Columns: top to bottom, right to left</option><option value="column-up-left">Columns: bottom to top, right to left</option></select></label>
+          </div>
+        </details>
+        <details class="tool-section" data-sidebar-section="topdown-image">
+          <summary>Background and image</summary>
+          <div class="tool-fields">
+          <div class="tool-field"><span>Background</span><div class="file-row">
+            <label class="tool-drop compact" for="backgroundFile"><input id="backgroundFile" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="replaceBackgroundFromDisk(this.files[0], 'topdown')"><i class="bi bi-image" aria-hidden="true"></i><strong>Choose an image</strong></label>
+            <button class="icon" type="button" data-clear-background="topdown" aria-label="Remove the background image" title="Remove the background image" hidden><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+          </div></div>
+          <div class="tool-grid">
+            <label class="tool-field"><span>Image scale</span><input id="canvasScale" type="number" min="0.1" max="4" step="0.1" value="0.5" onchange="setGeneratorOptions()"></label>
+            <label class="tool-field"><span>JPEG quality, %</span><input id="exportQuality" type="number" min="1" max="100" value="65" onchange="setGeneratorOptions()"></label>
+          </div>
+          </div>
+        </details>
       </div>
 
       <div id="isometricModePanel" class="mode-panel" hidden>
-        <div class="sprite-upload-panel">
-          <h5>Map Defaults</h5>
-          <div class="settings-grid">
-            <label>Tiles X<input id="isoTilesX" type="number" min="1" value="14" onchange="setIsometricOptions()"></label>
-            <label>Tiles Y<input id="isoTilesY" type="number" min="1" value="10" onchange="setIsometricOptions()"></label>
-            <label>Start X<input id="isoStartX" type="number" value="0" onchange="setIsometricOptions()"></label>
-            <label>Start Y<input id="isoStartY" type="number" value="0" onchange="setIsometricOptions()"></label>
-            <label>End Padding X<input id="isoEndX" type="number" min="0" value="96" onchange="setIsometricOptions()"></label>
-            <label>End Padding Y<input id="isoEndY" type="number" min="0" value="96" onchange="setIsometricOptions()"></label>
-            <label>Direction
-              <select id="isoDirection" onchange="setIsometricOptions()">
-                <option value="row-right-down" selected>Rows: left → right, top → bottom</option>
-                <option value="row-left-down" >Rows: right → left, top → bottom</option>
-                <option value="row-right-up" >Rows: left → right, bottom → top</option>
-                <option value="row-left-up" >Rows: right → left, bottom → top</option>
-                <option value="column-down-right" >Columns: top → bottom, left → right</option>
-                <option value="column-up-right" >Columns: bottom → top, left → right</option>
-                <option value="column-down-left" >Columns: top → bottom, right → left</option>
-                <option value="column-up-left" >Columns: bottom → top, right → left</option>
-              </select>
-            </label>
-            <label>Tile Width<input id="isoTileWidth" type="number" min="16" value="96" onchange="setIsometricOptions()"></label>
-            <label>Tile Height<input id="isoTileHeight" type="number" min="8" value="48" onchange="setIsometricOptions()"></label>
-            <label>Block Height<input id="isoBlockHeight" type="number" min="0" value="34" onchange="setIsometricOptions()"></label>
-            <label>JPEG Quality<input id="isoExportQuality" type="number" min="1" max="100" value="70" onchange="setIsometricOptions()"></label>
+        <details class="tool-section" data-sidebar-section="iso-map" open>
+          <summary>Map</summary>
+          <div class="tool-fields">
+          <div class="tool-grid">
+            <label class="tool-field"><span>Tiles across</span><input id="isoTilesX" type="number" min="1" value="14" onchange="setIsometricOptions()"></label>
+            <label class="tool-field"><span>Tiles down</span><input id="isoTilesY" type="number" min="1" value="10" onchange="setIsometricOptions()"></label>
           </div>
-          <div class="field-row">
-            <label class="toggle-row"><input id="isoPlacePlayers" type="checkbox" checked onchange="setIsometricOptions()"> Place players near the center</label>
-            <span class="mini-value">Count</span>
-            <input id="isoPlayerCount" type="number" min="0" value="1" onchange="setIsometricOptions()">
+          <div class="tool-grid">
+            <label class="tool-field"><span>Tile width</span><input id="isoTileWidth" type="number" min="16" value="96" onchange="setIsometricOptions()"></label>
+            <label class="tool-field"><span>Tile height</span><input id="isoTileHeight" type="number" min="8" value="48" onchange="setIsometricOptions()"></label>
+            <label class="tool-field"><span>Block height</span><input id="isoBlockHeight" type="number" min="0" value="34" onchange="setIsometricOptions()"></label>
           </div>
-          <label class="toggle-row"><input id="isoRaisedEdges" type="checkbox" checked onchange="setIsometricOptions()"> Raise outside edges like a floating arena</label>
-          <div class="field-row"><input id="isoBackgroundFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="replaceBackgroundFromDisk(this.files[0], 'isometric')"><span class="mini-value">BG</span></div>
-          <small class="field-help">Isometric maps are the angled 2.5D style: diamond tile tops with visible side faces. Existing item sprites can still appear on the generated tile tops.</small>
-        </div>
-
-        <div class="sprite-upload-panel">
-          <h5>Mirror Options</h5>
-          <div class="settings-grid">
-            <label>Mirror Pattern
-              <select id="isoMirrorPattern" onchange="setIsometricOptions()">
-                <option value="none">None</option>
-                <option value="x">Horizontal</option>
-                <option value="y">Vertical</option>
-                <option value="xy">Horizontal + Vertical</option>
-                <option value="diagonal-main">Diagonal TL ↔ BR</option>
-                <option value="diagonal-anti">Diagonal TR ↔ BL</option>
-                <option value="diagonal-both">Both Diagonals</option>
-                <option value="all">All Mirrors</option>
-              </select>
-            </label>
-            <label>Horizontal Mirrors<input id="isoMirrorRepeatX" type="number" min="0" max="12" value="0" onchange="setIsometricOptions()"></label>
-            <label>Vertical Mirrors<input id="isoMirrorRepeatY" type="number" min="0" max="12" value="0" onchange="setIsometricOptions()"></label>
-            <label>Output Size<input id="isoMirrorShapePreview" type="text" value="14 x 10" readonly></label>
+          <label class="tool-check"><input id="isoRaisedEdges" type="checkbox" checked onchange="setIsometricOptions()"> Raise the outside edge</label>
+          <div class="count-row"><label class="tool-check"><input id="isoPlacePlayers" type="checkbox" checked onchange="setIsometricOptions()"> Place players in the middle</label><input id="isoPlayerCount" type="number" min="0" value="1" aria-label="Number of players" title="Number of players" onchange="setIsometricOptions()"></div>
           </div>
-          <label class="toggle-row"><input id="isoMirrorCenterRowOnce" type="checkbox" onchange="setIsometricOptions()"> Share center row once</label>
-          <label class="toggle-row"><input id="isoMirrorCenterColOnce" type="checkbox" onchange="setIsometricOptions()"> Share center column once</label>
-        </div>
+        </details>
+        <details class="tool-section" data-sidebar-section="iso-mirror" open>
+          <summary>Mirroring</summary>
+          <div class="tool-fields">
+          <label class="tool-field"><span>Pattern</span><select id="isoMirrorPattern" onchange="setIsometricOptions()"><option value="none" selected>No mirroring</option><option value="x">Left and right</option><option value="y">Top and bottom</option><option value="xy">Both axes</option><option value="diagonal-main">Diagonal: top left to bottom right</option><option value="diagonal-anti">Diagonal: top right to bottom left</option><option value="diagonal-both">Both diagonals</option><option value="all">Axes and both diagonals</option></select></label>
+          <div class="tool-grid">
+            <label class="tool-field"><span>Copies sideways</span><input id="isoMirrorRepeatX" type="number" min="0" max="12" value="0" onchange="setIsometricOptions()"></label>
+            <label class="tool-field"><span>Copies down</span><input id="isoMirrorRepeatY" type="number" min="0" max="12" value="0" onchange="setIsometricOptions()"></label>
+          </div>
+          <div><label class="tool-check"><input id="isoMirrorCenterRowOnce" type="checkbox" onchange="setIsometricOptions()"> Draw the middle row only once</label><label class="tool-check"><input id="isoMirrorCenterColOnce" type="checkbox" onchange="setIsometricOptions()"> Draw the middle column only once</label></div>
+          <label class="tool-field"><span>Finished map, in tiles</span><input id="isoMirrorShapePreview" type="text" value="14 x 10" readonly></label>
+          </div>
+        </details>
+        <details class="tool-section" data-sidebar-section="iso-space">
+          <summary>Margins and draw order</summary>
+          <div class="tool-fields">
+          <div class="tool-grid">
+            <label class="tool-field"><span>Left margin</span><input id="isoStartX" type="number" value="0" onchange="setIsometricOptions()"></label>
+            <label class="tool-field"><span>Top margin</span><input id="isoStartY" type="number" value="0" onchange="setIsometricOptions()"></label>
+            <label class="tool-field"><span>Right margin</span><input id="isoEndX" type="number" min="0" value="96" onchange="setIsometricOptions()"></label>
+            <label class="tool-field"><span>Bottom margin</span><input id="isoEndY" type="number" min="0" value="96" onchange="setIsometricOptions()"></label>
+          </div>
+          <label class="tool-field"><span>Draw order</span><select id="isoDirection" onchange="setIsometricOptions()"><option value="row-right-down" selected>Rows: left to right, top to bottom</option><option value="row-left-down">Rows: right to left, top to bottom</option><option value="row-right-up">Rows: left to right, bottom to top</option><option value="row-left-up">Rows: right to left, bottom to top</option><option value="column-down-right">Columns: top to bottom, left to right</option><option value="column-up-right">Columns: bottom to top, left to right</option><option value="column-down-left">Columns: top to bottom, right to left</option><option value="column-up-left">Columns: bottom to top, right to left</option></select></label>
+          <p class="tool-hint">A left or top margin of 0 centers the map.</p>
+          </div>
+        </details>
+        <details class="tool-section" data-sidebar-section="iso-image">
+          <summary>Background and image</summary>
+          <div class="tool-fields">
+          <div class="tool-field"><span>Background</span><div class="file-row">
+            <label class="tool-drop compact" for="isoBackgroundFile"><input id="isoBackgroundFile" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="replaceBackgroundFromDisk(this.files[0], 'isometric')"><i class="bi bi-image" aria-hidden="true"></i><strong>Choose an image</strong></label>
+            <button class="icon" type="button" data-clear-background="isometric" aria-label="Remove the background image" title="Remove the background image" hidden><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+          </div></div>
+          <label class="tool-field"><span>JPEG quality, %</span><input id="isoExportQuality" type="number" min="1" max="100" value="70" onchange="setIsometricOptions()"></label>
+          </div>
+        </details>
       </div>
 
       <div id="sidescrollerModePanel" class="mode-panel" hidden>
-        <div class="sprite-upload-panel">
-          <h5>Map Defaults</h5>
-          <div class="settings-grid">
-            <label>Tiles X<input id="sideTilesX" type="number" min="1" value="26" onchange="setSidescrollerOptions()"></label>
-            <label>Tiles Y<input id="sideTilesY" type="number" min="1" value="13" onchange="setSidescrollerOptions()"></label>
-            <label>Start X<input id="sideStartX" type="number" value="64" onchange="setSidescrollerOptions()"></label>
-            <label>Start Y<input id="sideStartY" type="number" value="64" onchange="setSidescrollerOptions()"></label>
-            <label>End Padding X<input id="sideEndX" type="number" min="0" value="96" onchange="setSidescrollerOptions()"></label>
-            <label>End Padding Y<input id="sideEndY" type="number" min="0" value="64" onchange="setSidescrollerOptions()"></label>
-            <label>Direction
-              <select id="sideDirection" onchange="setSidescrollerOptions()">
-                <option value="row-right-down" >Rows: left → right, top → bottom</option>
-                <option value="row-left-down" >Rows: right → left, top → bottom</option>
-                <option value="row-right-up" >Rows: left → right, bottom → top</option>
-                <option value="row-left-up" >Rows: right → left, bottom → top</option>
-                <option value="column-down-right" >Columns: top → bottom, left → right</option>
-                <option value="column-up-right" selected>Columns: bottom → top, left → right</option>
-                <option value="column-down-left" >Columns: top → bottom, right → left</option>
-                <option value="column-up-left" >Columns: bottom → top, right → left</option>
-              </select>
-            </label>
-            <label>Ground Row<input id="sideGroundRow" type="number" min="0" value="4" onchange="setSidescrollerOptions()"></label>
-            <label>Terrain Variation<input id="sideTerrainVariation" type="number" min="0" max="12" value="3" onchange="setSidescrollerOptions()"></label>
-            <label>Floating Platforms<input id="sideFloatingPlatforms" type="number" min="0" max="100" value="8" onchange="setSidescrollerOptions()"></label>
-            <label>Platform Min Width<input id="sidePlatformMinWidth" type="number" min="1" value="2" onchange="setSidescrollerOptions()"></label>
-            <label>Platform Max Width<input id="sidePlatformMaxWidth" type="number" min="1" value="5" onchange="setSidescrollerOptions()"></label>
-            <label>JPEG Quality<input id="sideExportQuality" type="number" min="1" max="100" value="65" onchange="setSidescrollerOptions()"></label>
+        <details class="tool-section" data-sidebar-section="side-map" open>
+          <summary>Map</summary>
+          <div class="tool-fields">
+          <div class="tool-grid">
+            <label class="tool-field"><span>Tiles across</span><input id="sideTilesX" type="number" min="1" value="26" onchange="setSidescrollerOptions()"></label>
+            <label class="tool-field"><span>Tiles up</span><input id="sideTilesY" type="number" min="1" value="13" onchange="setSidescrollerOptions()"></label>
+            <label class="tool-field"><span>Ground height</span><input id="sideGroundRow" type="number" min="0" value="4" onchange="setSidescrollerOptions()"></label>
+            <label class="tool-field"><span>Hills</span><input id="sideTerrainVariation" type="number" min="0" max="12" value="3" onchange="setSidescrollerOptions()"></label>
           </div>
-          <label class="toggle-row"><input id="sideFillGround" type="checkbox" checked onchange="setSidescrollerOptions()"> Fill terrain below surface</label>
-          <div class="field-row">
-            <label class="toggle-row"><input id="sidePlacePlayers" type="checkbox" checked onchange="setSidescrollerOptions()"> Place players on safe platforms</label>
-            <span class="mini-value">Count</span>
-            <input id="sidePlayerCount" type="number" min="0" value="1" onchange="setSidescrollerOptions()">
+          <div class="tool-grid">
+            <label class="tool-field"><span>Platforms</span><input id="sideFloatingPlatforms" type="number" min="0" max="100" value="8" onchange="setSidescrollerOptions()"></label>
+            <label class="tool-field"><span>Shortest</span><input id="sidePlatformMinWidth" type="number" min="1" value="2" onchange="setSidescrollerOptions()"></label>
+            <label class="tool-field"><span>Longest</span><input id="sidePlatformMaxWidth" type="number" min="1" value="5" onchange="setSidescrollerOptions()"></label>
           </div>
-          <label class="toggle-row"><input id="sideRequireEmptyAbove" type="checkbox" checked onchange="setSidescrollerOptions()"> Place sprites above blocks only when there is empty space</label>
-          <div class="field-row"><input id="sideBackgroundFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="replaceBackgroundFromDisk(this.files[0], 'sidescroller')"><span class="mini-value">BG</span></div>
-          <small class="field-help">Sidescroller mode uses the same sprite types, upload system, scaling, placement rules, and item chance settings, but generates terrain from left to right instead of mirrored quadrants.</small>
-        </div>
-
-        <div class="sprite-upload-panel">
-          <h5>Mirror Options</h5>
-          <div class="settings-grid">
-            <label>Mirror Pattern
-              <select id="sideMirrorPattern" onchange="setSidescrollerOptions()">
-                <option value="none" selected>No mirroring</option>
-                <option value="x">Horizontal / Y-axis</option>
-                <option value="y">Vertical / X-axis</option>
-                <option value="xy">Both axes</option>
-                <option value="diagonal-main">Diagonal TL ↔ BR</option>
-                <option value="diagonal-anti">Diagonal TR ↔ BL</option>
-                <option value="diagonal-both">Both diagonals</option>
-                <option value="all">Axes + both diagonals</option>
-              </select>
-            </label>
-            <label>Horizontal Mirrors<input id="sideMirrorRepeatX" type="number" min="0" max="12" value="0" onchange="setSidescrollerOptions()"></label>
-            <label>Vertical Mirrors<input id="sideMirrorRepeatY" type="number" min="0" max="12" value="0" onchange="setSidescrollerOptions()"></label>
-            <label>Output Size<input id="sideMirrorShapePreview" type="text" value="26 x 13" readonly></label>
+          <div><label class="tool-check"><input id="sideFillGround" type="checkbox" checked onchange="setSidescrollerOptions()"> Fill the ground below the surface</label><label class="tool-check"><input id="sideRequireEmptyAbove" type="checkbox" checked onchange="setSidescrollerOptions()"> Only place sprites where there is room above</label><div class="count-row"><label class="tool-check"><input id="sidePlacePlayers" type="checkbox" checked onchange="setSidescrollerOptions()"> Place players on safe ground</label><input id="sidePlayerCount" type="number" min="0" value="1" aria-label="Number of players" title="Number of players" onchange="setSidescrollerOptions()"></div></div>
           </div>
-          <label class="toggle-row"><input id="sideMirrorCenterRowOnce" type="checkbox" onchange="setSidescrollerOptions()"> Share center row once</label>
-          <label class="toggle-row"><input id="sideMirrorCenterColOnce" type="checkbox" onchange="setSidescrollerOptions()"> Share center column once</label>
-          <small class="field-help">Use repeats to mirror the generated sidescroller chunk multiple times. Keep "No mirroring" for a normal left-to-right level.</small>
-        </div>
+        </details>
+        <details class="tool-section" data-sidebar-section="side-mirror" open>
+          <summary>Mirroring</summary>
+          <div class="tool-fields">
+          <label class="tool-field"><span>Pattern</span><select id="sideMirrorPattern" onchange="setSidescrollerOptions()"><option value="none" selected>No mirroring</option><option value="x">Left and right</option><option value="y">Top and bottom</option><option value="xy">Both axes</option><option value="diagonal-main">Diagonal: top left to bottom right</option><option value="diagonal-anti">Diagonal: top right to bottom left</option><option value="diagonal-both">Both diagonals</option><option value="all">Axes and both diagonals</option></select></label>
+          <div class="tool-grid">
+            <label class="tool-field"><span>Copies sideways</span><input id="sideMirrorRepeatX" type="number" min="0" max="12" value="0" onchange="setSidescrollerOptions()"></label>
+            <label class="tool-field"><span>Copies down</span><input id="sideMirrorRepeatY" type="number" min="0" max="12" value="0" onchange="setSidescrollerOptions()"></label>
+          </div>
+          <div><label class="tool-check"><input id="sideMirrorCenterRowOnce" type="checkbox" onchange="setSidescrollerOptions()"> Draw the middle row only once</label><label class="tool-check"><input id="sideMirrorCenterColOnce" type="checkbox" onchange="setSidescrollerOptions()"> Draw the middle column only once</label></div>
+          <label class="tool-field"><span>Finished map, in tiles</span><input id="sideMirrorShapePreview" type="text" value="26 x 13" readonly></label>
+          </div>
+        </details>
+        <details class="tool-section" data-sidebar-section="side-space">
+          <summary>Margins and draw order</summary>
+          <div class="tool-fields">
+          <div class="tool-grid">
+            <label class="tool-field"><span>Left margin</span><input id="sideStartX" type="number" value="96" onchange="setSidescrollerOptions()"></label>
+            <label class="tool-field"><span>Top margin</span><input id="sideStartY" type="number" value="64" onchange="setSidescrollerOptions()"></label>
+            <label class="tool-field"><span>Right margin</span><input id="sideEndX" type="number" min="0" value="96" onchange="setSidescrollerOptions()"></label>
+            <label class="tool-field"><span>Bottom margin</span><input id="sideEndY" type="number" min="0" value="64" onchange="setSidescrollerOptions()"></label>
+          </div>
+          <label class="tool-field"><span>Draw order</span><select id="sideDirection" onchange="setSidescrollerOptions()"><option value="row-right-down">Rows: left to right, top to bottom</option><option value="row-left-down">Rows: right to left, top to bottom</option><option value="row-right-up">Rows: left to right, bottom to top</option><option value="row-left-up">Rows: right to left, bottom to top</option><option value="column-down-right">Columns: top to bottom, left to right</option><option value="column-up-right" selected>Columns: bottom to top, left to right</option><option value="column-down-left">Columns: top to bottom, right to left</option><option value="column-up-left">Columns: bottom to top, right to left</option></select></label>
+          </div>
+        </details>
+        <details class="tool-section" data-sidebar-section="side-image">
+          <summary>Background and image</summary>
+          <div class="tool-fields">
+          <div class="tool-field"><span>Background</span><div class="file-row">
+            <label class="tool-drop compact" for="sideBackgroundFile"><input id="sideBackgroundFile" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="replaceBackgroundFromDisk(this.files[0], 'sidescroller')"><i class="bi bi-image" aria-hidden="true"></i><strong>Choose an image</strong></label>
+            <button class="icon" type="button" data-clear-background="sidescroller" aria-label="Remove the background image" title="Remove the background image" hidden><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+          </div></div>
+          <label class="tool-field"><span>JPEG quality, %</span><input id="sideExportQuality" type="number" min="1" max="100" value="65" onchange="setSidescrollerOptions()"></label>
+          </div>
+        </details>
       </div>
 
-      <div class="sprite-upload-panel add-sprite-panel">
-        <h5>Add Sprite</h5>
-        <div class="add-sprite-row">
-          <input id="newSpriteName" type="text" placeholder="Name, e.g. Coin">
-          <input id="newSpriteFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
-          <button class="btn btn-sm btn-primary" onclick="addSpriteTypeFromDisk()">Add</button>
-        </div>
-        <small class="field-help">New sprites appear as their own card below. Replacement is now inside each sprite card.</small>
-      </div>
+        <details class="tool-section" data-sidebar-section="sprites" open>
+          <summary>Sprites</summary>
+          <div class="tool-fields">
+          <div id="spriteSettingsList" class="sprite-list"></div>
+          </div>
+        </details>
 
-      <div id="spriteSettingsList"></div>
+        <details class="tool-section" data-sidebar-section="sprite-add" open>
+          <summary>Add a sprite</summary>
+          <div class="tool-fields">
+          <label class="tool-field"><span>Name</span><input id="newSpriteName" type="text" placeholder="Coin"></label>
+          <label class="tool-drop compact" for="newSpriteFile"><input id="newSpriteFile" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><i class="bi bi-image" aria-hidden="true"></i><strong>Choose an image</strong></label>
+          <button type="button" onclick="addSpriteTypeFromDisk()"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add sprite</button>
+          <p class="tool-status" id="spriteStatus" role="status" hidden></p>
+          </div>
+        </details>
+
+        <details class="tool-section" data-sidebar-section="sprite-size" open>
+          <summary>Sprite size</summary>
+          <div class="tool-fields">
+          <div class="tool-grid">
+            <label class="tool-field"><span>Width, px</span><input id="defaultSpriteWidth" type="number" min="1" value="64" onchange="setDefaultSpriteSize()"></label>
+            <label class="tool-field"><span>Height, px</span><input id="defaultSpriteHeight" type="number" min="1" value="64" onchange="setDefaultSpriteSize()"></label>
+          </div>
+          <label class="tool-check"><input id="autoScaleSprites" type="checkbox" checked onchange="setAutoScaleSprites()"> Scale every sprite to this size</label>
+          <button type="button" onclick="applyPlatformSpriteSize()">Use the size of the platform image</button>
+          </div>
+        </details>
+
+        <details class="tool-section" data-sidebar-section="setup">
+          <summary>Save or load settings</summary>
+          <div class="tool-fields">
+          <p class="tool-hint">A setup file holds every option, sprite and background of this page.</p>
+          <div class="tool-row fill"><button type="button" onclick="exportGeneratorSetup()"><i class="bi bi-download" aria-hidden="true"></i>Save setup</button><button type="button" onclick="openGeneratorSetupImport()"><i class="bi bi-folder2-open" aria-hidden="true"></i>Load setup</button></div>
+          <input id="importGeneratorSetupInput" type="file" accept="application/json,.json" aria-label="Setup file" hidden>
+          <p class="tool-status" id="setupStatus" role="status" hidden></p>
+          </div>
+        </details>
+      </div>
+      <div class="tool-side-foot">
+        <div class="seed-row">
+          <label class="tool-field"><span>Seed</span><input id="generationSeed" type="text" placeholder="New map every time" title="With a seed you always get the same map. Leave it empty for a new one each time." onchange="setGenerationSeed()"></label>
+          <button class="icon" type="button" onclick="randomizeGenerationSeed()" aria-label="Pick a random seed" title="Pick a random seed"><i class="bi bi-dice-5" aria-hidden="true"></i></button>
+          <button class="icon" type="button" onclick="clearGenerationSeed()" aria-label="Clear the seed" title="Clear the seed"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        <div class="generate-row" id="generateMap">
+          <button type="button" class="primary" onclick="generateMap()"><i class="bi bi-magic" aria-hidden="true"></i>Generate map</button>
+          <button type="button" class="icon" onclick="startAutoGenerateMap()" aria-label="Keep generating new maps" title="Keep generating new maps"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></button>
+        </div>
+        <div class="generate-row" id="stopAutoGenerate" hidden>
+          <label class="auto-interval">New map every <input type="number" id="autoGenerateMapIntervalId" min="0.1" value="1" step="0.5"> s</label>
+          <button type="button" class="danger" onclick="stopAutoGenerate()"><i class="bi bi-stop-fill" aria-hidden="true"></i>Stop</button>
+        </div>
+      </div>
     </aside>
 
-    <main class="main">
-      <div class="hidden-assets" id="hiddenAssets">
+    <main class="tool-stage">
+      <div id="hiddenAssets" hidden>
         <img src="" id="source_img" alt="Source">
         <img src="" id="target_img" alt="Target">
       </div>
-
-      <div id="canvasDiv">
-        <div class="canvas-toolbar">
-          <div class="canvas-toolbar-title">
-            <strong>Map Preview</strong>
-            <small id="canvasScrollHint">Sidescroller maps can be wider than the view. Drag the preview or use the buttons.</small>
-            <div class="preview-stats" id="previewStats"></div>
+      <div class="tool-stage-bar">
+        <div class="preview-stats" id="previewStats" title="About this map"></div>
+        <span id="zipStatus" class="tool-status" data-tone="error" role="status" hidden></span>
+        <div class="tool-actions">
+          <button type="button" class="small" id="saveMapJson" onclick="exportGeneratedMapJson()" title="Download the map data" aria-label="Download the map data as JSON"><i class="bi bi-filetype-json" aria-hidden="true"></i><span class="wide-only">JSON</span></button>
+          <button type="button" class="small" id="saveMapZip" onclick="exportMapZip()" title="Map data, settings, sprites and preview in one file" aria-label="Download everything as ZIP"><i class="bi bi-file-zip" aria-hidden="true"></i><span class="wide-only">ZIP</span></button>
+          <div class="save-image">
+            <button type="button" class="small" id="saveMapImage" onclick="makeImageOfCanvas()" aria-label="Save image"><i class="bi bi-download" aria-hidden="true"></i><span class="wide-only">Save image</span></button>
+            <select id="imageFormat" aria-label="Image format"><option value="png">PNG</option><option value="jpg">JPEG</option></select>
           </div>
-          <div class="canvas-scroll-controls">
-            <button type="button" class="canvas-scroll-btn" onclick="scrollCanvasPreview(-1)"><i class="fas fa-chevron-left"></i> Left</button>
-            <button type="button" class="canvas-scroll-btn" onclick="scrollCanvasPreview(1)">Right <i class="fas fa-chevron-right"></i></button>
-            <button type="button" class="canvas-scroll-btn" onclick="centerCanvasPreview()"><i class="fas fa-compress-arrows-alt"></i> Center</button>
-          </div>
-        </div>
-
-        <div id="canvasScrollWrap" class="canvas-scroll-wrap">
-          <canvas id="canvas" width="960" height="540">Your browser does not support the HTML5 canvas tag.</canvas>
-        </div>
-
-        <div id="generateMapButtonDiv">
-          <div class="btn-group" id="generateMap">
-            <button type="button" class="btn btn-success btn-md" onclick="generateMap()"><strong>PRESS</strong> to <i class="fas fa-image"></i> <strong>Generate a Map</strong></button>
-            <button type="button" class="btn btn-success btn-md" onclick="startAutoGenerateMap()"><i class="fas fa-sync"></i></button>
-          </div>
-
-          <div id="stopAutoGenerate" style="display:none">
-            Generate Interval:
-            <input type="number" id="autoGenerateMapIntervalId" min="0" value="1" step="0.5">
-            second
-            <button type="button" class="btn btn-md btn-danger" onclick="stopAutoGenerate()"><i class="fas fa-stop-circle"></i> <strong>Stop Auto Generating</strong></button>
-          </div>
-
-          <button type="button" class="btn btn-md btn-warning" id="saveMapZip" onclick="exportMapZip()"><i class="fas fa-file-archive"></i> <strong>Export ZIP</strong></button>
-          <span id="zipStatus" role="status" hidden></span>
-          <button type="button" class="btn btn-md btn-secondary" id="saveMapJson" onclick="exportGeneratedMapJson()"><i class="fas fa-file-code"></i> <strong>Export Map JSON</strong></button>
-          <button type="button" class="btn btn-md btn-primary" id="saveMapImage" onclick="makeImageOfCanvas()"><strong>PRESS</strong> to <i class="fas fa-bookmark"></i> <strong>Save Map Image</strong></button>
         </div>
       </div>
-
+      <div id="canvasDiv" class="map-view">
+        <div id="canvasScrollWrap" class="canvas-scroll-wrap" tabindex="0" aria-label="Map preview">
+          <canvas id="canvas" width="960" height="540">Your browser does not support the HTML5 canvas tag.</canvas>
+        </div>
+        <div class="map-zoom" role="toolbar" aria-label="Preview">
+          <span class="pan-buttons" id="panButtons">
+            <button type="button" class="ghost small icon" onclick="scrollCanvasPreview(-1)" aria-label="Scroll left" title="Scroll left"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+            <button type="button" class="ghost small icon" onclick="centerCanvasPreview()" aria-label="Center the map" title="Center the map"><i class="bi bi-align-center" aria-hidden="true"></i></button>
+            <button type="button" class="ghost small icon" onclick="scrollCanvasPreview(1)" aria-label="Scroll right" title="Scroll right"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+          </span>
+          <button type="button" class="ghost small icon" onclick="zoomCanvasPreview(1 / 1.25)" aria-label="Zoom out" title="Zoom out"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+          <output id="zoomValue">100%</output>
+          <button type="button" class="ghost small icon" onclick="zoomCanvasPreview(1.25)" aria-label="Zoom in" title="Zoom in"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+          <button type="button" class="ghost small" id="fitButton" onclick="fitCanvasPreview()" aria-pressed="true" title="Show the whole map">Fit</button>
+        </div>
+      </div>
+      <span id="canvasScrollHint" class="visually-hidden"></span>
     </main>
+    </div>
   </div>
 
-  <!-- Local JS (same directory) -->
   <script type="module" src="js/export-zip.js"></script>
   <script src="js/map-export.js"></script>
   <script src="js/three-quarter-mode.js"></script>
-
-  <!-- Shared dashboard theme -->
-  <script src="../../../shared/dashboard-theme.js"></script>
 
   <!-- Default sprite catalog (images relative to this file) -->
   <script id="defaultMapGeneratorCatalog" type="application/json">

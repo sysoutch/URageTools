@@ -18,13 +18,13 @@ A powerful image cropping and scaling tool designed for game developers and digi
 
 ## How It Works
 
-1. **Upload Image**: Click the "Upload Master" button to select an image
+1. **Upload Image**: Click "Open an image", or drop or paste one anywhere
 2. **Select Platform Mode**: Choose from predefined platform dimensions or select "Custom Dimensions" for your own specifications
 3. **Choose Global Strategy**: 
    - **Crop to Fill**: Crops the image to fill the target dimensions (may cut parts of the image)
    - **Scale to Fit**: Scales the image to fit within the target dimensions (may leave padding)
 4. **Adjust Custom Dimensions**: If using custom mode, set your desired width and height
-5. **Set Focus Center**: Adjust the crop focus point using the "🎯 Reset Focus Center" button
+5. **Set Focus Center**: Adjust the crop focus point by clicking a cropped preview; "Center the crop again" resets it
 6. **Configure Padding**: Choose a background color for padding when using "Scale to Fit"
 7. **Preview and Download**: See the result and download your processed image
 
@@ -59,11 +59,11 @@ A powerful image cropping and scaling tool designed for game developers and digi
 
 ## Usage Instructions
 
-1. **Upload Image**: Click the "Upload Master" button to select an image
+1. **Upload Image**: Click "Open an image", or drop or paste one anywhere
 2. **Select Mode**: Choose your platform or custom dimensions
 3. **Adjust Settings**: Modify the global strategy, focus center, and padding as needed
 4. **Preview**: See the processed image in real-time
-5. **Download**: Click "💾 PNG" to download individual images or "📦 Download All (.zip)" to download all processed images at once
+5. **Download**: Click the download button on a card to save one image as PNG or "Download all (ZIP)" to download all processed images at once
 
 ## Controls
 

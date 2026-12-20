@@ -4,8 +4,8 @@ const game = new GameManager();
 
 window.game = game;
 window.render_game_to_text = () => {
-    const setupVisible = !document.getElementById('setup-screen').classList.contains('hidden');
-    const statsVisible = !document.getElementById('stats-screen').classList.contains('hidden');
+    const setupVisible = !document.getElementById('setup-screen').hidden;
+    const statsVisible = !document.getElementById('stats-screen').hidden;
     const language = game.getSelectedLanguage();
     const wordLength = game.getSelectedWordLength();
     const styleOptions = game.getWordStyleOptions(true);

@@ -1,6 +1,6 @@
 # Tool design system
 
-`shared/css/tool-ui.css` is the look of every URage tool: theme colours, fonts, icons, controls and page layouts.
+`shared/css/tool-ui.css` is the look of every URage tool: theme colors, fonts, icons, controls and page layouts.
 A tool's own `style.css` only holds what is special about that tool.
 
 ## Head
@@ -35,7 +35,7 @@ Finished example: `art/background-remover`.
 | Class | Use |
 | --- | --- |
 | `.primary` | The one main action of the view. `.ghost`, `.danger`, `.small`, `.icon` are the other button kinds |
-| `.tool-field` | `<label class="tool-field"><span>Name <output>10%</output></span><input></label>` |
+| `.tool-field` | `<label class="tool-field"><span>Name <output>10%</output></span><input></label>`. Give the label a `for`, or it names the `<output>` instead of the input |
 | `.tool-check`, `.tool-switch` | Checkbox with text; on/off switch |
 | `.tool-grid`, `.tool-row`, `.tool-row.fill` | Small fields side by side; a row of buttons; equal widths |
 | `.tool-segments` | Tabs and pick-one buttons (`.active`, `aria-selected` or `aria-pressed`) |
@@ -49,7 +49,7 @@ Finished example: `art/background-remover`.
 
 Icons are Bootstrap Icons: `<i class="bi bi-download" aria-hidden="true"></i>`. No emojis or text arrows as icons.
 
-Colours only from `--ui-*` (bg, panel, raised, hover, field, line, line-strong, text, muted, accent, accent-soft, accent-text,
+Colors only from `--ui-*` (bg, panel, raised, hover, field, line, line-strong, text, muted, accent, accent-soft, accent-text,
 on-accent, success, warning, danger), so every theme works. Fonts: `--ui-font`, `--ui-font-title`, `--ui-font-mono`.
 Use `!important` nowhere: the shared element rules have no specificity, so one class wins.
 

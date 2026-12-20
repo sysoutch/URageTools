@@ -1,0 +1,21 @@
+/* Layout and controls come from shared/css/tool-ui.css. */
+.tool-stage-bar { flex: none; }
+@media (max-width: 859.98px) { :root { scroll-padding: 48vh 0 76px; } .tool-editor { grid-template-rows: auto minmax(0, 1fr); } }
+.tool-stage-bar .tool-status { flex: 1 1 200px; }
+.tool-stage:has(.vec-empty:not([hidden])) .tool-stage-bar .tool-segments { display: none; }
+.vec-empty { width: 100%; max-width: none; flex: 1 1 auto; margin: 0; cursor: pointer; }
+.vec-empty > span { max-width: 44ch; }
+.vec-empty:hover, .dragging .vec-empty { background: var(--ui-accent-soft); }
+.dragging .tool-stage { outline: 2px dashed var(--ui-accent); outline-offset: -8px; }
+
+.vec-compare { display: grid; gap: 1px; flex: 1 1 0; min-height: 0; background: var(--ui-line-strong); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.vec-compare figure { position: relative; min-width: 0; min-height: 0; margin: 0; padding: 48px var(--ui-gap) var(--ui-gap); background-color: var(--ui-bg); }
+.vec-compare figcaption { position: absolute; top: 12px; left: 12px; }
+.vec-compare[data-view="original"] [data-side="svg"], .vec-compare[data-view="svg"] [data-side="original"] { display: none; }
+#imgPreview, #svgContainer, #svgContainer svg { display: block; width: 100%; height: 100%; object-fit: contain; }
+#svgContainer { transition: opacity .15s; }
+#svgContainer.is-busy { opacity: .3; }
+@media (max-width: 859.98px) {
+  .vec-compare figure { padding: 40px 10px 10px; }
+  .vec-compare figcaption { top: 8px; left: 8px; }
+}

@@ -1,0 +1,44 @@
+/* Layout and controls come from shared/css/tool-ui.css. */
+.viz-app { height: 100vh; height: 100dvh; min-height: 420px; }
+.viz-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px var(--ui-gap); border-bottom: 1px solid var(--ui-line); background: var(--ui-panel); }
+.viz-file { display: flex; flex: 1 1 240px; align-items: center; gap: 12px; min-width: 0; }
+.viz-file .tool-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viz-file .tool-status[data-tone="error"] { white-space: normal; }
+.viz-look { display: flex; gap: 16px; }
+.viz-look label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+.viz-look select { width: 124px; }
+
+.viz-main { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; background: var(--ui-bg); }
+/* The screen stays black in every theme, like the pixels drawn on it. */
+#visualizer-container { position: relative; flex: 1 1 auto; min-height: 0; background: #050505; }
+#visualizerCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#visualizerCanvas.pixelated { image-rendering: pixelated; }
+#visualizer-container:has(.pixelated)::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgb(0 0 0 / .22) 0 1px, transparent 1px 4px); pointer-events: none; }
+#visualizer-container .tool-empty { position: absolute; inset: 0; z-index: 1; width: 100%; max-width: none; border: 0; border-radius: 0; background: var(--ui-bg); font-weight: 400; white-space: normal; }
+#visualizer-container .tool-empty:hover { background: color-mix(in srgb, var(--ui-accent) 10%, var(--ui-bg)); }
+#visualizer-container .tool-empty:focus-visible { box-shadow: inset 0 0 0 3px var(--ui-accent); }
+#visualizer-container.dragging { outline: 2px dashed var(--ui-accent); outline-offset: -8px; }
+.viz-start { position: absolute; inset: 0; z-index: 1; width: 84px; height: 84px; margin: auto; padding: 0; border-radius: 50%; font-size: 40px; }
+
+.viz-transport { display: grid; flex: none; grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: 6px 10px; padding: 10px var(--ui-gap); border-top: 1px solid var(--ui-line); background: var(--ui-panel); }
+#positionControl { grid-column: 1 / -1; }
+.viz-time { color: var(--ui-muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.viz-volume { display: flex; align-items: center; gap: 8px; }
+.viz-volume input { width: 140px; }
+#volumeValueDisplay { min-width: 44px; color: var(--ui-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+#playBtn { min-width: 96px; }
+
+@media (max-width: 859.98px) {
+  .viz-look { flex: 1 1 100%; gap: 10px; }
+  .viz-look label { display: grid; flex: 1 1 0; gap: 4px; min-width: 0; }
+  .viz-look select { width: 100%; }
+}
+@media (max-width: 520px) {
+  .viz-look { gap: 6px; }
+  .viz-look select { padding-left: 8px; padding-right: 24px; background-position: right 12px center, right 7px center; }
+  #playBtn { min-width: 48px; }
+  .viz-transport { gap: 6px; }
+  .viz-transport button { padding-inline: 8px; }
+  .viz-volume { gap: 2px; }
+  .viz-volume input { width: 64px; }
+}

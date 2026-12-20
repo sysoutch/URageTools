@@ -1,13 +1,10 @@
 <!DOCTYPE html>
-
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-<script src="../../shared/dashboard-theme.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-
-
+<script src="../../shared/dashboard-theme.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
 <link rel="stylesheet" href="style.css">
 <title>Base64 Converter | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/base64-converter/">
@@ -24,223 +21,83 @@
 <meta name="twitter:description" content="A browser-based Base64 encoder and decoder with Data URL support, image previews, binary detection, file conversion, and downloads.">
 <meta name="twitter:image" content="https://urage.net/tools/dev/base64-converter/thumbnail.png">
 </head>
-
 <body data-dashboard-theme="fire">
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Base64 Converter</h1>
+        <p>Encode text and files, decode Base64 and data URLs. Everything stays on your computer.</p>
+      </div>
+      <div class="tool-segments" role="tablist" aria-label="Direction">
+        <button id="encodeTab" type="button" role="tab" aria-selected="true">Encode to Base64</button>
+        <button id="decodeTab" type="button" role="tab" aria-selected="false">Decode from Base64</button>
+      </div>
+    </header>
 
-<div class="container">
-
-  <h1>Base64 Converter</h1>
-
-  <p class="subtitle">
-    Encode, decode, preview images, and work with Data URLs
-  </p>
-
-  <div class="card">
-
-    <div class="tabs">
-    <button id="encodeTab" class="tab active" onclick="setMode('encode')">
-        Text / File → Base64
-    </button>
-
-    <button id="decodeTab" class="tab" onclick="setMode('decode')">
-        Base64 / Data URL → File
-    </button>
-    </div>
-
-    <label id="inputLabel" for="input">
-    Text
-    </label>
-
-    <textarea
-    id="input"
-    spellcheck="false"
-    placeholder="Enter text to encode..."
-    ></textarea>
-
-    <!-- File attachment -->
-
-    <div
-    id="dropZone"
-    class="drop-zone"
-    onclick="document.getElementById('fileInput').click()"
-    >
-    <strong>Attach a file</strong>
-    <br>
-    <span>Drop a file here or click to browse</span>
-
-    <input
-        id="fileInput"
-        type="file"
-        onchange="handleFile(this.files[0])"
-    >
-    </div>
-
-    <div id="attachment" class="attachment">
-
-    <div id="attachmentPreview" class="attachment-preview">
-        <span class="file-icon">📄</span>
-    </div>
-
-    <div class="attachment-info">
-        <div id="attachmentName" class="attachment-name">
-        filename
+    <div class="tool-split">
+      <section class="tool-panel" id="inputPanel" aria-label="Input">
+        <div class="tool-panel-head">
+          <h2><label id="inputLabel" for="input">Text</label></h2>
+          <button id="clearButton" class="small ghost" type="button"><i class="bi bi-x-lg" aria-hidden="true"></i>Clear</button>
         </div>
-
-        <div id="attachmentMeta" class="attachment-meta">
-        file
+        <textarea id="input" class="tool-code tool-fill" spellcheck="false" placeholder="Type or paste text"></textarea>
+        <div id="attachment" class="b64-file" hidden>
+          <div id="attachmentPreview" class="b64-thumb"></div>
+          <strong id="attachmentName"></strong>
+          <span id="attachmentMeta" class="tool-hint"></span>
+          <button id="removeFile" class="small" type="button">Remove file</button>
         </div>
-    </div>
-
-    <button
-        class="remove-file"
-        onclick="removeFile(event)"
-    >
-        Remove
-    </button>
-
-    </div>
-
-    <!-- Encoding options -->
-
-    <div id="encodeOptions" style="margin-top:20px">
-
-    <label>Encoding output</label>
-
-    <div class="option-row">
-
-        <label>
-        <input
-            type="radio"
-            name="outputFormat"
-            value="base64"
-            checked
-        >
-        Raw Base64
+        <label id="dropZone" class="tool-drop compact" for="fileInput">
+          <input id="fileInput" type="file" class="visually-hidden">
+          <i class="bi bi-file-earmark" aria-hidden="true"></i>
+          <span id="dropText">Choose a file or drop it here</span>
         </label>
+        <div class="b64-go">
+          <fieldset id="encodeOptions" class="b64-format">
+            <legend class="visually-hidden">Output format</legend>
+            <label class="tool-check"><input type="radio" name="outputFormat" value="base64" checked> Plain Base64</label>
+            <label class="tool-check"><input type="radio" name="outputFormat" value="dataurl"> Data URL</label>
+          </fieldset>
+          <button id="convertButton" class="primary" type="button" title="Ctrl + Enter">Encode</button>
+        </div>
+      </section>
 
-        <label>
-        <input
-            type="radio"
-            name="outputFormat"
-            value="dataurl"
-        >
-        Data URL
-        </label>
-
-    </div>
-
-    </div>
-
-    <div class="controls">
-
-    <button class="primary" onclick="convert()">
-        Convert
-    </button>
-
-    <button class="secondary" onclick="copyResult()">
-        Copy Result
-    </button>
-
-    <button
-        id="downloadButton"
-        class="secondary"
-        onclick="downloadResult()"
-        style="display:none"
-    >
-        Download
-    </button>
-
-    <button class="secondary" onclick="swap()">
-        Swap
-    </button>
-
-    <button class="danger" onclick="clearAll()">
-        Clear
-    </button>
-
-    </div>
-
-    <div id="status" class="status"></div>
-
-    <!-- Result -->
-
-    <div id="resultCard" class="result-card">
-
-    <h2 id="resultTitle" class="result-title">
-        Result
-    </h2>
-
-    <div class="metadata">
-
-        <div class="metadata-item">
-        <span class="metadata-label">Type</span>
-        <span id="metaType" class="metadata-value">—</span>
+      <section class="tool-panel" aria-label="Result">
+        <div class="tool-panel-head">
+          <h2 id="resultTitle">Result</h2>
+          <div class="tool-row">
+            <button id="swapButton" class="small" type="button" title="Use this result as the new input" disabled><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Swap</button>
+            <button id="copyButton" class="small" type="button" disabled><i class="bi bi-copy" aria-hidden="true"></i>Copy</button>
+            <button id="downloadButton" class="small" type="button" disabled><i class="bi bi-download" aria-hidden="true"></i>Download</button>
+          </div>
         </div>
 
-        <div class="metadata-item">
-        <span class="metadata-label">Size</span>
-        <span id="metaSize" class="metadata-value">—</span>
+        <div id="emptyResult" class="tool-empty">
+          <i class="bi bi-file-earmark-binary" aria-hidden="true"></i>
+          <strong id="emptyTitle">The Base64 appears here</strong>
+          <span id="emptyText">Type some text or choose a file, then press Encode.</span>
         </div>
 
-        <div class="metadata-item">
-        <span class="metadata-label">Format</span>
-        <span id="metaFormat" class="metadata-value">—</span>
+        <div id="resultCard" class="b64-result" hidden>
+          <div id="resultText" class="b64-view" hidden><textarea id="resultTextarea" class="tool-code" readonly spellcheck="false" aria-label="Encoded result"></textarea></div>
+          <div id="imagePreview" class="b64-view tool-checker" hidden><img id="previewImage" alt="Decoded image"></div>
+          <pre id="textPreview" class="b64-view tool-code" tabindex="0" hidden></pre>
+          <pre id="hexPreview" class="b64-view tool-code" tabindex="0" hidden></pre>
+          <dl class="tool-stats">
+            <div><dt>Type</dt><dd id="metaType"></dd></div>
+            <div><dt id="sizeLabel">Size</dt><dd id="metaSize"></dd></div>
+            <div><dt>Format</dt><dd id="metaFormat"></dd></div>
+            <div id="dimensionsItem" hidden><dt>Dimensions</dt><dd id="metaDimensions"></dd></div>
+          </dl>
         </div>
-
-        <div
-        id="dimensionsItem"
-        class="metadata-item"
-        style="display:none"
-        >
-        <span class="metadata-label">Dimensions</span>
-        <span id="metaDimensions" class="metadata-value">—</span>
-        </div>
-
+        <p id="status" class="tool-status" role="status" aria-live="polite">Base64 is an encoding, not encryption.</p>
+      </section>
     </div>
-
-    <!-- Encoded text result -->
-
-    <div id="resultText" class="result-text">
-        <textarea
-        id="resultTextarea"
-        readonly
-        spellcheck="false"
-        ></textarea>
-    </div>
-
-    <!-- Image -->
-
-    <div id="imagePreview" class="image-preview">
-        <img id="previewImage" alt="Decoded image preview">
-    </div>
-
-    <!-- Text -->
-
-    <div id="textPreview" class="text-preview"></div>
-
-    <!-- Binary -->
-
-    <div id="hexPreview" class="hex-preview"></div>
-
-    </div>
-
-    <div class="info">
-    <strong>Privacy:</strong>
-    Everything runs locally in your browser. No files or data are uploaded.
-
-    <br><br>
-
-    Base64 is an encoding format, not encryption.
-    </div>
-
   </div>
-</div>
 
-<script src="script.js"></script>
-
-
-<script src="../../shared/dashboard-tool-bridge.js"></script>
-<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-<script src="../../shared/dashboard-generic-input-receiver.js"></script>
+  <script src="script.js"></script>
+  <script src="../../shared/dashboard-tool-bridge.js"></script>
+  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
+  <script src="../../shared/dashboard-generic-input-receiver.js"></script>
 </body>
 </html>

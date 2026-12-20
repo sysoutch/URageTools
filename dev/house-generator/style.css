@@ -1,0 +1,35 @@
+/* Layout and controls come from shared/css/tool-ui.css. */
+.switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 4px 28px; }
+#floorView { width: auto; }
+
+.house-view { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #3f5668; }
+#view { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#view:active { cursor: grabbing; }
+#view:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -4px; box-shadow: none; }
+
+/* Text on the 3D view: dark glass in every theme, because the scene never changes. */
+.house-stats, .house-legend, .house-help, #toast { position: absolute; color: #f2f6f9; font-size: 13px; pointer-events: none; }
+.house-stats, .house-legend, #toast { border-radius: var(--ui-radius); background: #111a25d9; }
+.house-stats { left: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 8px 12px; }
+.house-legend { top: 12px; left: 16px; max-width: calc(100% - 32px); display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 7px 12px; list-style: none; }
+.house-legend li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 3px; background: var(--room); }
+.house-help { right: 16px; bottom: 24px; text-shadow: 0 1px 3px #000; }
+#toast { left: 50%; bottom: 68px; padding: 8px 14px; opacity: 0; transform: translateX(-50%); white-space: nowrap; transition: opacity .2s; }
+#toast.show { opacity: 1; }
+.house-view .tool-empty { position: absolute; inset: 0; max-width: none; background: var(--ui-bg); }
+
+@media (max-width: 1060px) { .house-help { display: none; } }
+@media (max-width: 859.98px) {
+    .house-legend { display: none; }
+    .house-stats { left: 10px; bottom: 10px; padding: 6px 10px; }
+    #toast { bottom: 52px; }
+}
+@media (max-width: 640px) {
+    .spare { display: none; }
+    .tool-stage > .tool-stage-bar { flex-wrap: nowrap; }
+    .tool-stage-bar .tool-row { flex-wrap: nowrap; min-width: 0; }
+    #floorView { padding-inline: 8px 26px; }
+    .tool-stage-bar .tool-segments { flex: none; }
+    .tool-stage-bar button { padding-inline: 9px; }
+    #floorView { flex: 1 1 60px; min-width: 0; }
+}

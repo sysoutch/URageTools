@@ -1,14 +1,12 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-
-  <script src="../../shared/dashboard-theme.js"></script>
-  <script src="../../shared/dashboard-tool-bridge.js"></script>
-  <link rel="stylesheet" href="/tools/shared/css/components/upload-card.css">
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../../shared/dashboard-theme.js"></script>
+    <script src="../../shared/dashboard-tool-bridge.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <title>Normalmap Maker | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/normalmap-maker/">
 <meta name="description" content="Browser-based tool for creating tangent-space normal maps from image textures, sprites, height maps, alpha masks, or batches of source images.">
@@ -25,140 +23,155 @@
 <meta name="twitter:image" content="https://urage.net/tools/art/normalmap-maker/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <main class="app">
-    <header>
-      <div>
-        <h1>Normal Map Generator</h1>
-        <p class="subtitle">Generate tangent-space normal maps from height, luminance, or alpha textures directly in the browser. Supports per-image output or multi-texture blending, live preview, adjustable kernels, blur, tiling, inversion, and production export.</p>
-      </div>
-      <div class="badge">⚡ Client-side normal workflow</div>
-    </header>
+    <div class="tool-app">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>Normal Map Maker</h1>
+                <p>Turns textures, sprites and height maps into normal maps for 3D materials.</p>
+            </div>
+        </header>
+        <div class="tool-editor">
+            <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Normal Map Controls">
+                <div class="tool-side-scroll">
+                    <section class="tool-section" aria-label="Textures">
+                        <label class="tool-drop compact" id="dropzone" for="fileInput">
+                            <input type="file" id="fileInput" class="visually-hidden" accept="image/*" multiple>
+                            <i class="bi bi-images" aria-hidden="true"></i>
+                            <strong>Open textures</strong>
+                        </label>
+                        <div class="normal-list" id="textureList"></div>
+                        <div class="tool-row fill" id="listActions" hidden>
+                            <button class="small" id="addBtn" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add textures</button>
+                            <button class="small danger" id="clearBtn" type="button"><i class="bi bi-trash" aria-hidden="true"></i>Remove all</button>
+                        </div>
+                        <div class="tool-fields" id="multiFields" hidden>
+                            <label class="tool-field" for="multiMode">
+                                <span>With several textures</span>
+                                <select id="multiMode">
+                                    <option value="each" selected>Make one map for each</option>
+                                    <option value="combined">Blend all into one map</option>
+                                </select>
+                            </label>
+                            <label class="tool-check" id="averageField" hidden><input type="checkbox" id="normalizeTextures" checked> Average the heights when blending</label>
+                        </div>
+                    </section>
 
-    <section class="grid">
-      <aside class="panel stack" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Normal Map Controls">
-        <section class="stack">
-          <h2>Source textures</h2>
-          <div class="upload-card-wrapper">
-            <label class="upload-card" for="fileInput">
-              <span class="upload-card-icon arrow-icon">&#8595;</span>
-              <strong>Drop images here or click to browse</strong>
-              <small>PNG, JPG, WebP, AVIF. Use one image at a time or batch several and switch between individual normals.</small>
-              <input id="fileInput" type="file" accept="image/*" multiple hidden />
-            </label>
-          </div>
-          <div class="row">
-            <button class="btn" id="addBtn">Add textures</button>
-            <button class="btn danger" id="clearBtn">Clear</button>
-          </div>
-          <div class="texture-list" id="textureList"></div>
-        </section>
+                    <section class="tool-section" aria-labelledby="surfaceTitle">
+                        <h2 id="surfaceTitle">Surface</h2>
+                        <div class="tool-field">
+                            <label for="strength">Strength <output class="visually-hidden" id="strengthVal">2.00</output></label>
+                            <div class="normal-range">
+                                <input type="range" id="strength" min="0" max="10" value="2" step="0.01">
+                                <input type="number" id="strengthNum" min="0" max="10" value="2" step="0.01" aria-label="Strength as a number">
+                            </div>
+                        </div>
+                        <label class="tool-field" for="zDepth">
+                            <span>Flatness <output id="zDepthVal">1.00</output></span>
+                            <input type="range" id="zDepth" min="0.1" max="5" value="1" step="0.01">
+                            <small class="tool-hint">Z depth: higher values make the surface flatter.</small>
+                        </label>
+                        <label class="tool-field" for="blur">
+                            <span>Smooth first <output id="blurVal">0 px</output></span>
+                            <input type="range" id="blur" min="0" max="8" value="0" step="1">
+                        </label>
+                        <div>
+                            <label class="tool-check"><input type="checkbox" id="tile" checked> Tile edges, for repeating textures</label>
+                            <label class="tool-check"><input type="checkbox" id="invertX"> Invert X, the red channel</label>
+                            <label class="tool-check"><input type="checkbox" id="invertY"> Invert Y, the green channel</label>
+                            <small class="tool-hint">Invert Y for OpenGL engines like Unity and Blender. Leave it off for DirectX engines like Unreal.</small>
+                        </div>
+                    </section>
 
-        <section class="stack">
-          <h2>Normal generation</h2>
-          <div class="field">
-            <label for="multiMode">Multiple images</label>
-            <select id="multiMode">
-              <option value="each" selected>Generate each image separately</option>
-              <option value="combined">Blend all images into one normal map</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="heightSource">Height source</label>
-            <select id="heightSource">
-              <option value="luminance">Luminance / grayscale</option>
-              <option value="alpha">Alpha channel</option>
-              <option value="red">Red channel</option>
-              <option value="green">Green channel</option>
-              <option value="blue">Blue channel</option>
-              <option value="max">Max RGB channel</option>
-              <option value="min">Min RGB channel</option>
-            </select>
-          </div>
+                    <details class="tool-section">
+                        <summary>Height source</summary>
+                        <div class="tool-fields">
+                            <label class="tool-field" for="heightSource">
+                                <span>Read height from</span>
+                                <select id="heightSource">
+                                    <option value="luminance">Brightness</option>
+                                    <option value="alpha">Alpha channel</option>
+                                    <option value="red">Red channel</option>
+                                    <option value="green">Green channel</option>
+                                    <option value="blue">Blue channel</option>
+                                    <option value="max">Strongest of red, green, blue</option>
+                                    <option value="min">Weakest of red, green, blue</option>
+                                </select>
+                            </label>
+                            <label class="tool-field" for="kernel">
+                                <span>Slope filter</span>
+                                <select id="kernel">
+                                    <option value="central">Central difference, fine</option>
+                                    <option value="sobel">Sobel 3×3, stronger</option>
+                                    <option value="scharr">Scharr 3×3, strongest</option>
+                                </select>
+                            </label>
+                        </div>
+                    </details>
 
-          <div class="field">
-            <div class="row spread"><label for="strength">Strength</label><span id="strengthVal">1.00</span></div>
-            <div class="range-line"><input id="strength" type="range" min="0" max="10" value="2" step="0.01"><input id="strengthNum" type="number" min="0" max="10" value="2" step="0.01"></div>
-          </div>
+                    <section class="tool-section" aria-labelledby="outputTitle">
+                        <h2 id="outputTitle">Output</h2>
+                        <div class="tool-grid">
+                            <label class="tool-field" for="sizeMode">
+                                <span>Size</span>
+                                <select id="sizeMode">
+                                    <option value="base">Texture size</option>
+                                    <option value="512">512 × 512</option>
+                                    <option value="1024">1024 × 1024</option>
+                                    <option value="2048">2048 × 2048</option>
+                                    <option value="custom">Custom</option>
+                                </select>
+                            </label>
+                            <label class="tool-field" for="format">
+                                <span>Format</span>
+                                <select id="format">
+                                    <option value="image/png">PNG</option>
+                                    <option value="image/webp">WebP</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="tool-grid" id="customSizeRow" hidden>
+                            <label class="tool-field" for="customW"><span>Width</span><input type="number" id="customW" min="1" max="8192" value="1024"></label>
+                            <label class="tool-field" for="customH"><span>Height</span><input type="number" id="customH" min="1" max="8192" value="1024"></label>
+                        </div>
+                    </section>
+                </div>
+                <div class="tool-side-foot">
+                    <button id="copyBtn" type="button" aria-label="Copy PNG" title="Copy the normal map as PNG" disabled><i class="bi bi-copy" aria-hidden="true"></i>Copy</button>
+                    <button class="primary" id="downloadBtn" type="button" disabled><i class="bi bi-download" aria-hidden="true"></i>Download map</button>
+                </div>
+            </aside>
 
-          <div class="field">
-            <div class="row spread"><label for="zDepth">Z depth</label><span id="zDepthVal">1.00</span></div>
-            <input id="zDepth" type="range" min="0.1" max="5" value="1" step="0.01">
-          </div>
-
-          <div class="field">
-            <label for="kernel">Gradient kernel</label>
-            <select id="kernel">
-              <option value="central">Central difference</option>
-              <option value="sobel">Sobel 3×3</option>
-              <option value="scharr">Scharr 3×3</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <div class="row spread"><label for="blur">Pre-blur radius</label><span id="blurVal">0 px</span></div>
-            <input id="blur" type="range" min="0" max="8" value="0" step="1">
-          </div>
-
-          <div class="row">
-            <div class="check"><input id="invertX" type="checkbox"><label for="invertX">Invert X / red</label></div>
-            <div class="check"><input id="invertY" type="checkbox"><label for="invertY">Invert Y / green</label></div>
-            <div class="check"><input id="tile" type="checkbox" checked><label for="tile">Tile edges</label></div>
-            <div class="check"><input id="normalizeTextures" type="checkbox" checked><label for="normalizeTextures">Average texture count</label></div>
-          </div>
-        </section>
-
-        <section class="stack">
-          <h2>Output</h2>
-          <div class="field">
-            <label for="sizeMode">Canvas size</label>
-            <select id="sizeMode">
-              <option value="base">Base texture size</option>
-              <option value="512">512 × 512</option>
-              <option value="1024">1024 × 1024</option>
-              <option value="2048">2048 × 2048</option>
-              <option value="custom">Custom</option>
-            </select>
-          </div>
-          <div class="row" id="customSizeRow" hidden>
-            <input id="customW" type="number" min="1" max="8192" value="1024" aria-label="Custom width">
-            <input id="customH" type="number" min="1" max="8192" value="1024" aria-label="Custom height">
-          </div>
-          <div class="field">
-            <label for="format">Export format</label>
-            <select id="format">
-              <option value="image/png">PNG</option>
-              <option value="image/webp">WebP</option>
-            </select>
-          </div>
-          <div class="row">
-            <button class="btn primary" id="generateBtn">Generate</button>
-            <button class="btn" id="downloadBtn" disabled>Download normal map</button>
-            <button class="btn ghost" id="copyBtn" disabled>Copy PNG</button>
-          </div>
-          <p class="help">Tip: use Sobel or Scharr for sharper surfaces, blur for smoother fabric/organic maps, and tile edges for seamless textures.</p>
-        </section>
-      </aside>
-
-      <section class="stack">
-        <div class="panel">
-          <div class="preview-grid">
-            <article class="canvas-card"><h3>Base texture</h3><canvas id="baseCanvas"></canvas></article>
-            <article class="canvas-card"><h3>Height preview</h3><canvas id="heightCanvas"></canvas></article>
-            <article class="canvas-card"><h3>Normal map</h3><canvas id="normalCanvas"></canvas></article>
-          </div>
+            <main class="tool-stage">
+                <div class="tool-stage-bar">
+                    <div class="tool-segments" role="group" aria-label="Show">
+                        <button type="button" data-view="all" aria-pressed="true">All</button>
+                        <button type="button" data-view="normal" aria-pressed="false">Normal</button>
+                        <button type="button" data-view="height" aria-pressed="false">Height</button>
+                        <button type="button" data-view="base" aria-pressed="false">Texture</button>
+                    </div>
+                    <p class="tool-status" id="statStatus" role="status" aria-live="polite">Open a texture to start.</p>
+                    <button class="small" id="generateBtn" type="button" aria-label="Generate again" title="Generate again" disabled><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span class="wide-only">Generate</span></button>
+                </div>
+                <div class="normal-panes" id="panes" data-view="all">
+                    <figure class="normal-pane" data-pane="normal"><figcaption>Normal map</figcaption><div><canvas id="normalCanvas" aria-label="Normal map"></canvas></div></figure>
+                    <figure class="normal-pane" data-pane="height"><figcaption>Height</figcaption><div><canvas id="heightCanvas" aria-label="Height preview"></canvas></div></figure>
+                    <figure class="normal-pane" data-pane="base"><figcaption>Texture</figcaption><div><canvas class="tool-checker" id="baseCanvas" aria-label="Base texture"></canvas></div></figure>
+                    <label class="tool-empty normal-empty" id="empty" for="fileInput">
+                        <i class="bi bi-images" aria-hidden="true"></i>
+                        <strong>Drop, paste or choose textures</strong>
+                        <span>PNG, JPEG, WebP or AVIF, one or many. They stay on your computer.</span>
+                    </label>
+                </div>
+                <dl class="normal-stats" id="stats">
+                    <div><dt>Textures</dt><dd id="statTextures">0</dd></div>
+                    <div><dt>Output</dt><dd id="statSize">—</dd></div>
+                    <div><dt>Slope filter</dt><dd id="statKernel">Central</dd></div>
+                </dl>
+            </main>
         </div>
-        <div class="panel stats" id="stats">
-          <div class="stat"><span>Textures</span><b id="statTextures">0</b></div>
-          <div class="stat"><span>Output</span><b id="statSize">—</b></div>
-          <div class="stat"><span>Kernel</span><b id="statKernel">Central</b></div>
-          <div class="stat"><span>Status</span><b id="statStatus">Ready</b></div>
-        </div>
-      </section>
-    </section>
-  </main>
+    </div>
 
-  <script src="script.js"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+    <script src="script.js"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

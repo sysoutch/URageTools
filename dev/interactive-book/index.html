@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
     <link rel="stylesheet" href="style.css">
 <title>Interactive Book | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/interactive-book/">
@@ -22,228 +22,207 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/interactive-book/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-    <div class="tool-shell">
-        <aside class="tool-sidebar" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Book Controls">
-            <section class="tool-section">
-                <div class="field-stack">
-                    <label class="section-label" for="book-style-select">Book Look</label>
-                    <select id="book-style-select">
-                        <option value="inferno">Inferno Relic</option>
-                        <option value="tide">Tide Grimoire</option>
-                        <option value="royal">Royal Archive</option>
-                        <option value="album">Leather Album</option>
-                    </select>
-                </div>
-                <div class="field-stack">
-                    <label class="section-label" for="book-title-input">Books</label>
-                    <div class="book-tabs" id="book-tabs"></div>
-                    <input id="book-title-input" placeholder="Book title">
-                    <textarea id="book-description-input" rows="3" placeholder="Book description"></textarea>
-                    <button class="secondary-button" id="add-book-button" type="button">New Book</button>
-                </div>
-                <label class="section-label" for="file-upload">Add Pages From Disk</label>
-                <label class="upload-card" for="file-upload">
-                    <input type="file" id="file-upload" accept="image/*,video/mp4,video/webm,video/quicktime" multiple hidden>
-                    <span class="upload-card-icon arrow-icon">&#8595;</span>
-                    <strong>Choose a file</strong>
-                    <span>or drag it here.</span>
-                </label>
-                <div class="button-row">
-                    <button class="secondary-button" id="reset-book-button" type="button">Reset Book</button>
-                    <button class="secondary-button" id="clear-added-pages-button" type="button">Clear Added Pages</button>
-                    <button class="secondary-button" id="open-media-tray-button" type="button">Media Tray</button>
-                    <button class="secondary-button seal-button" id="seal-book-button" type="button">Seal Book</button>
-                    <button class="secondary-button" id="export-unity-button" type="button" title="Download this book as a URage Interactive Book JSON file for Unity (U)">Export for Unity</button>
-                </div>
-            </section>
-
-            <!-- New: Quick Controls Section -->
-            <section class="tool-section tool-controls-card">
-                <span class="section-label">Quick Controls</span>
-                <div class="field-stack">
-                    <label class="section-label" for="animation-speed-select">Animation Speed</label>
-                    <select id="animation-speed-select">
-                        <option value="1200">Slow (1.2s)</option>
-                        <option value="760" selected>Normal (0.76s)</option>
-                        <option value="400">Fast (0.4s)</option>
-                        <option value="200">Instant (0.2s)</option>
-                    </select>
-                </div>
-                <div class="field-stack">
-                    <label class="section-label" for="page-font-size-select">Page Text Size</label>
-                    <select id="page-font-size-select">
-                        <option value="16">Small (16px)</option>
-                        <option value="22" selected>Medium (22px)</option>
-                        <option value="30">Large (30px)</option>
-                        <option value="40">Extra Large (40px)</option>
-                    </select>
-                </div>
-                <div class="field-stack">
-                    <label class="section-label" for="page-bg-color-select">Page Background</label>
-                    <select id="page-bg-color-select">
-                        <option value="#fdfbf0" selected>Cream (#fdfbf0)</option>
-                        <option value="#ffffff">White (#ffffff)</option>
-                        <option value="#f5f0e1">Parchment (#f5f0e1)</option>
-                        <option value="#2a2a2a">Dark (#2a2a2a)</option>
-                        <option value="#1a1a2e">Midnight (#1a1a2e)</option>
-                    </select>
-                </div>
-            </section>
-
-            <!-- New: Keyboard Shortcuts Section -->
-            <section class="tool-section tool-shortcuts-card">
-                <span class="section-label">Keyboard Shortcuts</span>
-                <div class="shortcuts-list">
-                    <div class="shortcut-item"><kbd>←</kbd><kbd>→</kbd> Flip pages</div>
-                    <div class="shortcut-item"><kbd>Space</kbd> Next page</div>
-                    <div class="shortcut-item"><kbd>Z</kbd> Zoom in / out</div>
-                    <div class="shortcut-item"><kbd>F</kbd> Toggle fullscreen</div>
-                    <div class="shortcut-item"><kbd>E</kbd> Export book image</div>
-                    <div class="shortcut-item"><kbd>U</kbd> Export for Unity (JSON)</div>
-                    <div class="shortcut-item"><kbd>S</kbd> Save &amp; reload</div>
-                </div>
-            </section>
-        </aside>
-
-        <main class="tool-main">
-            <section class="workspace-card workspace-preview-card" id="preview-container">
-                <div class="workspace-head">
-                    <div class="workspace-head-title">
-                        <div class="tool-kicker">Preview</div>
-                        <h2>Flip Book Preview</h2>
-                        <p class="status-text" id="book-status" role="status" aria-live="polite">Ready to turn pages.</p>
-                    </div>
-                    <div class="workspace-head-actions">
-                        <!-- New: Zoom controls -->
-                        <div class="zoom-controls" id="zoom-controls">
-                            <button class="ghost-button compact-button" id="zoom-out-button" type="button" title="Zoom out (Z)">−</button>
-                            <span class="zoom-level" id="zoom-level-display">100%</span>
-                            <button class="ghost-button compact-button" id="zoom-in-button" type="button" title="Zoom in (Z)">+</button>
-                            <button class="ghost-button compact-button" id="zoom-reset-button" type="button" title="Reset zoom">⟲</button>
+    <div class="tool-app">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>Interactive Book</h1>
+                <p>Put pictures, GIFs and videos into a book whose pages really turn.</p>
+            </div>
+        </header>
+        <div class="tool-editor">
+            <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Book Controls">
+                <div class="tool-side-scroll">
+                    <section class="tool-section" aria-labelledby="books-heading">
+                        <div class="tool-panel-head">
+                            <h2 id="books-heading">Books</h2>
+                            <button class="small" id="add-book-button" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i>New book</button>
                         </div>
-                        <!-- New: Fullscreen button -->
-                        <button class="ghost-button compact-button" id="fullscreen-button" type="button" title="Toggle fullscreen (F)">⛶</button>
-                        <!-- New: Export button -->
-                        <button class="secondary-button compact-button" id="export-book-button" type="button" title="Export book as image (E)">📷 Export</button>
+                        <div class="book-tabs" id="book-tabs" role="group" aria-label="Open a book"></div>
+                        <label class="tool-field" for="book-title-input"><span>Title</span>
+                            <input type="text" id="book-title-input" placeholder="Book title"></label>
+                        <label class="tool-field" for="book-description-input"><span>First page text</span>
+                            <textarea id="book-description-input" rows="2" placeholder="A short description"></textarea></label>
+                    </section>
+
+                    <section class="tool-section" aria-labelledby="add-heading">
+                        <h2 id="add-heading">Add pages</h2>
+                        <label class="tool-drop" for="file-upload" id="page-drop">
+                            <input type="file" id="file-upload" class="visually-hidden" accept="image/*,video/mp4,video/webm,video/quicktime" multiple>
+                            <i class="bi bi-images" aria-hidden="true"></i>
+                            <strong>Choose or drop files</strong>
+                            <small>Pictures, GIFs or videos</small>
+                        </label>
+                        <button id="open-media-tray-button" type="button"><i class="bi bi-collection" aria-hidden="true"></i>From URage images</button>
+                        <p class="tool-hint">Files from your computer stay until you close the tool. Pages from URage images are saved with the book.</p>
+                    </section>
+
+                    <section class="tool-section" aria-labelledby="look-heading">
+                        <h2 id="look-heading">Look</h2>
+                        <label class="tool-field" for="book-style-select"><span>Cover</span>
+                            <select id="book-style-select">
+                                <option value="inferno">Inferno Relic</option>
+                                <option value="tide">Tide Grimoire</option>
+                                <option value="royal">Royal Archive</option>
+                                <option value="album">Leather Album</option>
+                            </select></label>
+                        <div class="tool-grid">
+                            <label class="tool-field" for="page-bg-color-select"><span>Page color</span>
+                                <select id="page-bg-color-select">
+                                    <option value="#fdfbf0" selected>Cream</option>
+                                    <option value="#ffffff">White</option>
+                                    <option value="#f5f0e1">Parchment</option>
+                                    <option value="#2a2a2a">Dark</option>
+                                    <option value="#1a1a2e">Midnight</option>
+                                </select></label>
+                            <label class="tool-field" for="page-font-size-select"><span>Text size</span>
+                                <select id="page-font-size-select">
+                                    <option value="16">Small</option>
+                                    <option value="22" selected>Medium</option>
+                                    <option value="30">Large</option>
+                                    <option value="40">Extra large</option>
+                                </select></label>
+                        </div>
+                        <label class="tool-field" for="animation-speed-select"><span>Page turn speed</span>
+                            <select id="animation-speed-select">
+                                <option value="1200">Slow (1.2 s)</option>
+                                <option value="760" selected>Normal (0.76 s)</option>
+                                <option value="400">Fast (0.4 s)</option>
+                                <option value="200">Very fast (0.2 s)</option>
+                            </select></label>
+                    </section>
+
+                    <section class="tool-section" aria-labelledby="book-actions-heading">
+                        <h2 id="book-actions-heading">Book</h2>
+                        <button id="export-unity-button" type="button" title="Download this book as a JSON file for the URage Interactive Book in Unity (U)"><i class="bi bi-box-arrow-up" aria-hidden="true"></i>Export for Unity</button>
+                        <button id="seal-book-button" type="button"><i class="bi bi-lock" aria-hidden="true"></i><span>Seal with chains</span></button>
+                        <button class="danger" id="clear-added-pages-button" type="button"><i class="bi bi-trash" aria-hidden="true"></i>Remove all added pages</button>
+                    </section>
+
+                    <details class="tool-section">
+                        <summary>Keyboard shortcuts</summary>
+                        <dl class="shortcuts-list">
+                            <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Turn the page</dd>
+                            <dt><kbd>Space</kbd></dt><dd>Next page</dd>
+                            <dt><kbd>Home</kbd> <kbd>End</kbd></dt><dd>Front or back cover</dd>
+                            <dt><kbd>Z</kbd></dt><dd>Zoom in, with Shift out</dd>
+                            <dt><kbd>T</kbd></dt><dd>Tilt the closed book under the mouse</dd>
+                            <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
+                            <dt><kbd>E</kbd></dt><dd>Save the pages as an image</dd>
+                            <dt><kbd>U</kbd></dt><dd>Export for Unity</dd>
+                            <dt><kbd>S</kbd></dt><dd>Save the book</dd>
+                        </dl>
+                    </details>
+                </div>
+            </aside>
+
+            <main class="tool-stage" id="preview-container">
+                <div class="tool-stage-bar">
+                    <p class="tool-status" id="book-status" role="status" aria-live="polite">Ready to turn pages.</p>
+                    <div class="tool-row">
+                        <div class="zoom-controls" id="zoom-controls" role="group" aria-label="Zoom">
+                            <button class="ghost icon small" id="zoom-out-button" type="button" title="Zoom out (Shift+Z)" aria-label="Zoom out"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                            <button class="ghost small" id="zoom-reset-button" type="button" title="Reset zoom" aria-label="Reset zoom"><span id="zoom-level-display">100%</span></button>
+                            <button class="ghost icon small" id="zoom-in-button" type="button" title="Zoom in (Z)" aria-label="Zoom in"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                        </div>
+                        <button class="icon small" id="fullscreen-button" type="button" title="Fullscreen (F)" aria-label="Fullscreen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
+                        <button class="small" id="export-book-button" type="button" title="Save all pages as one image (E)" aria-label="Save as image"><i class="bi bi-download" aria-hidden="true"></i><span class="spare">Save as image</span></button>
                     </div>
                 </div>
                 <div class="book-stage" id="book-stage">
-                    <div class="book-stage-atmosphere"></div>
-                    <canvas id="bookCanvas"></canvas>
-                    <div id="media-overlay-container" style="position:absolute;inset:0;pointer-events:none;"></div>
+                    <canvas id="bookCanvas" aria-label="The book. Click a side to turn the page."></canvas>
+                    <div id="media-overlay-container"></div>
                     <div class="book-magnifier-lens hidden" id="book-magnifier-lens" aria-hidden="true">
                         <canvas class="book-magnifier-canvas" id="book-magnifier-canvas" width="196" height="196"></canvas>
                     </div>
                 </div>
-                <div class="book-closed-actions">
-                    <button class="ghost-button compact-button book-inspect-button" id="inspect-book-button" type="button" title="Inspect closed book (T)" aria-label="Inspect closed book">
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12 2 4 6v12l8 4 8-4V6l-8-4Zm0 2.2 5.8 2.9L12 10 6.2 7.1 12 4.2Zm-6 4.7 5 2.5v7.7l-5-2.5V8.9Zm7 10.2v-7.7l5-2.5v7.7l-5 2.5Z"/>
-                        </svg>
-                    </button>
-                    <button class="ghost-button compact-button book-inspect-button" id="magnifier-button" type="button" title="Toggle magnifier" aria-label="Toggle magnifier">
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M10.5 3a7.5 7.5 0 1 0 4.73 13.32l4.22 4.23 1.41-1.42-4.22-4.22A7.5 7.5 0 0 0 10.5 3Zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm-.75 2v2.75H7v1.5h2.75V14h1.5v-2.75H14v-1.5h-2.75V7h-1.5Z"/>
-                        </svg>
-                    </button>
+                <div class="book-bar">
+                    <button class="icon" id="reset-book-button" type="button" title="Back to the front cover" aria-label="Back to the front cover"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
+                    <button class="icon" id="previous-page-button" type="button" title="Previous page" aria-label="Previous page"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
                     <div class="page-counter" id="page-counter" aria-live="polite">Page 1 of 5</div>
+                    <button class="icon" id="next-page-button" type="button" title="Next page" aria-label="Next page"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+                    <button class="icon" id="inspect-book-button" type="button" title="Tilt the closed book with the mouse (T)" aria-label="Tilt the closed book" aria-pressed="false"><i class="bi bi-box" aria-hidden="true"></i></button>
+                    <button class="icon" id="magnifier-button" type="button" title="Magnifying glass" aria-label="Magnifying glass" aria-pressed="false"><i class="bi bi-search" aria-hidden="true"></i></button>
                 </div>
-            </section>
+            </main>
 
-            <section class="workspace-card current-pages-card">
-                <div class="section-heading">
-                    <div>
-                        <div class="tool-kicker">Book Structure</div>
-                        <h3>Current Book Pages</h3>
-                        <div class="section-hint">Right-click a page for quick actions, or upload directly into a slot.</div>
-                    </div>
+            <aside class="tool-side pages-side" aria-labelledby="pages-heading">
+                <div class="pages-head">
+                    <h2 id="pages-heading">Pages</h2>
+                    <p class="tool-hint">Drag to reorder. Right-click or use the dots for more.</p>
                 </div>
-                <div class="page-queue" id="page-queue">
-                    <div class="media-empty">No custom image pages added yet.</div>
-                </div>
-            </section>
-        </main>
+                <div class="tool-side-scroll page-queue" id="page-queue"></div>
+            </aside>
+        </div>
     </div>
 
-    <section class="floating-media-tray media-tray-overlay hidden" id="floating-media-tray" aria-label="Dashboard media tray">
+    <section class="media-tray hidden" id="floating-media-tray" aria-labelledby="tray-title">
         <div class="tray-head">
-            <div>
-                <div class="tool-kicker">Dashboard Media Tray</div>
-                <h3>Insert Pages Fast</h3>
-            </div>
-            <div class="tray-head-actions">
-                <button class="ghost-button compact-button" id="refresh-dashboard-media-button" type="button">Refresh</button>
-                <button class="ghost-button compact-button tray-close-button" id="close-media-tray-button" type="button" aria-label="Close media tray" title="Close media tray"><span aria-hidden="true">&times;</span></button>
-            </div>
+            <h2 id="tray-title">URage images</h2>
+            <button class="small" id="refresh-dashboard-media-button" type="button"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Refresh</button>
+            <button class="ghost icon small" id="close-media-tray-button" type="button" aria-label="Close" title="Close (Esc)"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
-
         <div class="tray-controls">
-            <div class="field-stack">
-                <label class="section-label" for="insert-position-select">Insert Position</label>
+            <label class="tool-field" for="insert-position-select"><span>Insert</span>
                 <select id="insert-position-select">
-                    <option value="end">Before ending page</option>
-                </select>
-            </div>
-            <label class="tray-upload-button" for="context-file-upload">
-                <input type="file" id="context-file-upload" accept="image/*,video/mp4,video/webm,video/quicktime" multiple hidden>
-                <span>Upload into selected spot</span>
+                    <option value="end">At the end</option>
+                </select></label>
+            <label class="btn" for="context-file-upload">
+                <input type="file" id="context-file-upload" class="visually-hidden" accept="image/*,video/mp4,video/webm,video/quicktime" multiple>
+                <i class="bi bi-upload" aria-hidden="true"></i>Upload here
             </label>
         </div>
-
-        <div class="media-tray-tabs" role="tablist" aria-label="Media tray sources">
-            <button class="media-tray-tab active" data-media-tray-tab="pools" type="button">Dashboard Image Pools</button>
-            <button class="media-tray-tab" data-media-tray-tab="recent" type="button">Recently Generated Images</button>
+        <div class="tool-segments" role="group" aria-label="Where the images come from">
+            <button class="active" data-media-tray-tab="pools" type="button">Image pools</button>
+            <button data-media-tray-tab="recent" type="button">Recent images</button>
         </div>
-
         <div class="tray-pane active" data-media-tray-panel="pools">
-            <div class="field-stack">
-                <label class="section-label" for="image-pool-select">Dashboard Image Pool</label>
+            <label class="tool-field" for="image-pool-select"><span>Pool</span>
                 <select id="image-pool-select">
                     <option value="">No image pools loaded</option>
-                </select>
-            </div>
-            <div class="media-overlay-column">
-                <div class="column-head">
-                    <span class="section-label">Pool Images</span>
-                    <span class="column-actions">
-                        <button class="ghost-button compact-button" id="add-all-pool-images-button" type="button">Add All</button>
-                        <button class="ghost-button compact-button" id="add-selected-pool-images-button" type="button">Insert Selected</button>
-                    </span>
-                </div>
-                <div class="media-list" id="image-pool-list">
-                    <div class="media-empty">No pool selected.</div>
-                </div>
+                </select></label>
+            <div class="media-list" id="image-pool-list"></div>
+            <div class="tool-row fill">
+                <button id="add-all-pool-images-button" type="button">Add all</button>
+                <button class="primary" id="add-selected-pool-images-button" type="button">Add selected</button>
             </div>
         </div>
         <div class="tray-pane" data-media-tray-panel="recent">
-            <div class="media-overlay-column">
-                <div class="column-head">
-                    <span class="section-label">Recent Generated</span>
-                    <span class="column-actions">
-                        <button class="ghost-button compact-button" id="add-all-recent-images-button" type="button">Add All</button>
-                        <button class="ghost-button compact-button" id="add-selected-recent-images-button" type="button">Insert Selected</button>
-                    </span>
-                </div>
-                <div class="media-list" id="recent-generated-list">
-                    <div class="media-empty">No recent generated images loaded yet.</div>
-                </div>
+            <div class="media-list" id="recent-generated-list"></div>
+            <div class="tool-row fill">
+                <button id="add-all-recent-images-button" type="button">Add all</button>
+                <button class="primary" id="add-selected-recent-images-button" type="button">Add selected</button>
             </div>
         </div>
     </section>
 
-    <!-- New: Export overlay -->
-    <div class="export-overlay hidden" id="export-overlay">
-        <div class="export-card">
-            <h3>Exporting Book...</h3>
-            <p id="export-status">Rendering pages as image...</p>
-            <canvas id="export-canvas" style="display:none;"></canvas>
-            <button class="secondary-button" id="download-export-button" type="button">Download Image</button>
-            <button class="ghost-button compact-button" id="close-export-overlay" type="button">Close</button>
-        </div>
+    <div class="context-menu" id="page-context-menu" role="menu" aria-label="Page" hidden>
+        <button type="button" role="menuitem" data-action="set-insert-here"><i class="bi bi-cursor" aria-hidden="true"></i>Add next pages before this</button>
+        <button type="button" role="menuitem" data-action="upload-before"><i class="bi bi-arrow-bar-up" aria-hidden="true"></i>Upload before</button>
+        <button type="button" role="menuitem" data-action="upload-after"><i class="bi bi-arrow-bar-down" aria-hidden="true"></i>Upload after</button>
+        <button type="button" role="menuitem" data-action="move-up" data-needs-page><i class="bi bi-arrow-up" aria-hidden="true"></i>Move up</button>
+        <button type="button" role="menuitem" data-action="move-down" data-needs-page><i class="bi bi-arrow-down" aria-hidden="true"></i>Move down</button>
+        <button class="danger" type="button" role="menuitem" data-action="remove" data-needs-page><i class="bi bi-trash" aria-hidden="true"></i>Remove page</button>
+    </div>
+    <div class="context-menu" id="media-context-menu" role="menu" aria-label="Image" hidden>
+        <button type="button" role="menuitem" data-action="insert-selected-spot"><i class="bi bi-cursor" aria-hidden="true"></i>Insert at the chosen place</button>
+        <button type="button" role="menuitem" data-action="insert-after-current"><i class="bi bi-book" aria-hidden="true"></i>Insert after the open pages</button>
+        <button type="button" role="menuitem" data-action="insert-at-start"><i class="bi bi-arrow-bar-up" aria-hidden="true"></i>Insert at the start</button>
+        <button type="button" role="menuitem" data-action="insert-at-end"><i class="bi bi-arrow-bar-down" aria-hidden="true"></i>Insert at the end</button>
+        <button type="button" role="menuitem" data-action="toggle-select"><i class="bi bi-check2-square" aria-hidden="true"></i>Select or deselect</button>
     </div>
 
-    <script type="module" src="script.js"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
+    <dialog class="tool-dialog" id="export-overlay" aria-labelledby="export-title">
+        <form method="dialog" class="tool-fields">
+            <h2 id="export-title">Save the book as an image</h2>
+            <p class="tool-status" id="export-status" role="status">Drawing the pages…</p>
+            <div class="tool-row fill">
+                <button id="close-export-overlay">Close</button>
+                <button class="primary" id="download-export-button" type="button" disabled><i class="bi bi-download" aria-hidden="true"></i>Download PNG</button>
+            </div>
+        </form>
+    </dialog>
 
+    <script type="module" src="script.js"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

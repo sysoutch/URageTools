@@ -7,61 +7,73 @@ function formatCash(amount) {
 export class SaloonMenu {
   #container;
   #onSelect;
+  #onAddCash;
+  #dialog = null;
 
-  constructor({ container, onSelect }) {
+  constructor({ container, onSelect, onAddCash }) {
     this.#container = container;
     this.#onSelect = onSelect;
+    this.#onAddCash = onAddCash;
   }
 
-  open({ bankroll, selectedSaloonId }) {
+  get isOpen() { return Boolean(this.#dialog); }
+
+  open({ bankroll, selectedSaloonId, canLeave = false }) {
     if (!this.#container) return;
 
-    this.#container.innerHTML = `
-      <section class="saloon-menu" role="dialog" aria-modal="true" aria-labelledby="saloon-menu-title">
+    this.close();
+    const dialog = document.createElement('dialog');
+    dialog.className = 'saloon-menu';
+    dialog.setAttribute('aria-labelledby', 'saloon-menu-title');
+    dialog.innerHTML = `
+      <div class="saloon-menu__inner">
         <header class="saloon-menu__header">
-          <span class="saloon-menu__eyebrow">Ultimate Texas Hold'em</span>
-          <h1 id="saloon-menu-title">Choose Your Saloon</h1>
-          <p>Travel from friendly low-stakes tables to the Black Diamond. Choose an opening Ante to sit down.</p>
-          <strong class="saloon-menu__bankroll">Bankroll ${formatCash(bankroll)}</strong>
+          <div>
+            <h1 id="saloon-menu-title">Choose your saloon</h1>
+            <p>Pick an ante to sit down. Entering is free; richer tables need a bigger bankroll.</p>
+          </div>
+          <div class="tool-row">
+            <strong>${formatCash(bankroll)}</strong>
+            <button type="button" data-saloon-cash><i class="bi bi-cash-coin" aria-hidden="true"></i>Add cash</button>
+            ${canLeave ? '<button type="button" data-saloon-leave>Back to the table</button>' : ''}
+          </div>
         </header>
         <div class="saloon-map">
-          ${SALOONS.map((saloon, index) => this.#renderSaloon(saloon, index, bankroll, selectedSaloonId)).join('')}
+          ${SALOONS.map((saloon) => this.#renderSaloon(saloon, bankroll, selectedSaloonId)).join('')}
         </div>
-        <p class="saloon-menu__note">Your buy-in remains in your playable chip stack; entering a saloon does not charge a fee.</p>
-      </section>
+      </div>
     `;
-    this.#container.classList.add('modal-overlay--visible', 'modal-overlay--saloon');
+    // The first visit needs a table; later Escape leads back to it.
+    dialog.addEventListener('cancel', (event) => { if (!canLeave) event.preventDefault(); });
+    dialog.addEventListener('close', () => { dialog.remove(); if (this.#dialog === dialog) this.#dialog = null; });
+    dialog.querySelector('[data-saloon-cash]').addEventListener('click', () => this.#onAddCash?.());
+    dialog.querySelector('[data-saloon-leave]')?.addEventListener('click', () => dialog.close());
+    this.#dialog = dialog;
+    this.#container.appendChild(dialog);
     this.#bindActions();
+    dialog.showModal();
   }
 
   close() {
-    if (!this.#container) return;
-    this.#container.classList.remove('modal-overlay--visible', 'modal-overlay--saloon');
-    this.#container.innerHTML = '';
+    this.#dialog?.close();
+    this.#dialog = null;
   }
 
-  #renderSaloon(saloon, index, bankroll, selectedSaloonId) {
+  #renderSaloon(saloon, bankroll, selectedSaloonId) {
     const isLocked = bankroll < saloon.minimumBankroll;
     const isSelected = saloon.id === selectedSaloonId;
     return `
       <article class="saloon-stop saloon-stop--${saloon.accent} ${isLocked ? 'saloon-stop--locked' : ''} ${isSelected ? 'saloon-stop--selected' : ''}">
-        <div class="saloon-stop__route" aria-hidden="true">${index + 1}</div>
         <div class="saloon-stop__copy">
-          <span class="saloon-stop__room">${saloon.room}</span>
           <h2>${saloon.name}</h2>
+          <span class="saloon-stop__room">${saloon.room}</span>
           <p>${saloon.description}</p>
-          <span class="saloon-stop__requirement">Minimum buy-in ${formatCash(saloon.minimumBankroll)}</span>
         </div>
-        <div class="saloon-stop__bets" aria-label="${saloon.name} quick Ante bets">
-          ${isLocked
-            ? '<span class="saloon-stop__locked-label">Locked</span>'
-            : saloon.quickBets.map(amount => `
-                <button type="button" data-saloon-id="${saloon.id}" data-saloon-bet="${amount}">
-                  <span>Ante</span>
-                  <strong>${formatCash(amount)}</strong>
-                </button>
-              `).join('')}
-        </div>
+        ${isLocked
+          ? `<p class="saloon-stop__locked"><i class="bi bi-lock-fill" aria-hidden="true"></i>Opens at ${formatCash(saloon.minimumBankroll)}</p>`
+          : `<div class="saloon-stop__bets" role="group" aria-label="Ante at ${saloon.name}">
+              ${saloon.quickBets.map(amount => `<button type="button" data-saloon-id="${saloon.id}" data-saloon-bet="${amount}" aria-label="Ante ${formatCash(amount)}">${formatCash(amount)}</button>`).join('')}
+            </div>`}
       </article>
     `;
   }

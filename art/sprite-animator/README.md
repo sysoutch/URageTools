@@ -20,7 +20,7 @@ The tool runs entirely in the browser and requires no server, build process, fra
 - Optional ground shadow
 - Optional transparency checkerboard
 - Pause and restart the preview
-- Export the generated animation as a PNG sprite sheet (`Grid` or `Sideways` layout, chosen in the panel)
+- Export the generated animation as a PNG sprite sheet (`Grid` or `One row` layout, chosen in the panel)
 - Save the tool itself as one self-contained HTML file (works when the tool is served over http(s); opened straight from disk it reports the three-file layout instead)
 - Pixel-art-friendly canvas rendering
 
@@ -57,13 +57,13 @@ Controls how many frames are generated for the animation cycle.
 
 More frames generally produce smoother movement, but also create a wider exported sprite sheet.
 
-### FPS
+### Frames per second
 
 Controls preview playback speed.
 
 This does not alter the number of frames in the exported sheet. Your game or animation system can choose its own playback speed later.
 
-### Motion Amount
+### Height
 
 Controls the strength of the main movement.
 
@@ -71,7 +71,7 @@ For idle animations, this mostly affects vertical bobbing.
 
 For jump animations, this controls jump height.
 
-### Squash / Stretch
+### Squash and stretch
 
 Applies scale deformation to make movement feel less rigid.
 
@@ -79,7 +79,7 @@ Idle animations use subtle breathing-like deformation.
 
 Jump animations use stretching while airborne and compression around landing.
 
-### Lean / Rotation
+### Lean
 
 Adds rotational movement.
 
@@ -118,9 +118,9 @@ The exported sprite sheet is:
 - One animation frame per cell
 - Currently exported using 256 × 256 pixel cells
 - `Grid` (default): frames fill cells left to right, top to bottom, so long animations stay compact
-- `Sideways`: all frames in one horizontal row
+- `One row`: all frames in one horizontal row
 
-For example, an 8-frame animation exported as `Sideways` produces:
+For example, an 8-frame animation exported as `One row` produces:
 
 ```text
 [0][1][2][3][4][5][6][7]
@@ -157,7 +157,7 @@ That means:
 - Jump anticipation and landing poses are simulated rather than redrawn
 - There is no automatic sprite trimming
 - There is no frame-by-frame manual editor
-- Export is currently limited to PNG sprite sheets (`Grid` or `Sideways` layouts, chosen in the panel)
+- Export is currently limited to PNG sprite sheets (`Grid` or `One row` layouts, chosen in the panel)
 
 For many simple games, prototypes, icons, NPCs, enemies, and decorative characters, that is still enough to squeeze suspicious amounts of life out of one image.
 
@@ -321,6 +321,6 @@ Current status: **prototype / usable utility**
 The existing version is suitable for quickly generating lightweight idle and jump motion from a single sprite, especially for prototypes and simple 2D game assets.
 
 
-## Pixel art (redrawn) checkbox
+## Keep pixel art sharp
 
-Tick **Pixel art (redrawn)** to enable grid-aligned, nearest-neighbor remapping for either **Idle** or **Jump**. Leave it unchecked for the original canvas-transform rendering. Both preview and PNG export use the selected rendering method. This is a pixel redraw, not independent hand-drawn poses. Oversized source images may be sampled down to fit the frame.
+Tick **Keep pixel art sharp** to enable grid-aligned, nearest-neighbor remapping for either **Idle** or **Jump**. Leave it unchecked for the original canvas-transform rendering. Both preview and PNG export use the selected rendering method. This is a pixel redraw, not independent hand-drawn poses. Oversized source images may be sampled down to fit the frame.

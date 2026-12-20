@@ -1,13 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <script src="../../shared/dashboard-theme.js"></script>
-    <script src="../../shared/dashboard-tool-bridge.js"></script>
-    <link rel="stylesheet" href="../../shared/css/components/upload-card.css">
-    <link rel="stylesheet" href="style.css?v=2">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<script src="../../shared/dashboard-tool-bridge.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css?v=3">
 <title>Image Crop And Scale | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/image-crop-and-scale/">
 <meta name="description" content="A powerful image cropping and scaling tool designed for game developers and digital artists. Automatically calculates platform-specific dimensions and provides precise control over image processing for multiple platforms and custom requirements.">
@@ -24,72 +23,93 @@
 <meta name="twitter:image" content="https://urage.net/tools/art/image-crop-and-scale/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-
-<div class="sidebar" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Crop Controls">
-    <div class="header-row">
-        <h1>Image Crop<br>& Scale</h1>
+<div class="tool-app">
+  <header class="tool-head">
+    <div class="tool-title">
+      <h1>Image Crop and Scale</h1>
+      <p>Turn one picture into every size a store or platform asks for.</p>
     </div>
-    
-    <div class="control-group">
-        <label>Platform Mode</label>
-        <select id="mode-select">
-            <option value="unity">Unity Publisher Portal</option>
-            <option value="steam">Steam Store</option>
-            <option value="epic">Epic Games Store</option>
-            <option value="mobile">App Store & Play Store</option>
-            <option value="social">Social Media</option>
-            <option value="custom">Custom Dimensions</option>
-        </select>
-    </div>
-
-    <div class="control-group">
-        <label>Global Strategy</label>
-        <select id="global-strategy">
-            <option value="cover">Crop to Fill</option>
-            <option value="contain">Scale to Fit</option>
-        </select>
-    </div>
-
-    <div class="control-group">
-        <label>Padding Background</label>
-        <input type="color" id="bg-picker" value="#000000">
-    </div>
-
-    <div class="control-group">
-        <button class="btn btn-outline" style="font-size:0.7rem; padding:5px;" id="reset-focus">🎯 Reset Focus Center</button>
-    </div>
-
-    <div id="custom-ui" class="control-group" style="display:none;">
-        <label>Custom Size</label>
-        <div style="display:flex; gap:5px;">
-            <input type="number" id="custom-w" placeholder="W" value="1920">
-            <input type="number" id="custom-h" placeholder="H" value="1080">
-        </div>
-        <button class="btn btn-primary" id="add-custom" style="margin-top:5px; font-size:0.7rem;">+ Add Crop</button>
-    </div>
-
-     <div class="control-group">
-         <label>Source Image</label>
-          <div id="crop-upload-wrapper">
-              <label class="upload-card" for="file-input">
-                  <span class="upload-card-icon arrow-icon">&#8595;</span>
-                  <strong>Choose a source image</strong>
-                  <span>or drag it here.</span>
-                  <input type="file" id="file-input" accept="image/*" hidden>
-              </label>
-          </div>
-     </div>
-
-    <button id="download-all-btn" class="btn btn-success" disabled>📦 Download All (.zip)</button>
+  </header>
+  <div class="tool-editor">
+    <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Crop Controls">
+      <div class="tool-side-scroll">
+        <section class="tool-section" id="crop-upload-wrapper">
+          <label class="tool-drop compact" for="file-input">
+            <input type="file" id="file-input" class="visually-hidden" accept="image/*">
+            <i class="bi bi-image" aria-hidden="true"></i>
+            <strong>Open an image</strong>
+          </label>
+        </section>
+        <section class="tool-section" aria-label="Sizes">
+          <label class="tool-field" for="mode-select">
+            <span>Sizes for</span>
+            <select id="mode-select">
+              <option value="unity">Unity Publisher Portal</option>
+              <option value="steam">Steam Store</option>
+              <option value="epic">Epic Games Store</option>
+              <option value="mobile">App Store and Play Store</option>
+              <option value="social">Social media</option>
+              <option value="custom">My own sizes</option>
+            </select>
+          </label>
+          <ul class="crop-sizes" id="size-list"></ul>
+          <form class="crop-custom" id="custom-ui" novalidate hidden>
+            <label class="tool-field" for="custom-w"><span>Width</span><input type="number" id="custom-w" min="1" max="8192" value="1920"></label>
+            <label class="tool-field" for="custom-h"><span>Height</span><input type="number" id="custom-h" min="1" max="8192" value="1080"></label>
+            <button id="add-custom" type="submit"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add</button>
+          </form>
+        </section>
+        <section class="tool-section" aria-labelledby="fit-title">
+          <h2 id="fit-title">Fit</h2>
+          <label class="tool-field" for="global-strategy">
+            <span>When the shape differs</span>
+            <select id="global-strategy">
+              <option value="cover">Crop to fill</option>
+              <option value="contain">Scale to fit, add borders</option>
+            </select>
+          </label>
+          <p class="tool-hint">Click a cropped preview to choose the spot that stays in the middle.</p>
+          <button id="reset-focus" type="button" disabled><i class="bi bi-crosshair" aria-hidden="true"></i>Center the crop again</button>
+        </section>
+        <section class="tool-section" aria-labelledby="bg-title">
+          <h2 id="bg-title">Background</h2>
+          <label class="tool-check" for="transparent-bg-enabled"><input type="checkbox" id="transparent-bg-enabled"> Keep it transparent</label>
+          <label class="tool-field" for="bg-picker"><span>Border color</span><input type="color" id="bg-picker" value="#000000"></label>
+        </section>
+        <section class="tool-section" id="auto-crop-controls" aria-labelledby="trim-title">
+          <h2 id="trim-title">Trim</h2>
+          <label class="tool-check" for="auto-crop-enabled"><input type="checkbox" id="auto-crop-enabled"> Cut off empty transparent edges first</label>
+          <label class="tool-field" for="auto-crop-mode">
+            <span>Trimmed shape</span>
+            <select id="auto-crop-mode" disabled>
+              <option value="tight">As tight as possible</option>
+              <option value="square">Keep it square</option>
+            </select>
+          </label>
+        </section>
+      </div>
+      <div class="tool-side-foot">
+        <button id="download-all-btn" class="primary" type="button" disabled><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>Download all (ZIP)</button>
+      </div>
+    </aside>
+    <main class="tool-stage">
+      <div class="tool-stage-bar"><p class="tool-status" id="status" role="status">Open an image to start.</p></div>
+      <label class="tool-empty crop-empty" id="empty-state" for="file-input">
+        <i class="bi bi-crop" aria-hidden="true"></i>
+        <strong>Drop, paste or choose an image</strong>
+        <span>Every size of the chosen platform shows up here, ready to download.</span>
+      </label>
+      <div class="tool-empty" id="empty-sizes" hidden>
+        <i class="bi bi-aspect-ratio" aria-hidden="true"></i>
+        <strong>No sizes yet</strong>
+        <span>Enter a width and a height and press Add.</span>
+      </div>
+      <div class="crop-grid" id="previews" hidden></div>
+    </main>
+  </div>
 </div>
-
-<div class="main">
-    <div class="grid" id="previews"></div>
-</div>
-
 <script src="../../shared/zip-writer.js"></script>
-<script src="script.js?v=2"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+<script src="script.js?v=3"></script>
+<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

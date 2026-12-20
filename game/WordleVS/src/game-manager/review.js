@@ -81,15 +81,6 @@ Answer NO if it feels obscure, malformed, not really a word, or mainly from a di
                 word: solution,
                 ...reviewResult
             };
-            this.players.forEach(player => {
-                if (player.solution !== solution) return;
-                if (player.lastRoundSummary) {
-                    player.lastRoundSummary.text = `${player.lastRoundSummary.text} · ${reviewResult.note}`;
-                } else {
-                    player.roundNote = reviewResult.note;
-                }
-                player.updateUI();
-            });
         }
 
         async reviewSolvedWordForRound(solution, language, wordLength = this.wordLength, styleOptions = this.wordStyleOptions) {
@@ -97,7 +88,7 @@ Answer NO if it feels obscure, malformed, not really a word, or mainly from a di
             if (normalized.length !== clampWordLength(wordLength)) {
                 return {
                     accepted: false,
-                    note: 'Post-solve review flagged the solution as malformed and removed it for future rounds.'
+                    note: ''
                 };
             }
 
@@ -106,17 +97,24 @@ Answer NO if it feels obscure, malformed, not really a word, or mainly from a di
                 return cached.promise;
             }
 
+            if (this.ollamaReady === false || this.roundWordSource === 'builtin') {
+                return { accepted: true, reviewApplied: false, note: '' };
+            }
+
+            const token = this.matchToken;
+            this.updateRoundStatus('The models check the word...');
             const promise = (async () => {
-                const review = await this.reviewCandidateWithModels(normalized, language);
-                const languageAccepted = review.accepted ? await this.verifyWordLanguage(normalized, language) : false;
+                let review;
+                let languageAccepted;
+                try {
+                    review = await this.reviewCandidateWithModels(normalized, language);
+                    languageAccepted = review.accepted ? await this.verifyWordLanguage(normalized, language) : false;
+                } catch (error) {
+                    console.warn(`Could not check "${normalized}".`, error);
+                    return { accepted: true, reviewApplied: false, note: '' };
+                }
                 const accepted = review.accepted && languageAccepted;
-                const note = accepted
-                    ? review.reviewApplied
-                        ? `Post-solve review accepted the word (${review.yesVotes} yes / ${review.noVotes} no).`
-                        : 'Post-solve review accepted the word.'
-                    : review.reviewApplied
-                        ? `Post-solve review flagged the word invalid for future rounds (${review.noVotes} no / ${review.yesVotes} yes).`
-                        : 'Post-solve review flagged the word invalid for future rounds.';
+                const note = `The models ${accepted ? 'accepted' : 'rejected'} the word${review.reviewApplied ? `, ${review.yesVotes} yes and ${review.noVotes} no` : ''}.`;
 
                 if (accepted) {
                     this.rememberModelWord(this.wordModel, language, normalized, wordLength, styleOptions, 'word');
@@ -145,7 +143,7 @@ Answer NO if it feels obscure, malformed, not really a word, or mainly from a di
                     note,
                     reviewedAt: Date.now()
                 };
-                this.applySolvedWordReviewSummary(normalized, result);
+                if (token === this.matchToken) this.applySolvedWordReviewSummary(normalized, result);
                 return result;
             })();
 

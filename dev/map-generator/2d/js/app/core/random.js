@@ -17,15 +17,16 @@ function valueOrFallback(value, fallback) {
       };
     }
 
+    // Without a seed each new map picks one, and changing an option reuses it, so the map does not jump around.
+    var automaticSeed = "";
+    var keepAutomaticSeed = false;
+
     function beginGenerationRandom() {
-      var seedText = generationSeed;
-      if (!seedText) {
-        generationRandom = Math.random;
-        lastGenerationSeedLabel = "random";
-        return;
+      if (!generationSeed && (!keepAutomaticSeed || !automaticSeed)) {
+        automaticSeed = String(Math.floor(1 + Math.random() * 999999));
       }
-      generationRandom = createSeededRandom(seedText);
-      lastGenerationSeedLabel = seedText;
+      lastGenerationSeedLabel = generationSeed || automaticSeed;
+      generationRandom = createSeededRandom(lastGenerationSeedLabel);
     }
 
     function randomValue() {
@@ -39,7 +40,7 @@ function valueOrFallback(value, fallback) {
     }
 
     function randomizeGenerationSeed() {
-      generationSeed = String(Date.now());
+      generationSeed = String(Math.floor(1 + Math.random() * 999999));
       setInputValue("generationSeed", generationSeed);
       generateMapIfReady();
     }
@@ -47,5 +48,5 @@ function valueOrFallback(value, fallback) {
     function clearGenerationSeed() {
       generationSeed = "";
       setInputValue("generationSeed", "");
-      generateMapIfReady();
+      generateMap();
     }

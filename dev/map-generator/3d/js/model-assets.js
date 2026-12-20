@@ -29,14 +29,16 @@ function extractObject(result) {
 }
 
 function normalizeObject(object, scale) {
-  const root = object.clone(true);
-  const box = new THREE.Box3().setFromObject(root);
+  const inner = object.clone(true);
+  const root = new THREE.Group();
+  const box = new THREE.Box3().setFromObject(inner);
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
   box.getSize(size);
   box.getCenter(center);
   const maxAxis = Math.max(size.x, size.y, size.z, 0.0001);
-  root.position.sub(center);
+  inner.position.sub(center);
+  root.add(inner);
   root.scale.multiplyScalar(scale / maxAxis);
   root.traverse(child => {
     if (child.isMesh) {
@@ -80,6 +82,11 @@ export async function importModelFiles(files, options) {
     imported.push(asset);
   }
   return imported;
+}
+
+export function removeModelAsset(id) {
+  const index = assets.findIndex(asset => asset.id === id);
+  if (index >= 0) assets.splice(index, 1);
 }
 
 export function getModelAssets() {

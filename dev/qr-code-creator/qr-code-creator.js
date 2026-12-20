@@ -19,6 +19,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const downloadBtn = document.getElementById("download-btn");
   const message = document.getElementById("qr-message");
   const uploadZone = document.getElementById("upload-zone");
+  const logoControls = document.getElementById("logo-controls");
+  const logoName = document.getElementById("file-name-text");
   const logoThumb = document.getElementById("logo-preview-thumb");
   const charCount = document.getElementById("char-count");
   const sliders = [
@@ -47,16 +49,37 @@ document.addEventListener("DOMContentLoaded", () => {
       : [0, 0, 0];
   }
 
-  function showMessage(text) {
+  function showMessage(text, tone = "error") {
     message.textContent = text;
+    message.dataset.tone = tone;
     message.hidden = !text;
   }
 
-  function showPlaceholder(text) {
-    const placeholder = document.createElement("span");
-    placeholder.className = "placeholder-text";
-    placeholder.textContent = text;
+  function showPlaceholder(title, text) {
+    const placeholder = document.createElement("div");
+    placeholder.className = "tool-empty";
+    placeholder.innerHTML = '<i class="bi bi-qr-code" aria-hidden="true"></i><strong></strong><span></span>';
+    placeholder.querySelector("strong").textContent = title;
+    placeholder.querySelector("span").textContent = text;
     preview.replaceChildren(placeholder);
+  }
+
+  function luminance(hex) {
+    const [red, green, blue] = hexToRgb(hex).map(channel => {
+      const value = channel / 255;
+      return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  }
+
+  function scanWarning() {
+    const background = luminance(bgColor.value);
+    const dark = gradientToggle.checked ? [gradientStartColor, gradientEndColor, eyeColor] : [fgColor, eyeColor];
+    const contrast = Math.min(...dark.map(color => (background + 0.05) / (luminance(color.value) + 0.05)));
+    if (contrast < 1) return "The code is lighter than its background. Many phones cannot scan that.";
+    if (contrast < 3) return "The colors are very close. Some phones may not scan this code.";
+    if (uploadedImage && getNumber(logoSize) > 28) return "A large logo can hide too much of the code. Test it with your phone.";
+    return "";
   }
 
   function drawUploadedImage(context, qrSize, border) {
@@ -151,12 +174,11 @@ document.addEventListener("DOMContentLoaded", () => {
     downloadBtn.disabled = true;
     showMessage("");
     if (!text) {
-      showPlaceholder("Enter text or a URL to preview the QR code.");
+      showPlaceholder("Enter a link or text", "The QR code appears here while you type.");
       return;
     }
     if (typeof QRCode !== "function") {
-      showMessage("The QR library could not load. Reload the tool and try again.");
-      showPlaceholder("Preview unavailable");
+      showPlaceholder("The QR code maker did not load", "Reload the tool and try again.");
       return;
     }
     let code;
@@ -168,21 +190,21 @@ document.addEventListener("DOMContentLoaded", () => {
         correctLevel: QRCode.CorrectLevel.H
       });
     } catch {
-      showMessage("This content does not fit in one QR code. Shorten the text and try again.");
-      showPlaceholder("Preview unavailable");
+      showPlaceholder("That is too much text for one QR code", "Shorten it, or link to a page instead.");
       return;
     }
     const size = getNumber(sizeSlider);
     const matrix = code._oQRCode;
     if (size < matrix.getModuleCount() + quietModules * 2) {
-      showMessage("Increase the image size to fit this QR code.");
-      showPlaceholder("Preview unavailable");
+      showPlaceholder("The picture is too small for this much text", "Raise the picture size or shorten the text.");
       return;
     }
     const canvas = composeQrCanvas(matrix, size);
     preview.replaceChildren(canvas);
     currentQr = {canvas, text};
     downloadBtn.disabled = false;
+    const warning = scanWarning();
+    showMessage(warning || `${canvas.width} × ${canvas.height} px`, warning ? "warning" : "");
   }
 
   function debounce(fn, delay) {
@@ -191,6 +213,15 @@ document.addEventListener("DOMContentLoaded", () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => fn(...args), delay);
     };
+  }
+
+  function showLogo(name, dataUrl) {
+    logoName.textContent = name || "Add a logo";
+    uploadZone.querySelector(".bi").hidden = Boolean(name);
+    logoThumb.hidden = !name;
+    if (name) logoThumb.src = dataUrl;
+    else logoThumb.removeAttribute("src");
+    logoControls.hidden = !name;
   }
 
   async function loadImage(file) {
@@ -213,11 +244,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (request !== uploadRequest) return;
       uploadedImage = image;
       uploadedImageName = file.name;
-      uploadZone.classList.add("has-file");
-      document.getElementById("file-name").style.display = "flex";
-      document.getElementById("file-name-text").textContent = file.name;
-      logoThumb.src = dataUrl;
-      logoThumb.style.display = "block";
+      showLogo(file.name, dataUrl);
       generateQR();
     } catch {
       if (request === uploadRequest) showMessage("This image could not be opened. Try a different file.");
@@ -245,17 +272,26 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
   colors.forEach(([color, name]) => {
     color.addEventListener("input", () => {
-      document.getElementById(`${name}-preview`).style.background = color.value;
       document.getElementById(`${name}-hex`).textContent = color.value;
       generateQR();
     });
   });
   gradientToggle.addEventListener("change", () => {
-    document.getElementById("gradient-card").classList.toggle("active", gradientToggle.checked);
+    document.getElementById("gradient-card").hidden = !gradientToggle.checked;
+    fgColor.disabled = gradientToggle.checked;
     generateQR();
   });
   logoFile.addEventListener("change", () => {
     void loadImage(logoFile.files?.[0] || null);
+    logoFile.value = "";
+  });
+  document.getElementById("logo-remove").addEventListener("click", () => {
+    uploadRequest++;
+    uploadedImage = null;
+    uploadedImageName = "";
+    showLogo("");
+    generateQR();
+    logoFile.focus();
   });
   uploadZone.addEventListener("dragover", event => {
     event.preventDefault();
@@ -273,7 +309,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     input.focus();
-    showMessage("Enter text or a URL first.");
+    showMessage("Enter a link or text first.");
   });
   downloadBtn.addEventListener("click", () => {
     if (!currentQr) return;

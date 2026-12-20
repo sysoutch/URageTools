@@ -1,37 +1,42 @@
-:root { --bg: #120d0d; --panel: rgba(24, 14, 14, 0.92); --panel-strong: rgba(18, 11, 11, 0.98); --accent: #ff8a4d; --text: #f6f1ee; --muted: #c8b6ae; --line: rgba(255, 180, 128, 0.18); }
-body[data-dashboard-theme="water"] { --bg: #0d1522; --panel: rgba(12, 21, 37, 0.94); --panel-strong: rgba(10, 17, 29, 0.98); --accent: #59b6ff; --text: #eef5ff; --muted: #a9bfd8; --line: rgba(114, 190, 255, 0.18); }
-body[data-dashboard-theme="nature"] { --bg: #11170f; --panel: rgba(18, 24, 16, 0.94); --panel-strong: rgba(13, 19, 11, 0.98); --accent: #82cd5f; --text: #f2f8ee; --muted: #bccfaf; --line: rgba(146, 213, 120, 0.18); }
-body[data-dashboard-theme="rock"] { --bg: #151515; --panel: rgba(24, 24, 24, 0.95); --panel-strong: rgba(16, 16, 16, 0.98); --accent: #c4ae8a; --text: #f2efea; --muted: #b7aea2; --line: rgba(196, 190, 176, 0.18); }
-body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; background: radial-gradient(circle at top right, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 38%), linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%), var(--bg); color: var(--text); overflow: hidden; }
-#toolbar { width: 60px; background: var(--panel-strong); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 10px; z-index: 100; }
-.tool-btn { width: 40px; height: 40px; background: rgba(255,255,255,0.06); border: 1px solid var(--line); color: white; cursor: pointer; border-radius: 8px; font-size: 18px; display: flex; align-items: center; justify-content: center; }
-.tool-btn.active { background: var(--accent); border-color: #fff; }
-#code-side { width: 300px; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
-#canvas-side { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.24); overflow: auto; outline: none; }
-#canvas-side.drag-over { background: rgba(255,255,255,0.08); box-shadow: inset 0 0 50px var(--accent); }
-#svg-render { background: white; background-image: radial-gradient(#ccc 1px, transparent 1px); background-size: 10px 10px; position: relative; box-shadow: 0 0 30px rgba(0,0,0,0.5); }
-#svg-render svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.selected { outline: 2px dashed #ff9800 !important; outline-offset: 2px; }
-.draggable { cursor: move; }
-.handle { width: 10px; height: 10px; background: #ff9800; position: absolute; border: 1px solid white; border-radius: 2px; z-index: 1000; }
-#inspector-side { width: 240px; background: var(--panel); border-left: 1px solid var(--line); padding: 15px; }
-textarea { flex: 1; background: var(--panel-strong); color: color-mix(in srgb, var(--accent) 78%, white 22%); border: none; padding: 10px; font-family: monospace; outline: none; resize: none; font-size: 11px; }
-button.action-btn { width: 100%; padding: 8px; margin-bottom: 5px; cursor: pointer; background: rgba(255,255,255,0.06); color: white; border: 1px solid var(--line); border-radius: 8px; }
+/* Layout and controls come from shared/css/tool-ui.css. */
+.svg-code-head { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px var(--ui-gap); border-bottom: 1px solid var(--ui-line); }
+#svgInput { padding: 12px var(--ui-gap); border: 0; border-radius: 0; font: 13px/1.6 var(--ui-font-mono); overflow-wrap: anywhere; resize: none; }
+#svgInput:focus-visible { box-shadow: inset 0 0 0 2px var(--ui-accent); }
+#code-side > .tool-status { padding: 10px var(--ui-gap); border-top: 1px solid var(--ui-line); }
+#code-side > .tool-status:empty { display: none; }
 
-/* Responsive editor: tablet keeps three compact panes; phone gives source, canvas, and inspector separate vertical regions. */
-@media (min-width: 701px) and (max-width: 1050px) {
-  #code-side { width: 250px; }
-  #inspector-side { width: 210px; padding: 12px; }
-  #toolbar { width: 54px; }
-  .tool-btn { width: 36px; height: 36px; }
+.tool-btn { min-width: 38px; padding-inline: 8px; font-size: 15px; }
+.svg-ellipse { transform: scaleY(.68); }
+.svg-work { position: relative; flex: 1 1 auto; min-height: 0; }
+.svg-scroll { display: flex; width: 100%; height: 100%; padding: 24px; overflow: auto; }
+.svg-scroll:focus-visible { box-shadow: inset 0 0 0 2px var(--ui-accent); }
+.svg-scroll.drag-over { outline: 2px dashed var(--ui-accent); outline-offset: -8px; }
+/* Paper is white in every theme, as the exported drawing is usually seen. */
+.svg-paper { position: relative; flex: none; margin: auto; background: #fff radial-gradient(#ccc 1px, transparent 1px) 0 0 / 10px 10px; box-shadow: 0 0 0 1px var(--ui-line-strong), 0 6px 24px rgb(0 0 0 / .25); }
+#svg-render { position: absolute; inset: 0; touch-action: none; }
+#svg-render.drawing { cursor: crosshair; }
+#selection i { position: absolute; outline: 2px dashed #e8590c; outline-offset: 1px; pointer-events: none; }
+.handle { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff; border-radius: 4px; background: #e8590c; box-shadow: 0 0 0 1px rgb(0 0 0 / .35); touch-action: none; }
+#h-tl, #h-br { cursor: nwse-resize; }
+#h-tr, #h-bl { cursor: nesw-resize; }
+.svg-zoom { display: flex; margin-left: auto; }
+#zoomFit { min-width: 58px; padding-inline: 4px; font-variant-numeric: tabular-nums; }
+
+.svg-paint, .svg-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 12px; }
+.svg-keys { line-height: 1.9; }
+#inspector-side .tool-side-foot > * { flex: 1 1 auto; gap: 6px; padding-inline: 8px; }
+#inspector-side .tool-side-foot { flex-wrap: nowrap; }
+
+@media (max-width: 1250px) { .svg-bar-text { display: none; } }
+@media (max-width: 859.98px) {
+    #code-side { order: 2; border-top: 1px solid var(--ui-line); }
+    #svgInput { min-height: 260px; font-size: 14px; }
+    .svg-scroll { padding: 14px; }
+    .svg-keys { display: none; }
 }
-@media (max-width: 700px) {
-  body { display: grid; grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: minmax(180px, 28dvh) minmax(340px, 56dvh) auto; height: auto; min-height: 100dvh; overflow: auto; }
-  #toolbar { grid-row: 1 / -1; width: 52px; padding: 8px 0; gap: 8px; position: sticky; top: 0; height: 100dvh; }
-  .tool-btn { width: 36px; height: 36px; font-size: 16px; }
-  #code-side { grid-column: 2; grid-row: 1; width: auto; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
-  #canvas-side { grid-column: 2; grid-row: 2; min-height: 340px; }
-  #inspector-side { grid-column: 2; grid-row: 3; width: auto; border-left: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 12px; }
-  #inspector-side h3, #sel-count { grid-column: 1 / -1; }
-  #controls { margin-top: 0 !important; }
+@media (pointer: coarse) { .handle { width: 22px; height: 22px; margin: -11px 0 0 -11px; } }
+/* Phones: zoom stands beside the paper. */
+@media (max-width: 520px) {
+    .svg-zoom { position: absolute; right: 6px; bottom: 8px; z-index: 1; flex-direction: column-reverse; align-items: center; border-radius: var(--ui-radius); background: color-mix(in srgb, var(--ui-panel) 88%, transparent); }
+    #zoomFit { min-width: 0; font-size: 12px; }
 }

@@ -29,7 +29,7 @@ An interactive HTML5 dashboard for prototyping and previewing game "juice" — t
 1. **Enter Actions**: Type action names in the textarea (one per line) — e.g., "jump", "hit", "explosion"
 2. **Generate**: Click "Generate" to create juice profiles for all listed actions
 3. **Preview**: Click any action button on the stage to preview its effects
-4. **Customize**: Edit preset parameters in the inspector panel on the right
+4. **Customize**: Edit preset parameters on the left
 5. **Export**: Select your target engine and copy the generated code snippet
 
 ## Built-in Action Profiles

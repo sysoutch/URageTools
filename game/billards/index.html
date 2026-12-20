@@ -1,52 +1,28 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<script src="../../shared/dashboard-theme.js"></script>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #1a1a1a;
-      touch-action: none;
-    }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-  </style>
-<title>Billards | URage Tools</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="0; url=./dist/index.html">
+<title>Billiards | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/game/billards/">
 <meta name="description" content="Play billiards against computer opponents in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="URage Tools">
 <meta property="og:url" content="https://urage.net/tools/game/billards/">
-<meta property="og:title" content="Billards | URage Tools">
+<meta property="og:title" content="Billiards | URage Tools">
 <meta property="og:description" content="Play billiards against computer opponents in your browser.">
 <meta property="og:image" content="https://urage.net/tools/game/billards/thumbnail.png">
-<meta property="og:image:alt" content="Billards preview">
+<meta property="og:image:alt" content="Billiards preview">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Billards | URage Tools">
+<meta name="twitter:title" content="Billiards | URage Tools">
 <meta name="twitter:description" content="Play billiards against computer opponents in your browser.">
 <meta name="twitter:image" content="https://urage.net/tools/game/billards/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <canvas id="gameCanvas"></canvas>
-  <script type="module" src="/src/main.ts"></script>
-
-<script src="../../shared/dashboard-tool-bridge.js"></script>
-<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-<script src="../../shared/dashboard-generic-input-receiver.js"></script>
+  <p><a href="./dist/index.html">Open Billiards</a></p>
+  <script src="../../shared/dashboard-theme.js"></script>
+  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
+  <script>window.location.replace("./dist/index.html");</script>
 </body>
 </html>

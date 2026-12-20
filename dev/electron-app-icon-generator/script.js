@@ -15,38 +15,91 @@ window.registerDashboardThemeSync();
         { suffix: '@5x', scale: 5 }
     ];
 
+    const PREVIEW_SIZES = [256, 128, 64, 48, 32, 16];
+    const previewArea = document.getElementById('previewArea');
+    const emptyState = document.getElementById('emptyState');
+    const statusLine = document.getElementById('status');
+    const downloadButtons = [document.getElementById('dlIcons'), document.getElementById('dlAssets')];
+
+    function setStatus(text, tone = '') {
+        statusLine.textContent = text;
+        statusLine.dataset.tone = tone;
+    }
+
+    document.getElementById('scaleList').replaceChildren(...DPI_SCALES.map(({ suffix, scale }) => {
+        const item = document.createElement('li');
+        const name = document.createElement('code');
+        const size = document.createElement('span');
+        name.textContent = 'icon' + suffix + '.png';
+        size.textContent = Math.round(32 * scale) + ' px';
+        item.append(name, size);
+        return item;
+    }));
+
     fileInput.onchange = () => {
         const file = fileInput.files[0];
         fileInput.value = '';
         loadFile(file);
     };
-    dropArea.ondragover = (e) => { e.preventDefault(); dropArea.style.borderColor = "var(--forge-blue)"; };
-    dropArea.ondragleave = () => dropArea.style.borderColor = "#444";
-    dropArea.ondrop = (e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); };
+    for (const area of [dropArea, previewArea]) {
+        area.addEventListener('dragover', event => { event.preventDefault(); area.classList.add('dragging'); });
+        area.addEventListener('dragleave', () => area.classList.remove('dragging'));
+        area.addEventListener('drop', event => {
+            event.preventDefault();
+            area.classList.remove('dragging');
+            loadFile(event.dataTransfer.files[0]);
+        });
+    }
+    document.addEventListener('paste', event => loadFile([...(event.clipboardData?.files || [])].find(file => file.type.startsWith('image/'))));
+
+    document.querySelectorAll('[data-backdrop]').forEach(button => button.addEventListener('click', () => {
+        document.querySelectorAll('[data-backdrop]').forEach(other => other.classList.toggle('active', other === button));
+        previewSection.className = 'icon-sizes backdrop-' + button.dataset.backdrop;
+    }));
 
     let loadVersion = 0;
     async function loadFile(file) {
         if (!file) return;
         const version = ++loadVersion;
-        const label = dropArea.querySelector('.upload-btn-text');
         const url = URL.createObjectURL(file);
         const image = new Image();
         image.src = url;
-        label.textContent = 'Opening ' + file.name + '...';
+        setStatus('Opening ' + file.name + '…');
         try {
             await image.decode();
             if (version !== loadVersion) return;
+            const { naturalWidth: width, naturalHeight: height } = image;
+            if (!width || !height) throw new Error('No size');
             sourceImg = image;
-            previewSection.style.display = 'flex';
-            label.textContent = 'Loaded ' + file.name + '. Choose another image';
+            document.getElementById('dropLabel').textContent = 'Open another image';
+            const notes = [];
+            if (width !== height) notes.push('The picture is not square, so its middle is used.');
+            if (Math.min(width, height) < 1024) notes.push('It is smaller than 1024 px, so the largest icons will look soft.');
+            document.getElementById('sourceNote').textContent = notes.join(' ') || 'Square and large enough for every size.';
+            renderPreviews(image);
+            downloadButtons.forEach(button => { button.disabled = false; });
+            setStatus(`${file.name}, ${width} × ${height} px`);
         } catch {
-            if (version === loadVersion) label.textContent = 'Could not open this image. Choose another file.';
+            if (version === loadVersion) setStatus('Could not open ' + file.name + '. Choose a PNG, JPEG or WebP picture.', 'error');
         } finally {
             URL.revokeObjectURL(url);
         }
     }
 
-    async function resize(size, image = sourceImg) {
+    function renderPreviews(image) {
+        previewSection.replaceChildren(...PREVIEW_SIZES.map(size => {
+            const figure = document.createElement('figure');
+            const caption = document.createElement('figcaption');
+            figure.dataset.size = size;
+            caption.textContent = size + ' px';
+            figure.append(drawIcon(size, image), caption);
+            return figure;
+        }));
+        previewSection.hidden = false;
+        emptyState.hidden = true;
+    }
+
+    function drawIcon(size, image) {
         const canvas = document.createElement('canvas');
         canvas.width = size; canvas.height = size;
         const ctx = canvas.getContext('2d');
@@ -54,7 +107,11 @@ window.registerDashboardThemeSync();
         ctx.imageSmoothingQuality = 'high';
         const edge = Math.min(image.naturalWidth, image.naturalHeight);
         ctx.drawImage(image, (image.naturalWidth - edge) / 2, (image.naturalHeight - edge) / 2, edge, edge, 0, 0, size, size);
-        return new Promise(res => canvas.toBlob(res, 'image/png'));
+        return canvas;
+    }
+
+    function resize(size, image = sourceImg) {
+        return new Promise(res => drawIcon(size, image).toBlob(res, 'image/png'));
     }
 
     // Binary ICO and ICNS logic (same as previous optimized version)
@@ -117,8 +174,9 @@ window.registerDashboardThemeSync();
             link.download = type === 'icons' ? 'forge_app_icons.zip' : 'high_dpi_assets.zip';
             link.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setStatus('Saved ' + link.download + '.', 'success');
         } catch {
-            dropArea.querySelector('.upload-btn-text').textContent = 'Could not generate the icon archive. Try another image.';
+            setStatus('Could not make the icons. Try another image.', 'error');
         } finally {
             button.disabled = false;
         }

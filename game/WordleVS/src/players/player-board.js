@@ -1,4 +1,4 @@
-﻿import {
+import {
     AI_GUESS_POOL_TARGET,
     AI_PROMPT_MEMORY_BANK_HINT_LIMIT,
     AI_MATCH_CHOICE_ATTEMPTS,
@@ -55,6 +55,8 @@ export class PlayerBoard {
         this.roundActionToken = 0;
         this.pendingMoveTimer = null;
         this.guessValidatorProvider = options.guessValidatorProvider || (() => ({ allowed: true, reason: '' }));
+        this.keyboardContainer = options.keyboardContainer || null;
+        this.language = options.language || '';
         this.guessPoolTarget = Math.max(1, parseInt(options.guessPoolTarget, 10) || AI_GUESS_POOL_TARGET);
         this.stats = {
             passed: 0,
@@ -64,7 +66,7 @@ export class PlayerBoard {
             totalSolveSteps: 0,
             bestSolveSteps: null
         };
-        this.roundNote = 'Awaiting round start';
+        this.roundNote = 'Waiting for the word...';
         this.lastRoundSummary = null;
         this.validationMessage = '';
         this.render();
@@ -76,115 +78,62 @@ export class PlayerBoard {
         this.solution = solution;
         this.guesses = [];
         this.currentGuess = '';
+        this.lastRoundSummary = null;
         this.gameOver = false;
         this.thinking = false;
         this.typing = false;
         this.status = 'playing';
         this.validationMessage = '';
-        this.roundNote = roundNumber > 0 ? `Round ${roundNumber} is live.` : 'New round ready.';
+        this.roundNote = roundNumber > 0 ? 'The word is ready.' : 'New word ready.';
         this.updateUI();
     }
 
     render() {
-        this.boardElement = document.createElement('div');
-        this.boardElement.className = 'player-board';
+        const make = (tag, className, parent, text = '') => {
+            const element = document.createElement(tag);
+            element.className = className;
+            element.textContent = text;
+            parent?.appendChild(element);
+            return element;
+        };
+        this.boardElement = make('article', 'player-board', null);
         this.boardElement.classList.toggle('is-ai', this.isAI);
         this.boardElement.id = `player-${this.id}`;
+        this.boardElement.setAttribute('aria-label', this.name);
         this.boardElement.onclick = () => {
             window.dispatchEvent(new CustomEvent('player-focus', { detail: { playerId: this.id } }));
         };
 
-        const headerEl = document.createElement('div');
-        headerEl.className = 'board-header';
+        const header = make('header', 'board-header', this.boardElement);
+        make('i', `bi ${this.isAI ? 'bi-robot' : 'bi-person-fill'}`, header).setAttribute('aria-hidden', 'true');
+        const heading = make('div', 'board-heading', header);
+        make('strong', 'player-name', heading, this.name).title = this.name;
+        this.playerTeamElement = make('span', 'player-team', heading);
+        this.playerTeamElement.hidden = true;
+        this.playerSubtitleElement = make('span', 'player-subtitle', heading);
+        this.playerSubtitleElement.hidden = true;
+        this.pointsElement = make('span', 'board-points', header);
 
-        const headingEl = document.createElement('div');
-        headingEl.className = 'board-heading';
-
-        const kickerEl = document.createElement('div');
-        kickerEl.className = 'player-kicker';
-        kickerEl.textContent = this.isAI ? 'AI Board' : 'Human Board';
-        headingEl.appendChild(kickerEl);
-
-        const nameEl = document.createElement('div');
-        nameEl.className = 'player-name';
-        nameEl.textContent = this.name;
-        headingEl.appendChild(nameEl);
-
-        this.playerTeamElement = document.createElement('div');
-        this.playerTeamElement.className = 'player-team hidden';
-        headingEl.appendChild(this.playerTeamElement);
-
-        this.playerSubtitleElement = document.createElement('div');
-        this.playerSubtitleElement.className = 'player-subtitle hidden';
-        headingEl.appendChild(this.playerSubtitleElement);
-
-        this.reactionsElement = document.createElement('div');
-        this.reactionsElement.className = 'board-reactions';
-
-        this.primaryReactionElement = document.createElement('div');
-        this.primaryReactionElement.className = 'board-reaction hidden';
-        this.primaryReactionElement.setAttribute('aria-hidden', 'true');
-
-        this.secondaryReactionElement = document.createElement('div');
-        this.secondaryReactionElement.className = 'board-reaction board-reaction-secondary hidden';
-        this.secondaryReactionElement.setAttribute('aria-hidden', 'true');
-
-        this.reactionsElement.appendChild(this.primaryReactionElement);
-        this.reactionsElement.appendChild(this.secondaryReactionElement);
-        headingEl.appendChild(this.reactionsElement);
-
-        this.boardStateElement = document.createElement('div');
-        this.boardStateElement.className = 'board-state';
-        this.boardStateElement.textContent = 'Ready';
-
-        headerEl.appendChild(headingEl);
-        headerEl.appendChild(this.boardStateElement);
-        this.boardElement.appendChild(headerEl);
-
-        this.boardMetricsElement = document.createElement('div');
-        this.boardMetricsElement.className = 'board-metrics';
-        this.boardMetricValues = {};
-        [
-            ['points', 'Score'],
-            ['solved', 'Solved'],
-            ['best', 'Best'],
-            ['average', 'Avg']
-        ].forEach(([key, label]) => {
-            this.boardMetricsElement.appendChild(this.createMetric(key, label));
-        });
-        this.boardElement.appendChild(this.boardMetricsElement);
-
-        this.boardSummaryElement = document.createElement('div');
-        this.boardSummaryElement.className = 'board-summary';
-        this.boardSummaryTitleElement = document.createElement('div');
-        this.boardSummaryTitleElement.className = 'board-summary-title';
-        this.boardSummaryTextElement = document.createElement('div');
-        this.boardSummaryTextElement.className = 'board-summary-text';
-        this.boardSummaryElement.appendChild(this.boardSummaryTitleElement);
-        this.boardSummaryElement.appendChild(this.boardSummaryTextElement);
-        this.boardElement.appendChild(this.boardSummaryElement);
-
-        this.gridElement = document.createElement('div');
-        this.gridElement.className = 'wordle-grid';
+        const area = make('div', 'board-area', this.boardElement);
+        this.gridElement = make('div', 'wordle-grid', area);
         this.gridElement.style.setProperty('--word-length', String(this.wordLength));
         for (let i = 0; i < MAX_GUESSES; i++) {
-            const row = document.createElement('div');
-            row.className = 'row';
-            row.style.setProperty('--word-length', String(this.wordLength));
+            const row = make('div', 'row', this.gridElement);
             for (let j = 0; j < this.wordLength; j++) {
-                const tile = document.createElement('div');
-                tile.className = 'tile';
-                tile.setAttribute('data-state', 'tbd');
-                row.appendChild(tile);
+                make('div', 'tile', row).setAttribute('data-state', 'empty');
             }
-            this.gridElement.appendChild(row);
         }
-        this.boardElement.appendChild(this.gridElement);
 
-        this.kbElement = document.createElement('div');
-        this.kbElement.className = 'keyboard';
+        const footer = make('footer', 'board-footer', this.boardElement);
+        this.boardStateElement = make('strong', 'board-state', footer);
+        this.reactionElement = make('span', 'board-reaction', footer);
+        this.boardNoteElement = make('p', 'board-note', footer);
+        this.boardMetricsElement = make('p', 'board-metrics', footer);
+
+        this.kbElement = make('div', 'keyboard', null);
+        this.kbElement.hidden = true;
         this.renderKeyboard();
-        this.boardElement.appendChild(this.kbElement);
+        if (!this.isAI && this.keyboardContainer) this.keyboardContainer.appendChild(this.kbElement);
 
         this.container.appendChild(this.boardElement);
     }
@@ -193,40 +142,22 @@ export class PlayerBoard {
         if (!this.playerSubtitleElement) return;
         const value = String(text || '').trim();
         this.playerSubtitleElement.textContent = value;
-        this.playerSubtitleElement.classList.toggle('hidden', value.length === 0);
+        this.playerSubtitleElement.hidden = value.length === 0;
     }
 
     setTeamLabel(text = '') {
         if (!this.playerTeamElement) return;
         const value = String(text || '').trim();
         this.playerTeamElement.textContent = value;
-        this.playerTeamElement.classList.toggle('hidden', value.length === 0);
+        this.playerTeamElement.hidden = value.length === 0;
     }
 
     setPresentation(peekMode = 'open', focusedPlayerId = this.id, canPeekOtherBoards = false) {
         this.peekMode = peekMode;
         this.isFocusedBoard = focusedPlayerId === this.id;
         this.canPeekOtherBoards = Boolean(canPeekOtherBoards);
-        this.boardElement.classList.toggle('show-keyboard', !this.isAI && this.isFocusedBoard);
+        this.kbElement.hidden = this.isAI || !this.isFocusedBoard;
         this.updateUI();
-    }
-
-    createMetric(key, label) {
-        const metric = document.createElement('div');
-        metric.className = 'board-metric';
-
-        const metricLabel = document.createElement('span');
-        metricLabel.className = 'board-metric-label';
-        metricLabel.textContent = label;
-
-        const metricValue = document.createElement('strong');
-        metricValue.className = 'board-metric-value';
-        metricValue.textContent = '0';
-
-        metric.appendChild(metricLabel);
-        metric.appendChild(metricValue);
-        this.boardMetricValues[key] = metricValue;
-        return metric;
     }
 
     renderKeyboard() {
@@ -236,7 +167,7 @@ export class PlayerBoard {
             'ZXCVBNM'
         ];
         if (this.styleOptions.allowExtendedLetters) {
-            rows.push(getExtendedKeyboardRow());
+            rows.push(getExtendedKeyboardRow(this.language));
         }
         rows.forEach((row, idx) => {
             const rowEl = document.createElement('div');
@@ -255,14 +186,20 @@ export class PlayerBoard {
     }
 
     createKey(text, className = '') {
-        const key = document.createElement('div');
+        const key = document.createElement('button');
+        key.type = 'button';
         key.className = `key ${className}`;
-        key.textContent = text;
         key.setAttribute('data-key', text);
-        key.onclick = event => {
-            event.stopPropagation();
-            this.handleInput(text);
-        };
+        if (text === 'DEL') {
+            key.innerHTML = '<i class="bi bi-backspace" aria-hidden="true"></i>';
+            key.setAttribute('aria-label', 'Delete');
+        } else {
+            key.textContent = text === 'ENTER' ? 'Enter' : text;
+        }
+        // Keep the focus where it is, so Enter never presses the last letter again.
+        key.onpointerdown = event => event.preventDefault();
+        key.onmousedown = event => event.preventDefault();
+        key.onclick = () => this.handleInput(text);
         return key;
     }
 
@@ -289,6 +226,9 @@ export class PlayerBoard {
         if (this.gameOver) return;
 
         if (key === 'ENTER') {
+            if (this.currentGuess.length < this.wordLength && this.solution) {
+                this.validationMessage = `The word needs ${this.wordLength} letters.`;
+            }
             this.submitGuess();
         } else if (key === 'DEL' || key === 'BACKSPACE') {
             this.validationMessage = '';
@@ -307,7 +247,7 @@ export class PlayerBoard {
     getGuessValidation(word) {
         const result = this.guessValidatorProvider(word, this);
         if (result === false) {
-            return { allowed: false, reason: 'Guess is not allowed.' };
+            return { allowed: false, reason: 'This guess is not allowed.' };
         }
         if (result === true || result == null) {
             return { allowed: true, reason: '' };
@@ -319,8 +259,8 @@ export class PlayerBoard {
     }
 
     describeSteps(steps) {
-        if (!steps || steps <= 0) return '0 steps';
-        return `${steps} ${steps === 1 ? 'step' : 'steps'}`;
+        if (!steps || steps <= 0) return '0 guesses';
+        return `${steps} ${steps === 1 ? 'guess' : 'guesses'}`;
     }
 
     getAverageSolveSteps() {
@@ -342,78 +282,44 @@ export class PlayerBoard {
         this.lastRoundSummary = { title, text };
     }
 
-    getPrimaryReaction() {
-        if (this.status === 'won') {
-            return { emoji: '\uD83E\uDD73', tone: 'celebrate', label: 'Solved' };
-        }
-        if (this.status === 'lost') {
-            return { emoji: '\uD83D\uDE22', tone: 'bad', label: 'Out of guesses' };
-        }
-        if (this.status === 'skipped') {
-            return { emoji: '\u23ED\uFE0F', tone: 'warn', label: 'Round skipped' };
-        }
-        if (this.validationMessage) {
-            return { emoji: '\uD83D\uDEAB', tone: 'bad', label: 'Rejected guess' };
-        }
-        if (this.typing) {
-            return { emoji: '\u270D\uFE0F', tone: 'focus', label: 'Typing guess' };
-        }
-        if (this.thinking) {
-            return { emoji: '\uD83E\uDD14', tone: 'focus', label: 'Thinking' };
-        }
-        if (!Array.isArray(this.guesses) || this.guesses.length === 0) {
-            return { emoji: '\uD83C\uDFAF', tone: 'focus', label: 'Ready to play' };
-        }
-        return null;
+    getState() {
+        const steps = this.describeSteps(this.guesses.length);
+        if (this.status === 'won') return ['bi-trophy-fill', 'success', `Solved in ${steps}`];
+        if (this.status === 'lost') return ['bi-x-circle', 'error', this.guesses.length >= MAX_GUESSES ? 'Out of guesses' : 'Out'];
+        if (this.status === 'skipped') return ['bi-skip-forward-fill', '', 'Not finished'];
+        if (this.validationMessage) return ['bi-exclamation-circle', 'error', 'Not accepted'];
+        if (this.typing) return ['bi-pencil', '', 'Typing'];
+        if (this.thinking) return ['bi-three-dots', '', 'Thinking'];
+        return ['bi-play', '', `Guess ${Math.min(MAX_GUESSES, this.guesses.length + 1)} of ${MAX_GUESSES}`];
     }
 
-    getSecondaryReaction() {
-        if (!Array.isArray(this.guesses) || this.guesses.length === 0) {
-            return null;
-        }
-
-        const latestGuess = this.guesses[this.guesses.length - 1];
-        const result = Array.isArray(latestGuess?.result) ? latestGuess.result : [];
-        const correctCount = result.filter(state => state === 'correct').length;
-        const presentCount = result.filter(state => state === 'present').length;
-        const progressScore = (correctCount * 2) + presentCount;
-        const guessesRemaining = this.getGuessesRemaining();
-
-        if (correctCount >= this.wordLength - 1 && guessesRemaining > 0) {
-            return { emoji: '\uD83E\uDDD0', tone: 'focus', label: 'One move away' };
-        }
-        if (progressScore >= Math.max(4, this.wordLength + 1)) {
-            return { emoji: '\uD83D\uDE0E', tone: 'celebrate', label: 'Excellent progress' };
-        }
-        if (correctCount >= 2 && presentCount >= 1) {
-            return { emoji: '\uD83D\uDD25', tone: 'good', label: 'Hot trail' };
-        }
-        if (progressScore >= Math.max(3, this.wordLength - 1)) {
-            return { emoji: '\uD83D\uDE42', tone: 'good', label: 'Strong progress' };
-        }
-        if (progressScore === 0) {
-            return { emoji: '\uD83D\uDE1E', tone: 'bad', label: 'No useful clues' };
-        }
-        if (correctCount === 0 && presentCount <= 1) {
-            return { emoji: '\uD83D\uDE15', tone: 'warn', label: 'Weak guess' };
-        }
-        return { emoji: '\uD83D\uDE42', tone: 'good', label: 'Some progress' };
+    getReaction() {
+        const result = this.guesses.at(-1)?.result;
+        if (!result || this.gameOver) return null;
+        const correct = result.filter(state => state === 'correct').length;
+        const present = result.filter(state => state === 'present').length;
+        const progress = (correct * 2) + present;
+        if (correct >= this.wordLength - 1) return ['bi-bullseye', 'One letter away'];
+        if (progress >= Math.max(4, this.wordLength + 1)) return ['bi-stars', 'Very close'];
+        if (correct >= 2 && present >= 1) return ['bi-fire', 'Hot trail'];
+        if (progress >= Math.max(3, this.wordLength - 1)) return ['bi-graph-up-arrow', 'Good guess'];
+        if (progress === 0) return ['bi-snow', 'Ice cold'];
+        return correct === 0 ? ['bi-thermometer-low', 'Lukewarm'] : ['bi-thermometer-half', 'Getting warmer'];
     }
 
-    setReactionElementState(element, reaction) {
-        if (!element) return;
-        element.classList.toggle('hidden', !reaction);
-        if (reaction) {
-            element.textContent = reaction.emoji;
-            element.dataset.tone = reaction.tone;
-            element.title = reaction.label;
-            element.setAttribute('aria-label', reaction.label);
-            return;
-        }
-        element.textContent = '';
-        element.dataset.tone = '';
-        element.title = '';
-        element.setAttribute('aria-label', '');
+    getNote(revealMode) {
+        if (this.gameOver && this.lastRoundSummary) return this.lastRoundSummary.text;
+        if (this.validationMessage) return this.validationMessage;
+        if (!this.isFocusedBoard && this.peekMode !== 'none' && !this.canPeekOtherBoards) return 'Opens after your first guess.';
+        if (!this.isFocusedBoard && revealMode === 'none') return 'Hidden until the word is solved.';
+        return this.roundNote;
+    }
+
+    setIconText(element, icon, text) {
+        const iconElement = document.createElement('i');
+        iconElement.className = `bi ${icon}`;
+        iconElement.setAttribute('aria-hidden', 'true');
+        element.replaceChildren(iconElement, text);
     }
 
     clearPendingMoveTimer() {
@@ -441,13 +347,13 @@ export class PlayerBoard {
             this.stats.bestSolveSteps = this.stats.bestSolveSteps === null
                 ? steps
                 : Math.min(this.stats.bestSolveSteps, steps);
-            this.setRoundSummary(`Solved in ${this.describeSteps(steps)}`, note || 'Waiting for round score...');
+            this.setRoundSummary('Solved', note || 'Counting the points...');
         } else if (status === 'lost') {
             this.stats.failed++;
-            this.setRoundSummary(`Missed after ${this.describeSteps(steps)}`, note || 'No score this round.');
+            this.setRoundSummary('Missed', note || 'No points for this word.');
         } else if (status === 'skipped') {
             this.stats.skipped++;
-            this.setRoundSummary('Round closed early', note || 'This board did not finish before the round moved on.');
+            this.setRoundSummary('Not finished', note || 'The round ended first.');
         }
 
         this.currentGuess = '';
@@ -492,13 +398,14 @@ export class PlayerBoard {
         const submittedWord = this.currentGuess;
         const validation = this.getGuessValidation(submittedWord);
         if (!validation.allowed) {
-            this.validationMessage = validation.reason || 'Guess is not allowed.';
+            this.validationMessage = validation.reason || 'This guess is not allowed.';
             this.roundNote = this.validationMessage;
             this.updateUI();
             return false;
         }
 
         this.validationMessage = '';
+        this.roundNote = '';
         const result = this.checkGuess(submittedWord);
         this.guesses.push({ word: submittedWord, result });
         window.dispatchEvent(new CustomEvent('player-submitted-guess', {
@@ -519,7 +426,7 @@ export class PlayerBoard {
                 }
             }));
         } else if (this.guesses.length >= MAX_GUESSES) {
-            this.completeRound('lost', 'Out of guesses.');
+            this.completeRound('lost', 'No points for this word.');
             window.dispatchEvent(new CustomEvent('player-finished', {
                 detail: {
                     playerId: this.id,
@@ -608,58 +515,16 @@ export class PlayerBoard {
             });
         });
 
-        const guessCount = this.guesses.length;
-        const stateLabel = this.status === 'won'
-            ? `Solved in ${this.describeSteps(guessCount)}`
-            : this.status === 'lost'
-                ? `Missed after ${MAX_GUESSES} guesses`
-                : this.status === 'skipped'
-                    ? 'Round closed'
-                    : this.typing
-                        ? 'Typing'
-                        : this.validationMessage
-                            ? 'Rejected'
-                            : this.thinking
-                                ? 'Thinking'
-                                : `${guessCount}/${MAX_GUESSES} guesses`;
-        if (this.boardStateElement) {
-            this.boardStateElement.textContent = stateLabel;
-        }
-        this.setReactionElementState(this.primaryReactionElement, this.getPrimaryReaction());
-        this.setReactionElementState(this.secondaryReactionElement, this.getSecondaryReaction());
-        if (this.boardMetricValues.points) {
-            this.boardMetricValues.points.textContent = String(this.stats.points);
-            this.boardMetricValues.solved.textContent = String(this.stats.passed);
-            this.boardMetricValues.best.textContent = this.stats.bestSolveSteps === null ? '\u2014' : this.describeSteps(this.stats.bestSolveSteps);
-            this.boardMetricValues.average.textContent = this.stats.passed > 0 ? this.getAverageSolveSteps() : '\u2014';
-        }
-        if (this.boardSummaryTitleElement && this.boardSummaryTextElement) {
-            if (this.gameOver && this.lastRoundSummary) {
-                this.boardSummaryTitleElement.textContent = this.lastRoundSummary.title;
-                this.boardSummaryTextElement.textContent = this.lastRoundSummary.text;
-            } else if (this.validationMessage) {
-                this.boardSummaryTitleElement.textContent = 'Guess rejected';
-                this.boardSummaryTextElement.textContent = this.validationMessage;
-            } else if (!this.isFocusedBoard && !this.canPeekOtherBoards && this.peekMode !== 'none') {
-                this.boardSummaryTitleElement.textContent = 'Peek locked';
-                this.boardSummaryTextElement.textContent = 'Submit your first guess to unlock other boards.';
-            } else if (!this.isFocusedBoard && revealMode === 'colors') {
-                this.boardSummaryTitleElement.textContent = 'Peek mode: colors only';
-                this.boardSummaryTextElement.textContent = 'Other boards expose clue colors, but not the guessed letters.';
-            } else if (!this.isFocusedBoard && revealMode === 'none') {
-                this.boardSummaryTitleElement.textContent = 'Peek mode: locked';
-                this.boardSummaryTextElement.textContent = 'Other boards stay hidden until the round resolves.';
-            } else {
-                this.boardSummaryTitleElement.textContent = this.roundNote;
-                this.boardSummaryTextElement.textContent = this.typing
-                    ? `Typing guess: ${this.currentGuess || createWordMask(this.wordLength)}`
-                    : this.thinking
-                    ? 'Evaluating shared clues and candidate rankings.'
-                    : guessCount > 0
-                        ? `${this.describeSteps(guessCount)} used this round.`
-                        : 'No guesses submitted in this round yet.';
-            }
-        }
+        const [icon, tone, label] = this.getState();
+        this.setIconText(this.boardStateElement, icon, label);
+        this.boardStateElement.dataset.tone = tone;
+        const reaction = this.getReaction();
+        this.reactionElement.hidden = !reaction;
+        if (reaction) this.setIconText(this.reactionElement, ...reaction);
+        this.boardNoteElement.textContent = this.getNote(revealMode);
+        this.pointsElement.textContent = `${this.stats.points} ${Math.abs(this.stats.points) === 1 ? 'point' : 'points'}`;
+        this.boardMetricsElement.hidden = this.stats.passed === 0;
+        this.boardMetricsElement.textContent = `${this.stats.passed} solved, best ${this.stats.bestSolveSteps}, average ${this.getAverageSolveSteps()}`;
         this.boardElement.classList.toggle('is-complete', this.gameOver);
         this.boardElement.classList.toggle('is-thinking', this.thinking);
         this.boardElement.classList.toggle('is-typing', this.typing);

@@ -1,10 +1,11 @@
-﻿'use strict';
+'use strict';
 
 const root = document.querySelector('.background-tool');
 const byId = id => document.getElementById(id);
 const preview = byId('preview-box');
 const cssOutput = byId('css-output');
 const status = byId('copy-status');
+const presets = root.querySelectorAll('[data-colors]');
 const previewRules = document.createElement('style');
 document.head.append(previewRules);
 
@@ -41,6 +42,9 @@ function render() {
   byId('blur-value').value = value('blur') + 'px';
   byId('opacity-value').value = Math.round(Number(value('opacity')) * 100) + '%';
 
+  byId('preview-stage').classList.toggle('glass', glass);
+  presets.forEach(button => button.setAttribute('aria-pressed', button.dataset.colors === value('color1') + ' ' + value('color2')));
+
   const rules = ['  background: ' + buildGradient() + ';'];
   const animationName = 'background-' + motion;
   if (glass) rules.push('  backdrop-filter: blur(' + value('blur') + 'px);');
@@ -52,19 +56,25 @@ function render() {
     css += '\n\n@keyframes ' + animationName + ' {\n  ' + keyframes[motion] + '\n}';
     css += '\n\n@media (prefers-reduced-motion: reduce) {\n  .generated-background { animation: none; }\n}';
   }
+  if (cssOutput.textContent === css) return;
   previewRules.textContent = css;
   cssOutput.textContent = css;
+  status.textContent = '';
+}
+
+function setColors(start, end) {
+  byId('color1').value = start;
+  byId('color2').value = end;
+  render();
 }
 
 root.addEventListener('input', render);
-root.querySelectorAll('[data-colors]').forEach(button => {
-  button.addEventListener('click', () => {
-    const [start, end] = button.dataset.colors.split(' ');
-    byId('color1').value = start;
-    byId('color2').value = end;
-    render();
-  });
+presets.forEach(button => {
+  const colors = button.dataset.colors.split(' ');
+  button.style.background = 'linear-gradient(90deg, ' + colors.join(', ') + ')';
+  button.addEventListener('click', () => setColors(...colors));
 });
+byId('swap-colors').addEventListener('click', () => setColors(value('color2'), value('color1')));
 
 byId('animate-btn').addEventListener('click', () => {
   preview.getAnimations().forEach(animation => {
@@ -80,7 +90,6 @@ byId('reset-btn').addEventListener('click', () => {
 
 function copyStatus(message) {
   status.textContent = message;
-  status.hidden = false;
 }
 
 byId('copy-code').addEventListener('click', async () => {

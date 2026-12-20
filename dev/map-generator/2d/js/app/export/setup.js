@@ -43,13 +43,23 @@ function clearAndDrawBackground() {
       }
       var dims = getGeneratedMapDimensions();
       var counts = countGeneratedMapStats();
-      var modeLabel = generatorMode === "threequarter" ? "3/4 RPG" : generatorMode;
-      statsRoot.innerHTML = ""
-        + "<span class='preview-stat-pill'><strong>Mode</strong> " + modeLabel + "</span>"
-        + "<span class='preview-stat-pill'><strong>Size</strong> " + dims.cols + " x " + dims.rows + "</span>"
-        + "<span class='preview-stat-pill'><strong>Platforms</strong> " + counts.platforms + "</span>"
-        + "<span class='preview-stat-pill'><strong>Items</strong> " + counts.items + "</span>"
-        + "<span class='preview-stat-pill'><strong>Seed</strong> " + lastGenerationSeedLabel + "</span>";
+      var stats = [[dims.cols + " × " + dims.rows, "tiles"], [counts.platforms, "platforms"], [counts.items, counts.items === 1 ? "item" : "items"]];
+      statsRoot.replaceChildren.apply(statsRoot, stats.map(function(stat) {
+        var node = document.createElement("span");
+        var value = document.createElement("strong");
+        value.textContent = stat[0];
+        node.append(value, " " + stat[1]);
+        return node;
+      }));
+      var seed = document.createElement("span");
+      seed.className = "stat-seed";
+      seed.append("Seed ", Object.assign(document.createElement("strong"), { textContent: lastGenerationSeedLabel }));
+      seed.title = "Type this seed into the seed field to get this map again";
+      statsRoot.appendChild(seed);
+    }
+
+    function readQuality(id) {
+      return readNumber(id, 70, 1);
     }
 
     function buildSetupPayload() {
@@ -67,7 +77,7 @@ function clearAndDrawBackground() {
           endY: mapEndY,
           direction: mapDirection,
           canvasScale: canvasScale,
-          exportQuality: exportQuality,
+          exportQuality: readQuality("exportQuality"),
           placePlayers: placePlayers,
           playerCount: topdownPlayerCount,
           mirrorPattern: mirrorPattern,
@@ -89,7 +99,7 @@ function clearAndDrawBackground() {
           floatingPlatforms: sideFloatingPlatforms,
           platformMinWidth: sidePlatformMinWidth,
           platformMaxWidth: sidePlatformMaxWidth,
-          exportQuality: exportQuality,
+          exportQuality: readQuality("sideExportQuality"),
           fillGround: sideFillGround,
           placePlayers: sidePlacePlayers,
           playerCount: sidePlayerCount,
@@ -191,8 +201,8 @@ function clearAndDrawBackground() {
     }
 
     function applySetupPayload(payload) {
-      if (!payload || typeof payload !== "object") {
-        return;
+      if (!payload || typeof payload !== "object" || !(payload.topdown || payload.sidescroller || payload.isometric || payload.sprites)) {
+        throw new Error("Not a setup file.");
       }
       if (payload.sprites) {
         setInputValue("defaultSpriteWidth", payload.sprites.defaultWidth || defaultSpriteWidth);
@@ -325,8 +335,10 @@ function clearAndDrawBackground() {
         try {
           var payload = JSON.parse(loadEvent.target.result);
           applySetupPayload(payload);
+          updateBackgroundButtons();
+          setStatus("setupStatus", "Loaded " + file.name + ".", "success");
         } catch (error) {
-          console.error(error);
+          setStatus("setupStatus", file.name + " is not a setup file from this tool.", "error");
         }
       };
       reader.readAsText(file);

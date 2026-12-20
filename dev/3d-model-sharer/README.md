@@ -8,7 +8,7 @@ No backend server.
 No OAuth server.  
 No build step.
 
-The dashboard embeds this tool as its own three-column workspace. The left column keeps Sketchfab search/import results, the center column is the viewer, and the right column owns upload, texture, API key, publish, and scene controls. Both internal sidebars opt out of dashboard sidebar mirroring so the server-hosted view matches the direct tool page.
+The dashboard embeds this tool as its own three-column workspace. The left column opens files (with the FBX textures) or searches Sketchfab, the center column is the viewer with its scene controls, and the right column owns the token and everything that is published. Both internal sidebars opt out of dashboard sidebar mirroring so the server-hosted view matches the direct tool page.
 
 Open:
 
@@ -126,12 +126,12 @@ Sketchfab’s **Created with generative AI tools** website toggle is not exposed
 This build adds:
 
 - an in-tool warning
-- a checkbox: “This model used generative AI tools”
+- a checkbox: “Made with generative AI”
 - post-upload links:
-  - View uploaded model
-  - Open model properties
+  - View model
+  - Edit settings
 
-After upload, click **Open model properties** and enable the AI disclosure manually if applicable.
+After upload, click **Edit settings** and enable the AI disclosure manually if applicable.
 
 Example properties URL format:
 
@@ -145,7 +145,7 @@ https://sketchfab.com/3d-models/<MODEL_UID>/properties
 If the checkbox:
 
 ```text
-This model used AI (Open Model Properties after Upload)
+Made with generative AI
 ```
 
 is enabled, the tool automatically opens the uploaded model's Sketchfab properties page after upload so the user can quickly enable the website-only AI disclosure toggle.
@@ -159,7 +159,7 @@ The Download UI now shows only:
 - Free
 - Store
 
-When **Free** is selected, a **Change License** button appears.
+When **Free** is selected, the license and a **Change** button appear.
 
 The default free license is:
 

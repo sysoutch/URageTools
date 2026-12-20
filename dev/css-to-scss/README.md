@@ -4,9 +4,9 @@ A professional-grade utility to refactor monolithic CSS into modular SCSS partia
 
 ## 🚀 How to Use
 
-1. **Analyze**: Paste your CSS and hit "Analyze CSS."
-2. **Inspect**: Click through the **Scss Modules** list to see how your code was categorized.
-3. **Compile**: Use the **Compiler Script** box to choose your environment (Node, Python, or Bash).
+1. **Convert**: Paste your CSS (or open or drop a .css file) and press "Convert to SCSS".
+2. **Inspect**: Click through the SCSS files to see how your code was split, and rename the variables.
+3. **Compile**: Choose your environment under **Build command** (npm, terminal, or Python).
 4. **Export**: Download the ZIP, extract it, and run the generated script.
 
 ## 🛠️ Compilation Guide

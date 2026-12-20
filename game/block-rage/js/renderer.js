@@ -69,19 +69,19 @@ export class Renderer {
     refreshTheme() {
         this.theme = {
             accent: readThemeColor('--tool-accent', '#ff8a4d'),
-            line: readThemeColor('--tool-line', 'rgba(255,180,128,0.18)')
+            line: 'rgba(255, 190, 150, 0.16)'
         };
     }
 
+    // Every canvas is drawn at the size it has on the page, so it stays sharp.
     resize() {
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        this.ratio = ratio;
-        this.setupCanvas(this.boardCanvas, COLS * CELL, ROWS * CELL, ratio);
-        this.setupCanvas(this.holdCanvas, PREVIEW_CELL * 5, PREVIEW_CELL * 4, ratio);
-        this.setupCanvas(this.nextCanvas, PREVIEW_CELL * 5, PREVIEW_CELL * 3.4 * NEXT_PREVIEW_COUNT, ratio);
+        this.setupCanvas(this.boardCanvas, COLS * CELL, ROWS * CELL);
+        this.setupCanvas(this.holdCanvas, PREVIEW_CELL * 5, PREVIEW_CELL * 4);
+        this.setupCanvas(this.nextCanvas, PREVIEW_CELL * 5, PREVIEW_CELL * 3.4 * NEXT_PREVIEW_COUNT);
     }
 
-    setupCanvas(canvas, width, height, ratio) {
+    setupCanvas(canvas, width, height) {
+        const ratio = (canvas.clientWidth || width) / width * Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);
         canvas.dataset.logicalWidth = String(width);
@@ -90,7 +90,8 @@ export class Renderer {
 
     context(canvas) {
         const ctx = canvas.getContext('2d');
-        ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+        const ratio = canvas.width / Number(canvas.dataset.logicalWidth);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         return ctx;
     }
 
@@ -189,7 +190,7 @@ export class Renderer {
     }
 
     drawWell(ctx, width, height, game) {
-        ctx.fillStyle = 'rgba(8, 6, 6, 0.86)';
+        ctx.fillStyle = '#0b0706';
         ctx.fillRect(0, 0, width, height);
         ctx.strokeStyle = this.theme.line;
         ctx.lineWidth = 1;

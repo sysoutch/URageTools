@@ -1,13 +1,12 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-
-
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="../../shared/dashboard-theme.js"></script>
   <script src="../../shared/dashboard-tool-bridge.js"></script>
+  <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="style.css">
 <title>Media Converter | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/video/media-converter/">
 <meta name="description" content="Browser-based converter for turning uploaded videos or animated GIFs into GIF output or PNG frame sequences.">
@@ -24,73 +23,78 @@
 <meta name="twitter:image" content="https://urage.net/tools/video/media-converter/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <main class="media-converter-app">
-    <section class="hero-card">
-      <div class="section-label">Video</div>
-      <h1>Media Converter</h1>
-      <p>Convert MP4, WebM, MOV, MKV, or GIF uploads into animated GIFs or extracted PNG frame sets.</p>
-      <div class="mode-tabs" role="tablist" aria-label="Media converter mode">
-        <button class="mode-tab active" data-mode="video-to-gif" type="button">Media To GIF</button>
-        <button class="mode-tab" data-mode="video-to-png-frames" type="button">Media To PNG Frames</button>
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Media Converter</h1>
+        <p>Turn a video or GIF into an animated GIF or a set of PNG frames.</p>
       </div>
-    </section>
-    <section class="workspace-grid">
-      <article class="panel-card source-card">
-        <div class="section-label">Source</div>
-        <label class="upload-dropzone" for="media-source-input">
-          <input id="media-source-input" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,image/gif">
-          <span class="upload-dropzone-icon">🎞️</span>
-          <strong>Upload Video Or GIF</strong>
-          <small>MP4, WebM, or GIF. Other formats depend on your browser or the connected conversion service.</small>
-        </label>
-        <div class="control-grid compact-grid">
-          <label>
-            <span>FPS</span>
-            <input id="media-fps-input" type="number" min="1" max="60" step="1" value="12">
-          </label>
-          <label>
-            <span>Width</span>
-            <input id="media-width-input" type="number" min="64" max="2048" step="1" value="512">
-          </label>
+    </header>
+    <main class="tool-editor">
+      <section class="tool-side" aria-label="Conversion settings">
+        <div class="tool-side-scroll">
+          <div class="tool-section">
+            <label class="tool-drop compact mc-file" for="media-source-input">
+              <input id="media-source-input" class="visually-hidden" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,image/gif">
+              <i class="bi bi-film" aria-hidden="true"></i>
+              <strong id="media-source-name">Open a video or GIF</strong>
+            </label>
+            <p class="tool-hint" id="media-source-info" hidden></p>
+          </div>
+          <div class="tool-section">
+            <h2>Convert to</h2>
+            <div class="tool-segments" role="group" aria-label="Convert to">
+              <button data-mode="video-to-gif" type="button" aria-pressed="true"><i class="bi bi-filetype-gif" aria-hidden="true"></i>GIF</button>
+              <button data-mode="video-to-png-frames" type="button" aria-pressed="false"><i class="bi bi-images" aria-hidden="true"></i>PNG frames</button>
+            </div>
+            <div class="tool-grid">
+              <label class="tool-field" for="media-fps-input"><span>Frames per second</span><input id="media-fps-input" type="number" min="1" max="60" step="1" value="12"></label>
+              <label class="tool-field" for="media-width-input"><span>Width in pixels</span><input id="media-width-input" type="number" min="64" max="2048" step="1" value="512"></label>
+            </div>
+            <p class="tool-status" id="media-estimate" hidden></p>
+          </div>
         </div>
-        <div class="source-actions">
-          <button class="primary" id="media-convert-button" type="button">Convert Media</button>
-          <button class="secondary" id="media-clear-button" type="button">Clear</button>
+        <div class="tool-side-foot">
+          <p class="tool-status" id="media-status-line" role="status">Open a video or GIF to start.</p>
+          <button id="media-clear-button" type="button" disabled>Clear</button>
+          <button class="primary" id="media-convert-button" type="button" disabled><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Convert</button>
         </div>
-        <div class="status-line" id="media-status-line" role="status">Upload a video or GIF to begin.</div>
-        <div class="source-preview-shell" id="media-source-preview-shell">
+      </section>
+
+      <section class="tool-stage" aria-label="Preview">
+        <div class="tool-stage-bar" id="media-stage-bar" hidden>
+          <div class="tool-segments" role="group" aria-label="Show">
+            <button type="button" data-view="source" aria-pressed="true">Original</button>
+            <button type="button" data-view="result" aria-pressed="false" disabled>Result</button>
+          </div>
+          <h2 class="visually-hidden" id="media-result-title">Result</h2>
+          <p class="tool-status" id="media-result-meta"></p>
+          <div class="tool-actions">
+            <button id="media-preview-frames-button" type="button" hidden><i class="bi bi-play-fill" aria-hidden="true"></i><span>Play frames</span></button>
+            <a class="btn primary" id="media-download-result-link" download hidden><i class="bi bi-download" aria-hidden="true"></i>Download GIF</a>
+            <a class="btn primary" id="media-download-archive-link" download hidden><i class="bi bi-file-zip" aria-hidden="true"></i>Download ZIP</a>
+          </div>
+        </div>
+        <div class="tool-canvas" id="media-source-preview-shell">
+          <label class="tool-empty" id="media-empty" for="media-source-input">
+            <i class="bi bi-film" aria-hidden="true"></i>
+            <strong>Drop or choose a video or GIF</strong>
+            <span>MP4, WebM and GIF always work, MOV and MKV in some browsers. It stays on your computer.</span>
+          </label>
           <video id="media-source-preview" controls playsinline hidden></video>
-          <img id="media-source-gif-preview" alt="Animated source preview" hidden>
+          <img id="media-source-gif-preview" alt="Original" hidden>
         </div>
-      </article>
-      <article class="panel-card result-card">
-        <div class="result-head">
-          <div>
-            <div class="section-label">Result</div>
-            <h2 id="media-result-title">Converted Output</h2>
-          </div>
-          <div class="result-actions">
-            <button class="secondary hidden" id="media-preview-frames-button" type="button">Preview Frames</button>
-            <a class="secondary hidden" id="media-download-result-link" href="#" download>Download Result</a>
-            <a class="secondary hidden" id="media-download-archive-link" href="#" download>Download Frame ZIP</a>
-          </div>
-        </div>
-        <div class="result-preview-shell" id="media-result-preview-shell">
+        <div class="tool-canvas" id="media-result-preview-shell" hidden>
           <img id="media-result-image" alt="Converted output preview" hidden>
         </div>
-        <div class="result-meta" id="media-result-meta">No conversion has run yet.</div>
-        <div class="frames-panel hidden" id="media-frames-panel">
-          <div class="frames-panel-head">
-            <strong>PNG Frames</strong>
-            <span id="media-frame-count">0 frames</span>
-          </div>
-          <div class="frames-grid" id="media-frames-grid"></div>
-        </div>
-      </article>
-    </section>
-  </main>
+        <section class="mc-frames" id="media-frames-panel" aria-labelledby="media-frame-count" hidden>
+          <h3 id="media-frame-count">0 frames</h3>
+          <div class="mc-frames-strip" id="media-frames-grid" tabindex="0" role="region" aria-label="Frames"></div>
+        </section>
+      </section>
+    </main>
+  </div>
   <script src="script.js"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
 </body>
 </html>

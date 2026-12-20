@@ -14,8 +14,8 @@ export const state = {
   height: 4,
   pathWidth: 3,
   gap: 3,
-  yaw: 38,
-  pitch: 42,
+  yaw: 45,
+  pitch: 35,
   zoom: 82,
   mirrorPattern: "none",
   mirrorRepeatX: 0,
@@ -24,13 +24,16 @@ export const state = {
   palette: "ruins",
   map: [],
   showSprites: true,
-  spriteLayers: []
+  spriteLayers: [],
+  shared: false
 };
 
 export function readNumber(id, fallback) {
   const node = document.getElementById(id);
-  const value = Number(node && node.value);
-  return Number.isFinite(value) ? value : fallback;
+  if (!node || node.value.trim() === "" || !Number.isFinite(Number(node.value))) return fallback;
+  const min = node.min === "" ? -Infinity : Number(node.min);
+  const max = node.max === "" ? Infinity : Number(node.max);
+  return Math.min(max, Math.max(min, Number(node.value)));
 }
 
 export function syncStateFromControls() {

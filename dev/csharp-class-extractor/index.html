@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-    <meta charset="UTF-8">
-
-    <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css">
 <title>Csharp Class Extractor | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/csharp-class-extractor/">
 <meta name="description" content="A developer utility to extract C# classes, structs, and enums from a single script file into separate files.">
@@ -21,27 +22,59 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/csharp-class-extractor/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>C# Class Extractor</h1>
+        <p>Split one C# script into a separate file for every type.</p>
+      </div>
+    </header>
 
-<div class="app-wrapper">
-<div class="container">
-    <h2>Unity C# Script Splitter</h2>
-    <p>This tool extracts classes, structs, and enums (including those without modifiers) into separate files.</p>
-    
-    <textarea id="inputCode" placeholder="Paste your Unity C# script here..."></textarea>
-    
-    <div class="controls" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Extractor Controls">
-        <button onclick="extractClasses()">Extract & Preview</button>
-        <button class="secondary" onclick="downloadZip()">Download All as .ZIP</button>
-        <span id="status" class="status"></span>
+    <div class="tool-split">
+      <section class="tool-panel" id="sourcePanel" aria-labelledby="sourceTitle">
+        <div class="tool-panel-head">
+          <h2 id="sourceTitle"><label for="inputCode">C# script</label></h2>
+          <div class="tool-row">
+            <button id="clearCode" class="small ghost" type="button"><i class="bi bi-x-lg" aria-hidden="true"></i>Clear</button>
+            <label class="btn small" for="codeFile"><input id="codeFile" type="file" class="visually-hidden" accept=".cs,text/plain"><i class="bi bi-folder2-open" aria-hidden="true"></i>Open file</label>
+          </div>
+        </div>
+        <textarea id="inputCode" class="tool-code tool-fill" spellcheck="false" placeholder="Paste C# code or drop a .cs file"></textarea>
+        <div class="tool-row" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Extractor Controls">
+          <button id="extractButton" class="primary" type="button" title="Ctrl + Enter">Extract types</button>
+          <span id="status" class="tool-status" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="tool-panel" aria-labelledby="filesTitle">
+        <div class="tool-panel-head">
+          <h2 id="filesTitle">Files <span id="fileCount" class="tool-badge" hidden></span></h2>
+          <button id="zipButton" class="small" type="button" disabled><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>Download ZIP</button>
+        </div>
+        <div id="emptyFiles" class="tool-empty">
+          <i class="bi bi-files" aria-hidden="true"></i>
+          <strong>Your files appear here</strong>
+          <span>Every class, struct, interface, record and enum becomes its own .cs file with the same usings and namespace.</span>
+        </div>
+        <div id="output" class="cs-output" hidden>
+          <div id="fileList" class="cs-files" role="listbox" aria-label="Extracted files"></div>
+          <div class="cs-preview">
+            <div class="tool-panel-head">
+              <h3 id="previewName"></h3>
+              <div class="tool-row">
+                <button id="copyFile" class="small ghost" type="button"><i class="bi bi-copy" aria-hidden="true"></i>Copy</button>
+                <button id="saveFile" class="small ghost" type="button"><i class="bi bi-download" aria-hidden="true"></i>Download</button>
+              </div>
+            </div>
+            <pre id="previewCode" class="tool-code tool-fill" tabindex="0"></pre>
+          </div>
+        </div>
+      </section>
     </div>
+  </div>
 
-    <div id="output"></div>
-</div>
-</div>
-
-<script src="../../shared/zip-writer.js"></script>
-<script src="script.js?v=2"></script>
+  <script src="../../shared/zip-writer.js"></script>
+  <script src="script.js?v=3"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
 </body>
 </html>

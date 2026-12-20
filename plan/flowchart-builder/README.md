@@ -6,5 +6,5 @@ Create and export interactive architecture diagrams and flowcharts.
 
 - Drag components, groups, notes, and labels onto a zoomable canvas.
 - Connect nodes, edit the selected item in the inspector, and undo or redo changes.
-- Save locally or export the diagram as JSON, SVG, or PNG.
-- Request and apply active URage NOW dashboard theme tokens; the toolbar can re-sync them on demand.
+- Save in the browser, export the diagram as JSON, SVG, or PNG, and import a JSON export again.
+- Request and apply active URage NOW dashboard theme tokens; **Sync app theme** in the Components panel asks for them again.

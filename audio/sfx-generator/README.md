@@ -32,14 +32,14 @@ This tool uses the Web Audio API to generate sound effects in real-time. You can
 
 1. **Select a Preset**: Click on any preset button (Jump, Explosion, Blip, etc.) to load a predefined sound effect
 2. **Adjust Parameters**: Use the sliders to modify the sound characteristics:
-   - **Freq**: Base frequency of the sound
+   - **Pitch**: Base frequency of the sound
    - **Length**: Duration of the sound effect
-   - **Slide**: Pitch slide effect (positive values increase pitch, negative values decrease pitch)
-   - **Attack/Decay**: Control the envelope of the sound
+   - **Pitch slide**: Pitch slide effect (positive values increase pitch, negative values decrease pitch)
+   - **Fade in/Fade out**: Control the envelope of the sound
 3. **Waveform Selection**: Choose between Square, Sawtooth, Sine, and Triangle waveforms
-4. **Play Sound**: Click the "🔊 PLAY" button to hear your sound effect
-5. **Download**: Click the "💾 WAV" button to download your sound effect as a WAV file
-6. **Save Preset**: Click "💾 Save Preset" to save your current settings for later use
+4. **Play Sound**: Click the "Play" button to hear your sound effect
+5. **Download**: Click the "Download WAV" button to download your sound effect as a WAV file
+6. **Save Preset**: Type a name under "My sounds" and click "Save" to keep your current settings
 
 ## Controls
 
@@ -49,8 +49,7 @@ This tool uses the Web Audio API to generate sound effects in real-time. You can
 - **Preset Buttons**: Load predefined sound effects
 - **Play Button**: Play the current sound effect
 - **Download Button**: Save the sound effect as a WAV file
-- **Save Preset Button**: Save current settings as a custom preset
-- **Load Preset Button**: Load previously saved presets
+- **My sounds**: Save the current settings under a name; click a saved sound to load it
 
 ## Technical Details
 
@@ -61,7 +60,7 @@ This tool uses the Web Audio API for sound generation and the Canvas API for rea
 - **Waveform Types**: square, sawtooth, sine, triangle
 - **Frequency Range**: 50Hz to 2000Hz
 - **Duration Range**: 0.05s to 2.0s
-- **Slide Range**: -1000 to 1000 (frequency change over time)
+- **Slide Range**: -1500 to 1000 (frequency change over time)
 - **Attack Range**: 0 to 0.5 seconds
 - **Decay Range**: 0 to 0.5 seconds
 

@@ -76,6 +76,9 @@ const PALETTES = {
 let chips = [];
 let globalSeed = "";
 
+/* Chip index -> reroll id, so a reroll survives other settings changes. */
+let rerolls = {};
+
 /* Triads extracted from an uploaded image (empty = off) */
 let customPalette = [];
 
@@ -297,6 +300,12 @@ function drawChip(canvas, chip) {
             cy,
             fm.ringR
         );
+    } else {
+
+        /* no room for the disc: a plain plate keeps long values readable on the pattern */
+        const w = chip.value.length * 4 * fm.scale;
+        ctx.fillStyle = chip.base;
+        ctx.fillRect(Math.floor(cx - w / 2) - 1, Math.floor(cy - Math.floor(5 * fm.scale / 2)) - 1, w + 1, 5 * fm.scale + 2);
     }
 
     /* value */
@@ -428,6 +437,12 @@ function drawChipFace(ctx, chip, cx, cy, R, size) {
         ctx.lineWidth = fm.ringStroke;
 
         circleStroke(ctx, cx, cy, fm.ringR);
+    } else {
+
+        /* no room for the disc: a plain plate keeps long values readable on the pattern */
+        const w = chip.value.length * 4 * fm.scale;
+        ctx.fillStyle = chip.base;
+        ctx.fillRect(Math.floor(cx - w / 2) - 1, Math.floor(cy - Math.floor(5 * fm.scale / 2)) - 1, w + 1, 5 * fm.scale + 2);
     }
 
     /* value */
@@ -947,17 +962,17 @@ const FONT = {
         "111"
     ],
     "$": [
-        "010",
         "111",
-        "100",
+        "110",
+        "011",
         "111",
         "010"
     ],
     "K": [
         "101",
+        "101",
         "110",
-        "100",
-        "110",
+        "101",
         "101"
     ]
 };
@@ -1477,9 +1492,13 @@ function symmetrize(canvas, axes, mask) {
     ctx.putImageData(img, 0, 0);
 }
 
+const STYLE_NAMES = Object.fromEntries(
+    [...document.querySelectorAll("#style option, #pattern option")].map(o => [o.value, o.textContent])
+);
+
 function styleLabel(chip) {
-    return `${chip.style} • ${chip.pattern}` +
-        (chip.palette ? ` • ${chip.palette.used} colors` : "");
+    const style = customPalette.length ? "Image colors" : STYLE_NAMES[chip.style];
+    return `${style}, ${chip.pattern === "none" ? "no pattern" : STYLE_NAMES[chip.pattern].toLowerCase()}`;
 }
 
 function renderPaletteRow(chip) {
@@ -1512,22 +1531,24 @@ function renderPaletteRow(chip) {
    ========================================================= */
 
 function updateNotchLabel() {
-
-    const input = document.getElementById("notchThickness");
-    const label = document.getElementById("notchThicknessLabel");
-
-    if (!input || !label) return;
-
-    const v = parseInt(input.value, 10);
-
-    label.textContent =
-        "Notch Thickness" + (v ? ` · ${v}%` : " · Off");
+    const v = parseInt(document.getElementById("notchThickness").value, 10);
+    document.getElementById("notchThicknessLabel").textContent = v ? `${v}%` : "Off";
 }
 
+/* A fresh set from the seed; rerolled chips go back to what the seed gives. */
 function generateAll() {
+    rerolls = {};
+    renderSet();
+}
 
-    const seedInput =
-        document.getElementById("seed");
+function chipFor(index) {
+    return createChip(index, rerolls[index] ? `${globalSeed}|reroll|${rerolls[index]}` : null);
+}
+
+function renderSet() {
+
+    const seedInput = document.getElementById("seed");
+    const countInput = document.getElementById("count");
 
     globalSeed =
         seedInput.value.trim() ||
@@ -1535,190 +1556,99 @@ function generateAll() {
 
     seedInput.value = globalSeed;
 
-    const count =
-        Math.max(
-            1,
-            Math.min(
-                20,
-                parseInt(
-                    document.getElementById("count").value
-                ) || 8
-            )
-        );
+    const count = Math.max(1, Math.min(20, parseInt(countInput.value, 10) || 8));
 
     chips = [];
-
-    const container =
-        document.getElementById("chips");
-
-    container.innerHTML = "";
+    document.getElementById("chips").replaceChildren();
 
     for (let i = 0; i < count; i++) {
-
-        const chip =
-            createChip(i);
-
+        const chip = chipFor(i);
         chips.push(chip);
-
         addChipCard(chip);
     }
 
-    document.getElementById("status").textContent =
-        `${count} chips generated • seed: ${globalSeed}` +
-        (customPalette.length ? " • image palette active" : "");
-
+    showSummary();
     syncShareState();
+}
+
+function showSummary() {
+    setStatus(`${chips.length} ${chips.length === 1 ? "chip" : "chips"}`);
+    document.getElementById("undoRerolls").disabled = !Object.keys(rerolls).length;
+}
+
+function setStatus(text, tone) {
+    const el = document.getElementById("status");
+    el.textContent = text;
+    if (tone) el.dataset.tone = tone;
+    else delete el.dataset.tone;
+}
+
+function button(icon, text, title, onclick) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "small";
+    el.title = title;
+    el.innerHTML = `<i class="bi bi-${icon}" aria-hidden="true"></i>${text}`;
+    el.onclick = onclick;
+    return el;
+}
+
+function element(className, ...children) {
+    const el = document.createElement("div");
+    el.className = className;
+    el.append(...children);
+    return el;
 }
 
 function addChipCard(chip) {
 
-    const card =
-        document.createElement("div");
-
-    card.className = "chip-card";
-
-    chip.card = card;
-
     let current = chip;
 
-    /* exact top view */
-    const wrap =
-        document.createElement("div");
+    const canvas = document.createElement("canvas");
+    const diagonal = viewButton("Diagonal", () => current.value);
+    const front = viewButton("Edge", () => current.value, "front");
+    const style = element("style-name");
 
-    wrap.className = "chip-wrap";
+    const card = element(
+        "chip-card",
+        canvas,
+        element("views-row", diagonal.button, front.button),
+        element("chip-info", element("palette-row"), style),
+        element(
+            "chip-buttons",
+            button("arrow-repeat", "Reroll", "Make another chip in this place", () => {
+                rerolls[current.index] = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+                current = chips[current.index] = chipFor(current.index);
+                draw();
+                showSummary();
+                syncShareState();
+            }),
+            button("download", "PNG", "Download the top view", () => downloadChip(canvas, current.value, "top"))
+        )
+    );
 
-    const canvas =
-        document.createElement("canvas");
+    function draw() {
+        current.card = card;
+        drawChip(canvas, current);
+        drawChipDiagonal(diagonal.canvas, current);
+        drawChipFront(front.canvas, current);
+        canvas.setAttribute("aria-label", `Chip ${current.value}`);
+        renderPaletteRow(current);
+        style.textContent = styleLabel(current);
+    }
 
-    drawChip(canvas, chip);
-
-    wrap.appendChild(canvas);
-
-    /* diagonal + front views */
-    const viewsRow =
-        document.createElement("div");
-
-    viewsRow.className = "views-row";
-
-    const diagCanvas =
-        addView(viewsRow, "Diagonal", () => current.value);
-
-    const frontCanvas =
-        addView(viewsRow, "Front", () => current.value);
-
-    drawChipDiagonal(diagCanvas, chip);
-    drawChipFront(frontCanvas, chip);
-
-    const paletteRow =
-        document.createElement("div");
-
-    paletteRow.className = "palette-row";
-
-    renderPaletteRow(chip);
-
-    const style =
-        document.createElement("div");
-
-    style.className = "style-name";
-
-    style.textContent = styleLabel(chip);
-
-    const buttons =
-        document.createElement("div");
-
-    buttons.className = "chip-buttons";
-
-    const regen =
-        document.createElement("button");
-
-    regen.textContent = "↻ Reroll";
-
-    regen.onclick = () => {
-
-        const newChip =
-            createChip(
-                current.index,
-                globalSeed +
-                "|reroll|" +
-                Date.now()
-            );
-
-        chips[current.index] = newChip;
-
-        newChip.card = card;
-
-        current = newChip;
-
-        drawChip(canvas, newChip);
-        drawChipDiagonal(diagCanvas, newChip);
-        drawChipFront(frontCanvas, newChip);
-
-        renderPaletteRow(newChip);
-
-        style.textContent = styleLabel(newChip);
-    };
-
-    const download =
-        document.createElement("button");
-
-    download.textContent = "PNG";
-
-    download.onclick = () =>
-        downloadChip(canvas, current.value, "top");
-
-    buttons.appendChild(regen);
-    buttons.appendChild(download);
-
-    card.appendChild(wrap);
-    card.appendChild(viewsRow);
-    card.appendChild(paletteRow);
-    card.appendChild(style);
-    card.appendChild(buttons);
-
-    document
-        .getElementById("chips")
-        .appendChild(card);
+    draw();
+    document.getElementById("chips").append(card);
 }
 
-function addView(parent, label, getValue) {
-
-    const view =
-        document.createElement("div");
-
-    view.className = "view";
-
-    const canvas =
-        document.createElement("canvas");
-
-    const foot =
-        document.createElement("div");
-
-    foot.className = "view-foot";
-
-    const name =
-        document.createElement("span");
-
-    name.className = "view-label";
-
-    name.textContent = label;
-
-    const btn =
-        document.createElement("button");
-
-    btn.textContent = "PNG";
-
-    btn.onclick = () =>
-        downloadChip(canvas, getValue(), label.toLowerCase());
-
-    foot.appendChild(name);
-    foot.appendChild(btn);
-
-    view.appendChild(canvas);
-    view.appendChild(foot);
-
-    parent.appendChild(view);
-
-    return canvas;
+function viewButton(label, getValue, name = label.toLowerCase()) {
+    const canvas = document.createElement("canvas");
+    const el = button("download", label, `Download the ${label.toLowerCase()} view as PNG`, () => downloadChip(canvas, getValue(), name));
+    const text = document.createElement("span");
+    text.append(...el.childNodes);
+    el.className = "view";
+    el.append(canvas, text);
+    return { button: el, canvas };
 }
 
 /* =========================================================
@@ -1762,7 +1692,7 @@ function downloadSheet() {
 
     const cell = size * scale;
 
-    const columns = 4;
+    const columns = Math.min(4, chips.length);
 
     const rows =
         Math.ceil(chips.length / columns);
@@ -1825,6 +1755,8 @@ function downloadSheet() {
     link.download =
         "pixel-poker-chip-sheet.png";
 
+    setStatus(`Saved the sheet, ${sheet.width} × ${sheet.height} px.`, "success");
+
     link.href =
         sheet.toDataURL("image/png");
 
@@ -1871,7 +1803,11 @@ function applyControls(state) {
         const el = document.getElementById(id);
         if (!el || !(id in state)) continue;
         if (prop === "checked") el.checked = state[id] === true || state[id] === "true";
-        else el[prop] = state[id];
+        else {
+            const before = el.value;
+            el.value = state[id];
+            if (!el.value) el.value = before; /* unknown option in an old link */
+        }
     }
 }
 
@@ -1888,6 +1824,10 @@ function syncShareState() {
     const seed = document.getElementById("seed").value.trim();
 
     if (seed) params.set("seed", seed);
+
+    const changed = Object.entries(rerolls).map(entry => entry.join("."));
+
+    if (changed.length) params.set("rerolls", changed.join("_"));
 
     history.replaceState(null, "", "#" + params.toString());
 
@@ -1907,7 +1847,7 @@ function copyShareLink() {
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(
-            () => toast("Share link copied!"),
+            () => setStatus("Link copied.", "success"),
             () => fallbackCopy(text)
         );
     } else {
@@ -1928,31 +1868,14 @@ function fallbackCopy(text) {
 
     try {
         document.execCommand("copy");
-        toast("Share link copied!");
+        setStatus("Link copied.", "success");
     } catch (_error) {
-        toast("Copy failed — use the address bar");
+        setStatus("The link could not be copied. Copy it from the address bar.", "error");
     }
 
     ta.remove();
 }
 
-let toastTimer = null;
-
-function toast(message) {
-
-    const el = document.getElementById("toast");
-
-    if (!el) return;
-
-    el.textContent = message;
-    el.classList.add("show");
-
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(
-        () => el.classList.remove("show"),
-        2600
-    );
-}
 /* =========================================================
    IMAGE PALETTE EXTRACTION (K-MEANS)
    ========================================================= */
@@ -1970,18 +1893,18 @@ function onPaletteFileChange(event) {
 
         try {
             customPalette = extractPaletteFromImage(img);
+            renderSwatches();
+            renderSet();
         } catch (_error) {
-            customPalette = [];
+            setStatus("No colors found: the image is fully transparent.", "error");
         }
 
         URL.revokeObjectURL(url);
-        renderSwatches();
-        generateAll();
     };
 
     img.onerror = () => {
         URL.revokeObjectURL(url);
-        toast("Could not read that image.");
+        setStatus("That file is not an image this browser can open. Try a PNG or JPEG.", "error");
     };
 
     img.src = url;
@@ -2033,6 +1956,7 @@ function renderSwatches() {
     if (!customPalette.length) {
         bar.hidden = true;
         styleSelect.disabled = false;
+        styleSelect.title = "";
         return;
     }
 
@@ -2060,19 +1984,20 @@ function renderSwatches() {
     const clearBtn = document.createElement("button");
 
     clearBtn.type = "button";
-    clearBtn.className = "clear-btn";
-    clearBtn.textContent = "✕ Clear";
+    clearBtn.className = "small";
+    clearBtn.textContent = "Remove";
 
     clearBtn.onclick = () => {
         customPalette = [];
         renderSwatches();
-        generateAll();
+        renderSet();
     };
 
     bar.appendChild(clearBtn);
 
     bar.hidden = false;
     styleSelect.disabled = true;
+    styleSelect.title = "The colors come from your image";
 }
 
 /* =========================================================
@@ -2094,6 +2019,10 @@ function renderSwatches() {
 
         if (params.has("seed")) seedInput.value = params.get("seed");
 
+        rerolls = Object.fromEntries(
+            (params.get("rerolls") || "").split("_").map(entry => entry.split(".")).filter(entry => entry.length === 2)
+        );
+
     } else {
 
         try {
@@ -2112,19 +2041,25 @@ function renderSwatches() {
         onPaletteFileChange
     );
 
-    const notchInput = document.getElementById("notchThickness");
+    updateNotchLabel();
 
-    if (notchInput) {
-
+    document.getElementById("notchThickness").addEventListener("input", () => {
         updateNotchLabel();
+        renderSet();
+    });
 
-        /* live feedback: redraw the set while dragging */
-        notchInput.addEventListener("input", () => {
-            updateNotchLabel();
-            generateAll();
-        });
-    }
+    for (const id of ["resolution", "style", "pattern", "values", "palette"])
+        document.getElementById(id).addEventListener("change", renderSet);
+
+    for (const id of ["sheetScale", "transparentSheet"])
+        document.getElementById(id).addEventListener("change", syncShareState);
+
+    const countInput = document.getElementById("count");
+
+    countInput.addEventListener("input", () => { if (countInput.value) renderSet(); });
+    countInput.addEventListener("change", () => { countInput.value = chips.length; renderSet(); });
+    seedInput.addEventListener("change", generateAll);
 
     renderSwatches();
-    generateAll();
+    renderSet();
 })();

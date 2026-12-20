@@ -1,4 +1,4 @@
-﻿import { createZipBlob } from '../../shared/libs/zip.js';
+import { createZipBlob } from '../../shared/libs/zip.js';
 
 const frameLimit = 480;
 const pixelLimit = 120_000_000;
@@ -43,7 +43,7 @@ async function readVideo(blob, step, writeFrame) {
       throw new DOMException('The browser could not determine the clip length.', 'NotSupportedError');
     }
     const count = Math.ceil(duration / step);
-    if (count > frameLimit) throw new Error('Lower the FPS or use a shorter clip for browser conversion.');
+    if (count > frameLimit) throw new Error('This clip has too many frames for the browser. Lower the frames per second or use a shorter clip.');
     for (let frame = 0; frame < count; frame++) {
       const ms = frame * step;
       await seekVideo(video, ms / 1000);
@@ -104,7 +104,7 @@ export async function convertInBrowser(blob, { mode, sourceFileName, fps, width,
     const height = Math.max(1, Math.round(sourceHeight * width / sourceWidth));
     sampledPixels += width * height;
     if (frames >= frameLimit || sampledPixels > pixelLimit || height > 4096) {
-      throw new Error('This conversion is too large for the browser. Lower the FPS or width, or use a shorter clip.');
+      throw new Error('This conversion is too large for the browser. Lower the frames per second or the width, or use a shorter clip.');
     }
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;

@@ -3,14 +3,15 @@
 
   const $ = (id) => document.getElementById(id);
   const els = {
-    fileInput: $('fileInput'), dropzone: $('dropzone') || document.querySelector('.upload-card-wrapper') || document.querySelector('.upload-card'), addBtn: $('addBtn'), clearBtn: $('clearBtn'), textureList: $('textureList'),
+    fileInput: $('fileInput'), dropzone: $('dropzone'), addBtn: $('addBtn'), clearBtn: $('clearBtn'), textureList: $('textureList'),
     multiMode: $('multiMode'),
     heightSource: $('heightSource'), strength: $('strength'), strengthNum: $('strengthNum'), strengthVal: $('strengthVal'), zDepth: $('zDepth'), zDepthVal: $('zDepthVal'),
     kernel: $('kernel'), blur: $('blur'), blurVal: $('blurVal'), invertX: $('invertX'), invertY: $('invertY'), tile: $('tile'), normalizeTextures: $('normalizeTextures'),
     sizeMode: $('sizeMode'), customSizeRow: $('customSizeRow'), customW: $('customW'), customH: $('customH'), format: $('format'),
     generateBtn: $('generateBtn'), downloadBtn: $('downloadBtn'), copyBtn: $('copyBtn'),
     baseCanvas: $('baseCanvas'), heightCanvas: $('heightCanvas'), normalCanvas: $('normalCanvas'),
-    statTextures: $('statTextures'), statSize: $('statSize'), statKernel: $('statKernel'), statStatus: $('statStatus')
+    statTextures: $('statTextures'), statSize: $('statSize'), statKernel: $('statKernel'), statStatus: $('statStatus'),
+    panes: $('panes'), empty: $('empty'), listActions: $('listActions'), multiFields: $('multiFields'), averageField: $('averageField')
   };
 
   const state = { textures: [], selectedTextureId: '', lastBlob: null, lastObjectUrl: null, debounce: null, loadingPromise: null };
@@ -22,7 +23,8 @@
 
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const wrap = (v, max) => ((v % max) + max) % max;
-  const setStatus = (msg) => { els.statStatus.textContent = msg; };
+  const setStatus = (msg, tone = '') => { els.statStatus.textContent = msg; els.statStatus.dataset.tone = tone; };
+  const startText = 'Open a texture to start.';
   const normalizeMultiMode = value => String(value || '').trim() === 'combined' ? 'combined' : 'each';
 
   function applyDashboardTheme(theme) {
@@ -46,17 +48,21 @@
   function syncLabels() {
     const strength = Number(els.strength.value);
     els.strengthVal.textContent = strength.toFixed(2);
-    els.strengthNum.value = strength.toFixed(2);
+    if (document.activeElement !== els.strengthNum) els.strengthNum.value = strength.toFixed(2);
     els.zDepthVal.textContent = Number(els.zDepth.value).toFixed(2);
     els.blurVal.textContent = `${els.blur.value} px`;
-    els.statKernel.textContent = els.kernel.options[els.kernel.selectedIndex].text.replace(' 3×3', '');
+    els.statKernel.textContent = els.kernel.options[els.kernel.selectedIndex].text.split(/ 3|,/)[0];
   }
 
   async function loadFiles(files) {
     const images = [...files].filter(file => file.type.startsWith('image/'));
-    if (!images.length) return;
+    if (!images.length) {
+      if (files.length) setStatus(`${files[0].name} is not an image.`, 'error');
+      return;
+    }
     const loadingPromise = (async () => {
-      setStatus('Loading');
+      setStatus('Loading…');
+      const failed = [];
       for (const file of images) {
         const url = URL.createObjectURL(file);
         try {
@@ -64,12 +70,14 @@
           state.textures.push({ id: crypto.randomUUID(), file, name: file.name, url, img, w: img.width, h: img.height });
         } catch (err) {
           URL.revokeObjectURL(url);
-          console.error(err);
+          console.warn(err);
+          failed.push(file.name);
         }
       }
       if (!state.selectedTextureId && state.textures[0]) state.selectedTextureId = state.textures[0].id;
       renderTextureList();
       await generate();
+      if (failed.length) setStatus(`Could not open ${failed.join(', ')}. Try a PNG, JPEG or WebP.`, 'error');
     })();
     state.loadingPromise = loadingPromise;
     try {
@@ -81,23 +89,36 @@
 
   function renderTextureList() {
     els.textureList.innerHTML = '';
+    const combined = els.multiMode.value === 'combined' && state.textures.length > 1;
     state.textures.forEach((tex, index) => {
       const item = document.createElement('div');
       item.className = 'texture-item';
-      if (tex.id === state.selectedTextureId) item.classList.add('active');
-      item.innerHTML = `<img class="thumb" src="${tex.url}" alt=""><div><strong>${index === 0 ? 'Base' : 'Layer ' + index}</strong><small title="${tex.name}">${tex.name} · ${tex.w}×${tex.h}</small></div>`;
-      item.addEventListener('click', () => {
+      item.classList.toggle('active', combined || tex.id === state.selectedTextureId);
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'texture-pick';
+      pick.title = tex.name;
+      pick.setAttribute('aria-pressed', String(item.classList.contains('active')));
+      pick.innerHTML = `<img src="${tex.url}" alt=""><span><strong></strong><small>${combined ? (index === 0 ? 'Base, ' : `Layer ${index}, `) : ''}${tex.w} × ${tex.h} px</small></span>`;
+      pick.querySelector('strong').textContent = tex.name;
+      pick.addEventListener('click', () => {
         state.selectedTextureId = tex.id;
         renderTextureList();
         scheduleGenerate();
       });
       const remove = document.createElement('button');
-      remove.className = 'btn danger';
-      remove.textContent = 'Remove';
+      remove.type = 'button';
+      remove.className = 'icon ghost';
+      remove.title = `Remove ${tex.name}`;
+      remove.setAttribute('aria-label', remove.title);
+      remove.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
       remove.addEventListener('click', () => removeTexture(tex.id));
-      item.appendChild(remove);
+      item.append(pick, remove);
       els.textureList.appendChild(item);
     });
+    els.listActions.hidden = !state.textures.length;
+    els.multiFields.hidden = state.textures.length < 2;
+    els.averageField.hidden = !combined;
     els.statTextures.textContent = state.textures.length;
   }
 
@@ -106,6 +127,7 @@
     if (index >= 0) URL.revokeObjectURL(state.textures[index].url);
     state.textures.splice(index, 1);
     if (state.selectedTextureId === id) state.selectedTextureId = state.textures[0] ? state.textures[0].id : '';
+    if (!state.textures.length) return clearTextures();
     renderTextureList();
     scheduleGenerate();
   }
@@ -118,8 +140,10 @@
     renderTextureList();
     els.downloadBtn.disabled = true;
     els.copyBtn.disabled = true;
+    els.generateBtn.disabled = true;
+    els.empty.hidden = false;
     els.statSize.textContent = '—';
-    setStatus('Ready');
+    setStatus(startText);
   }
 
   function outputSize() {
@@ -285,15 +309,16 @@
   async function generate() {
     syncLabels();
     if (!state.textures.length) {
-      setStatus('Add texture');
+      setStatus(startText);
       return;
     }
-    setStatus('Generating');
+    setStatus('Working…');
     await new Promise(requestAnimationFrame);
+    if (!state.textures.length) return;
     const { w, h } = outputSize();
     const activeTextures = getSelectedTextures();
     if (activeTextures.length === 0) {
-      setStatus('Select texture');
+      setStatus('Pick a texture in the list.');
       return;
     }
     const previousTextures = state.textures;
@@ -303,13 +328,21 @@
     const hm = makeHeightMap(imageDatas, w, h);
     renderHeightPreview(hm, w, h);
     renderNormalMap(hm, w, h);
-    els.statSize.textContent = `${w}×${h}`;
+    els.statSize.textContent = `${w} × ${h} px`;
+    els.empty.hidden = true;
+    els.generateBtn.disabled = false;
+    [els.baseCanvas, els.heightCanvas, els.normalCanvas].forEach(canvas => {
+      canvas.style.setProperty('--aspect', w / h);
+      canvas.classList.toggle('pixels', Math.max(w, h) <= 256);
+    });
     els.downloadBtn.disabled = false;
     els.copyBtn.disabled = !navigator.clipboard || !window.ClipboardItem;
     els.statTextures.textContent = normalizeMultiMode(els.multiMode && els.multiMode.value) === 'combined'
       ? state.textures.length
-      : activeTextures.length + ' / ' + state.textures.length;
-    setStatus('Done');
+      : activeTextures.length + ' of ' + state.textures.length;
+    const combined = activeTextures.length > 1;
+    setStatus(combined ? `${activeTextures.length} textures blended` : activeTextures[0].name);
+    els.statStatus.title = combined ? '' : activeTextures[0].name;
   }
 
   function scheduleGenerate() {
@@ -420,36 +453,49 @@
       if (!blob) return;
       try {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        setStatus('Copied');
-        setTimeout(() => setStatus('Done'), 900);
+        setStatus('Copied the normal map', 'success');
       } catch (err) {
-        console.error(err);
-        setStatus('Copy failed');
+        console.warn(err);
+        setStatus('Copying is blocked here. Use the download instead.', 'error');
       }
     }, 'image/png');
   }
 
   els.addBtn.addEventListener('click', () => els.fileInput.click());
-  els.fileInput.addEventListener('change', e => loadFiles(e.target.files));
+  els.fileInput.addEventListener('change', e => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    loadFiles(files);
+  });
   els.clearBtn.addEventListener('click', clearTextures);
   els.generateBtn.addEventListener('click', generate);
   els.downloadBtn.addEventListener('click', download);
   els.copyBtn.addEventListener('click', copyPng);
   els.sizeMode.addEventListener('change', () => { els.customSizeRow.hidden = els.sizeMode.value !== 'custom'; scheduleGenerate(); });
-  els.multiMode.addEventListener('change', scheduleGenerate);
+  els.multiMode.addEventListener('change', () => { renderTextureList(); scheduleGenerate(); });
   els.strength.addEventListener('input', () => { els.strengthNum.value = Number(els.strength.value).toFixed(2); scheduleGenerate(); });
   els.strengthNum.addEventListener('input', () => { els.strength.value = clamp(Number(els.strengthNum.value) || 0, 0, 10); scheduleGenerate(); });
+  els.strengthNum.addEventListener('change', () => { els.strengthNum.value = Number(els.strength.value).toFixed(2); });
 
   ['heightSource','zDepth','kernel','blur','invertX','invertY','tile','normalizeTextures','customW','customH','format'].forEach(id => {
-    els[id].addEventListener('input', scheduleGenerate);
-    els[id].addEventListener('change', scheduleGenerate);
+    els[id].addEventListener('input', () => { syncLabels(); scheduleGenerate(); });
   });
 
-  if (els.dropzone) {
-    ['dragenter','dragover'].forEach(evt => els.dropzone.addEventListener(evt, e => { e.preventDefault(); els.dropzone.classList.add('dragover'); }));
-    ['dragleave','drop'].forEach(evt => els.dropzone.addEventListener(evt, e => { e.preventDefault(); els.dropzone.classList.remove('dragover'); }));
-    els.dropzone.addEventListener('drop', e => loadFiles(e.dataTransfer.files));
+  for (const zone of [els.dropzone, els.panes]) {
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragging'); });
+    ['dragleave', 'drop'].forEach(evt => zone.addEventListener(evt, () => zone.classList.remove('dragging')));
+    zone.addEventListener('drop', e => { e.preventDefault(); loadFiles(e.dataTransfer.files); });
   }
+  window.addEventListener('paste', e => {
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.length) loadFiles(files);
+  });
+  document.querySelectorAll('button[data-view]').forEach((button, _, buttons) => {
+    button.addEventListener('click', () => {
+      els.panes.dataset.view = button.dataset.view;
+      buttons.forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+    });
+  });
 
   window.addEventListener('message', event => {
     const message = event && event.data ? event.data : null;

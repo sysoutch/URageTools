@@ -7,7 +7,7 @@ function downloadDataUrl(dataUrl, filename) {
 
     function buildMapExportName(extension) {
       var mode = generatorMode || "map";
-      var seedLabel = (generationSeed || "random").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "") || "random";
+      var seedLabel = String(lastGenerationSeedLabel).replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "") || "random";
       return "map-" + mode + "-" + seedLabel + extension;
     }
 
@@ -26,7 +26,7 @@ function downloadDataUrl(dataUrl, filename) {
     }
 
     function getSideRenderStartX() {
-      return Math.max(canvasPadding, sideStartX);
+      return Math.max(0, sideStartX);
     }
 
     function drawBottomOriginTileAt(img, col, row, totalRows, startX, startY, stepX, stepY) {
@@ -296,20 +296,8 @@ function downloadDataUrl(dataUrl, filename) {
     }
 
     function makeImageOfCanvas() {
-      var imageUrl = canvas.toDataURL();
-      document.getElementById("source_img").src = imageUrl;
-      var sourceImg = document.getElementById("source_img");
-      var targetImg = document.getElementById("target_img");
-      var quality = exportQuality;
-      var outputFormat = "jpg";
-      var downloadUrl = imageUrl;
-      var extension = ".png";
-
-      if (typeof jic !== "undefined") {
-        targetImg.src = jic.compress(sourceImg, quality, outputFormat).src;
-        downloadUrl = targetImg.src;
-        extension = ".jpg";
-      }
-
-      downloadDataUrl(downloadUrl, buildMapExportName(extension));
+      var jpeg = document.getElementById("imageFormat").value === "jpg";
+      var qualityId = { sidescroller: "sideExportQuality", isometric: "isoExportQuality" }[generatorMode] || "exportQuality";
+      var url = jpeg ? canvas.toDataURL("image/jpeg", readQuality(qualityId) / 100) : canvas.toDataURL("image/png");
+      downloadDataUrl(url, buildMapExportName(jpeg ? ".jpg" : ".png"));
     }

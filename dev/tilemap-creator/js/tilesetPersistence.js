@@ -50,6 +50,7 @@ export function getTilesetEntriesFromPayload(payload) {
     return payload.tilesets.map(entry => ({
       name: String(entry && (entry.name || entry.image) || "Tileset").trim() || "Tileset",
       tileSize: Number(entry && (entry.tileSize || entry.tilewidth || entry.tileheight)) || 0,
+      firstTile: Number(entry && (entry.firstgid ? entry.firstgid - 1 : entry.firstTile)) || 0,
       sourceUrl: String(entry && (entry.sourceUrl || entry.image || entry.url) || "").trim(),
       sourceDataUrl: String(entry && entry.sourceDataUrl || "").trim()
     })).filter(entry => entry.sourceDataUrl || entry.sourceUrl);
@@ -71,6 +72,7 @@ export async function restoreTilesetsFromPayload(entries, tileSize) {
       const columns = Math.max(1, Math.floor(image.width / sourceTileSize));
       const rows = Math.max(1, Math.floor(image.height / sourceTileSize));
       restored.push({
+        entry,
         image,
         label: String(entry && (entry.name || entry.image) || "Tileset").trim() || "Tileset",
         url: String(entry && (entry.sourceUrl || source) || source).trim(),

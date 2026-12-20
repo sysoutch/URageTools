@@ -1,8 +1,4 @@
-function getCssColor(name, fallback) {
-      return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-    }
-
-    function normalizeHexColor(hex, fallback) {
+function normalizeHexColor(hex, fallback) {
       hex = (hex || fallback || "#ffffff").trim();
       if (hex.charAt(0) !== "#") {
         return fallback || "#ffffff";
@@ -24,16 +20,6 @@ function getCssColor(name, fallback) {
       return out;
     }
 
-    function getIsoVisibleBaseWidth() {
-      var wrap = document.getElementById("canvasScrollWrap");
-      return Math.max(canvasBaseWidth, wrap ? wrap.clientWidth : canvasBaseWidth);
-    }
-
-    function getIsoVisibleBaseHeight() {
-      var wrap = document.getElementById("canvasScrollWrap");
-      return Math.max(canvasBaseHeight, wrap ? wrap.clientHeight : canvasBaseHeight);
-    }
-
     function getIsoFloorBounds(size) {
       size = size || getIsoOutputSize();
       var halfW = isoTileWidth / 2;
@@ -46,7 +32,7 @@ function getCssColor(name, fallback) {
       size = size || getIsoOutputSize();
       var bounds = getIsoFloorBounds(size);
       if (isoStartX === 0) {
-        var viewWidth = Math.max(bounds.width + isoEndX * 2, getIsoVisibleBaseWidth());
+        var viewWidth = Math.max(bounds.width + isoEndX * 2, canvasBaseWidth);
         return (viewWidth - bounds.width) / 2 - bounds.minX;
       }
       return isoStartX - bounds.minX;
@@ -54,7 +40,7 @@ function getCssColor(name, fallback) {
 
     function getIsoRenderStartY(size, floorHeight) {
       if (isoStartY === 0) {
-        var viewHeight = Math.max(floorHeight + isoEndY * 2, getIsoVisibleBaseHeight());
+        var viewHeight = Math.max(floorHeight + isoEndY * 2, canvasBaseHeight);
         return Math.max(0, (viewHeight - floorHeight) / 2);
       }
       return isoStartY;
@@ -202,7 +188,7 @@ function getCssColor(name, fallback) {
       var top = getIsoPoint(col, row, baseHeight + extraHeight);
       var halfW = isoTileWidth / 2;
       var halfH = isoTileHeight / 2;
-      var base = getSpriteIsoColor(type, img, getCssColor("--accent", "#8fd36a"));
+      var base = getSpriteIsoColor(type, img, "#8fd36a");
       var topColor = shadeHex(base, 18);
       var leftColor = shadeHex(base, -42);
       var rightColor = shadeHex(base, -24);
@@ -235,7 +221,7 @@ function getCssColor(name, fallback) {
       var halfH = isoTileHeight / 2;
       var surfaceType = getSpriteType(kind === "hole" ? "hole" : "platform");
       var surfaceImg = getSpriteImage(surfaceType);
-      var base = getSpriteIsoColor(surfaceType, surfaceImg, kind === "hole" ? getCssColor("--panel-strong", "#11160f") : getCssColor("--accent", "#8fd36a"));
+      var base = getSpriteIsoColor(surfaceType, surfaceImg, kind === "hole" ? "#2a2320" : "#8fd36a");
       var topColor = kind === "hole" ? shadeHex(base, -18) : shadeHex(base, 22);
       var leftColor = shadeHex(base, -38);
       var rightColor = shadeHex(base, -18);
@@ -292,7 +278,7 @@ function getCssColor(name, fallback) {
           { x: point.x, y: point.y + isoTileHeight },
           { x: point.x - halfW, y: point.y + isoTileHeight / 2 }
         ];
-        drawIsoSurface(type, img, scaleIsoDiamond(diamond, type && type.isoSurfaceScale), getCssColor("--accent", "#8fd36a"));
+        drawIsoSurface(type, img, scaleIsoDiamond(diamond, type && type.isoSurfaceScale), "#8fd36a");
         return;
       }
       var width = Math.min(getDrawWidth(img), maxWidth) * (type && type.isoWidthScale || 1);
@@ -372,14 +358,13 @@ function getCssColor(name, fallback) {
       isoRenderStartY = getIsoRenderStartY(size, floorHeight);
       var bounds = getIsoFloorBounds(size);
       var leftEdge = isoRenderStartX + bounds.minX;
-      var visibleWidth = getIsoVisibleBaseWidth();
-      var visibleHeight = getIsoVisibleBaseHeight();
+      var visibleWidth = canvasBaseWidth;
+      var visibleHeight = canvasBaseHeight;
       var widthEnd = isoStartX === 0 ? Math.max(visibleWidth, floorWidth + isoEndX * 2) : leftEdge + floorWidth + isoEndX;
       var heightEnd = isoStartY === 0 ? Math.max(visibleHeight, floorHeight + isoEndY * 2) : isoRenderStartY + floorHeight + isoEndY;
       canvas.width = Math.ceil(widthEnd * canvasScale);
       canvas.height = Math.ceil(heightEnd * canvasScale);
-      canvas.style.width = canvas.width + "px";
-      canvas.style.height = canvas.height + "px";
+      setCanvasStyleSize(canvas.width, canvas.height);
       setCanvasScale();
     }
 

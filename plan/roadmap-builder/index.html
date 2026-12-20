@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css?v=workspace">
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css?v=3">
 <title>Roadmap Builder | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/plan/roadmap-builder/">
 <meta name="description" content="This tool helps you create and visualize project roadmaps. It&#39;s useful for planning software development, game projects, or any multi-phase initiative.">
@@ -21,26 +21,35 @@
 <meta name="twitter:description" content="This tool helps you create and visualize project roadmaps. It&#39;s useful for planning software development, game projects, or any multi-phase initiative.">
 <meta name="twitter:image" content="https://urage.net/tools/plan/roadmap-builder/thumbnail.png">
 </head>
-<body class="roadmap-editor" data-dashboard-theme="fire">
-    <header class="header" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Roadmap Controls">
-        <div style="display: flex; align-items: center; gap: 15px;">
-            <h2 style="margin:0; color: var(--primary)">Roadmap Studio</h2>
-            <div class="btn-group">
-                <button id="layoutButton" type="button" onclick="toggleLayout()" aria-pressed="false">⇄ Switch View</button>
+<body data-dashboard-theme="fire">
+    <div class="tool-app road">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>Roadmap Builder</h1>
+                <p>List your milestones in order. Click a title or text to change it; everything is saved in this browser.</p>
             </div>
-        </div>
-        <div class="btn-group">
-            <button class="primary" onclick="addItem()">+ Add Milestone</button>
-            <button onclick="clearAll()" style="color: var(--danger)">Clear All</button>
-        </div>
-    </header>
+            <div class="tool-actions" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Roadmap Controls">
+                <button class="primary" id="addButton" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add milestone</button>
+                <button id="layoutButton" type="button" aria-pressed="false" aria-label="Row view" title="Show the milestones side by side"><i class="bi bi-distribute-horizontal" aria-hidden="true"></i><span class="wide-only">Row view</span></button>
+                <button class="ghost" id="clearButton" type="button" aria-label="Clear all" title="Remove every milestone"><i class="bi bi-trash" aria-hidden="true"></i><span class="wide-only">Clear all</span></button>
+            </div>
+            <div class="road-status">
+                <p class="tool-status" id="status" role="status"></p>
+                <button class="small" id="undoButton" type="button" hidden><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Undo</button>
+            </div>
+        </header>
 
-    <main class="roadmap-canvas" aria-label="Roadmap" tabindex="0">
-        <div id="roadmap" class="roadmap vertical"></div>
-    </main>
+        <main class="roadmap-canvas" aria-label="Roadmap" tabindex="0">
+            <div id="roadmap" class="roadmap vertical"></div>
+            <div class="tool-empty" id="emptyState" hidden>
+                <i class="bi bi-signpost-split" aria-hidden="true"></i>
+                <strong>No milestones yet</strong>
+                <span>Add the first one, then put the next steps after it.</span>
+            </div>
+        </main>
+    </div>
 
-    <script src="script.js?v=workspace"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+    <script src="script.js?v=3"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

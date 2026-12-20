@@ -1,23 +1,16 @@
-export function applyDashboardTheme(theme) {
-  if (typeof window.applyDashboardThemeVars === "function") {
-    window.applyDashboardThemeVars(theme || document.body.getAttribute("data-dashboard-theme") || "fire");
-    return;
-  }
-  document.body.setAttribute("data-dashboard-theme", String(theme || "fire").trim() || "fire");
-}
-
 export function setStatus(elements, text, tone) {
   if (!elements?.status) {
     return;
   }
   elements.status.textContent = String(text || "").trim() || "Ready.";
-  elements.status.dataset.statusTone = tone || "idle";
+  elements.status.dataset.tone = { ok: "success", error: "error" }[tone] || "";
 }
 
 export function updateControls(elements) {
   elements.opacityValue.textContent = `${elements.opacityRange.value}%`;
-  elements.alphaThresholdValue.textContent = `< ${elements.alphaThreshold.value}`;
-  elements.replacementColorField.classList.toggle("is-disabled", elements.cleanupMode.value !== "color");
+  elements.alphaThresholdValue.textContent = `${elements.alphaThreshold.value} of 255`;
+  elements.thresholdField.hidden = elements.cleanupMode.value === "none";
+  elements.replacementColorField.hidden = elements.cleanupMode.value !== "color";
 }
 
 export function hexToRgb(hex) {
@@ -63,7 +56,7 @@ export async function renderProcessedImage(elements, state) {
   state.processing = true;
   elements.downloadBtn.disabled = true;
   state.renderQueued = false;
-  setStatus(elements, "Processing image...", "busy");
+  setStatus(elements, "Working…", "busy");
   updateControls(elements);
   const targetOpacity = Number(elements.opacityRange.value) / 100;
   const threshold = Number(elements.alphaThreshold.value);
@@ -104,7 +97,7 @@ export async function renderProcessedImage(elements, state) {
     processedContext.putImageData(newImageData, 0, 0);
     syncCanvasPreview(elements, state);
     state.hasOutput = true;
-    setStatus(elements, `Ready: ${state.sourceFileName || "image"}`, "ok");
+    setStatus(elements, state.sourceFileName || "Ready.", "idle");
   }
   state.processing = false;
   if (state.renderQueued && !state.loading) {

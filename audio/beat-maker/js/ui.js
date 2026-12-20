@@ -13,38 +13,8 @@ const ui = {
   // Auto Random DOM refs
   autoRandomPanel: document.getElementById('autoRandomPanel'),
   autoRandomStatus: document.getElementById('autoRandomStatus'),
-  arLoops: document.getElementById('arLoops'), arLoopsValue: document.getElementById('arLoopsValue'),
-  arVarietyMode: document.getElementById('arVarietyMode'),
-  arIntensity: document.getElementById('arIntensity'), arIntensityValue: document.getElementById('arIntensityValue'),
-  arStop: document.getElementById('arStop'), arStopValue: document.getElementById('arStopValue'),
-  arScope: document.getElementById('arScope'),
-  laneIntensitySliders: document.getElementById('laneIntensitySliders'),
-  arLoopCount: document.getElementById('arLoopCount'),
-  arLastChanged: document.getElementById('arLastChanged'),
-  arLaneSelector: document.getElementById('arLaneSelector'),
-  // NEW DOM refs for additional auto-random options
-  arSwingVar: document.getElementById('arSwingVar'), arSwingRange: document.getElementById('arSwingRange'), arSwingRangeValue: document.getElementById('arSwingRangeValue'),
-  arStepVar: document.getElementById('arStepVar'), arStepVaryAmount: document.getElementById('arStepVaryAmount'), arStepVaryAmountValue: document.getElementById('arStepVaryAmountValue'),
-  arProbMode: document.getElementById('arProbMode'),
-  arRandomizeOnStop: document.getElementById('arRandomizeOnStop'),
-  arPatternTransition: document.getElementById('arPatternTransition'), arTransitionDuration: document.getElementById('arTransitionDuration'), arTransitionDurationValue: document.getElementById('arTransitionDurationValue'),
-  arAccentChance: document.getElementById('arAccentChance'), arAccentChanceValue: document.getElementById('arAccentChanceValue'),
-  arBassPulse: document.getElementById('arBassPulse'),
-  arChordStab: document.getElementById('arChordStab'),
-  // NEW: After X loops scheduling controls
-  arFillEvery: document.getElementById('arFillEvery'), arFillEveryValue: document.getElementById('arFillEveryValue'),
-  arBreakdownEvery: document.getElementById('arBreakdownEvery'), arBreakdownEveryValue: document.getElementById('arBreakdownEveryValue'),
-  arBuildupEvery: document.getElementById('arBuildupEvery'), arBuildupEveryValue: document.getElementById('arBuildupEveryValue'),
-  arBpmDriftStep: document.getElementById('arBpmDriftStep'), arBpmDriftStepValue: document.getElementById('arBpmDriftStepValue'),
-  // NEW: Variety & mode controls
-  arFillChance: document.getElementById('arFillChance'), arFillChanceValue: document.getElementById('arFillChanceValue'),
-  // NEW: Breakdown & buildup controls
-  arBreakdownMode: document.getElementById('arBreakdownMode'), arBreakdownRate: document.getElementById('arBreakdownRate'), arBreakdownRateValue: document.getElementById('arBreakdownRateValue'), arBreakdownMin: document.getElementById('arBreakdownMin'), arBreakdownMinValue: document.getElementById('arBreakdownMinValue'),
-  arBuildupMode: document.getElementById('arBuildupMode'), arBuildupRate: document.getElementById('arBuildupRate'), arBuildupRateValue: document.getElementById('arBuildupRateValue'), arBuildupMax: document.getElementById('arBuildupMax'), arBuildupMaxValue: document.getElementById('arBuildupMaxValue'),
-  // NEW: Groove & feel controls
-  arHumanize: document.getElementById('arHumanize'), arHumanizeValue: document.getElementById('arHumanizeValue'),
-  arRandomBPM: document.getElementById('arRandomBPM'), arBpmDriftRange: document.getElementById('arBpmDriftRange'), arBpmDriftRangeValue: document.getElementById('arBpmDriftRangeValue'),
-  // NEW: Active modes display
+  arLoopCount: document.getElementById('arLoopCount'), arLastChanged: document.getElementById('arLastChanged'),
+  arLaneSelector: document.getElementById('arLaneSelector'), laneIntensitySliders: document.getElementById('laneIntensitySliders'),
   arActiveModes: document.getElementById('arActiveModes')
 };
 
@@ -73,6 +43,7 @@ function applyPreset(name) {
   rememberEdit();
   state.patterns[state.activePattern] = presetPattern(name);
   updateControls(); renderLanes(); persistLocal();
+  projectStatus(name + ' loaded into pattern ' + state.activePattern);
 }
 
 function clearPattern() {
@@ -395,14 +366,12 @@ function toggleAutoRandom() {
     autoRandomize(currentPattern());
     updateControls(); renderLanes(); persistLocal();
     ui.autoRandomBtn.classList.add('active');
-    ui.autoRandomStatus.textContent = 'On: evolves every ' + autoRandomState.loopsUntilRandom + ' loops';
     ui.autoRandomPanel.classList.add('is-on');
   } else {
     autoRandomState.loopCount = 0;
     ui.autoRandomBtn.classList.remove('active');
     ui.autoRandomStatus.textContent = 'Off';
     ui.autoRandomPanel.classList.remove('is-on');
-    updateAutoRandomUI();
   }
   ui.autoRandomBtn.setAttribute('aria-pressed', autoRandomState.enabled);
   updateAutoRandomUI();
@@ -443,8 +412,7 @@ function updateAutoRandomUI() {
     const ago = Math.round((Date.now() - s.lastRandomizeTime) / 1000);
     ui.arLastChanged.textContent = ago < 5 ? 'just now' : ago + 's ago';
   }
-  // Update stop display
-  ui.arStopValue.textContent = s.autoStopAfterLoops === 0 ? '∞' : String(s.autoStopAfterLoops);
+  if (s.enabled) ui.autoRandomStatus.textContent = s.loopsUntilRandom === 1 ? 'On, every loop' : 'On, every ' + s.loopsUntilRandom + ' loops';
 }
 
 function duplicateAtoB() {
@@ -490,6 +458,13 @@ function initStudioPanels() {
   });
 }
 
+// The hits of a pattern as a small picture, one row per lane in its color.
+function patternPicture(pattern) {
+  const hits = laneMeta.flatMap((lane, row) => pattern.lanes[lane.key].steps.slice(0, pattern.steps)
+    .map((on, step) => on ? '<rect class="' + lane.colorClass + '" x="' + (step * 10 + 1) + '" y="' + (row * 6 + 1) + '" width="8" height="4" rx="1"/>' : ''));
+  return '<svg class="pattern-picture" viewBox="0 0 ' + pattern.steps * 10 + ' 48" preserveAspectRatio="none" aria-hidden="true">' + hits.join('') + '</svg>';
+}
+
 const presetSearchKey = text => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 function buildPresetCards() {
@@ -501,7 +476,7 @@ function buildPresetCards() {
     card.className = 'preset-card';
     card.dataset.preset = name;
     const style = PRESET_STYLE[name] || 'Beat';
-    card.innerHTML = '<strong>' + name + '</strong><small><em>' + style + '</em> · ' + preset.bpm + ' BPM</small>';
+    card.innerHTML = patternPicture(preset) + '<strong>' + name + '</strong><small>' + style + ' · ' + preset.bpm + ' BPM</small>';
     card.addEventListener('click', () => {
       applyPreset(name);
       showStudioPanel('sequencer', true);
@@ -516,6 +491,7 @@ function buildPresetCards() {
       card.hidden = !terms.every(term => searchKey.includes(term) || searchKey.replaceAll(' ', '').includes(term));
       if (!card.hidden) visible++;
     }
+    document.getElementById('presetEmpty').hidden = visible > 0;
     count.textContent = visible === cards.length ? visible + ' presets' : visible + ' of ' + cards.length + ' presets';
   };
   search.addEventListener('input', filter);
@@ -543,14 +519,14 @@ function renderAutoRandomLaneSelector() {
   laneMeta.forEach((lane) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'tiny-btn lane-chip';
+    btn.className = 'small lane-chip ' + lane.colorClass;
     btn.dataset.lane = lane.key;
     btn.setAttribute('aria-label', lane.label);
     
     if (autoRandomState.scope === 'all') {
       // Lock/Unlock button
       const isLocked = isLaneLocked(lane.key);
-      btn.innerHTML = icon(lane.icon) + icon(isLocked ? 'fa-lock' : 'fa-lock-open');
+      btn.innerHTML = icon(lane.icon) + lane.label + icon(isLocked ? 'bi-lock-fill' : 'bi-unlock');
       btn.title = isLocked ? 'Unlock ' + lane.label + ' from auto-random' : 'Lock ' + lane.label + ' out of auto-random';
       if (isLocked) btn.classList.add('active');
       btn.setAttribute('aria-pressed', isLocked);
@@ -560,12 +536,12 @@ function renderAutoRandomLaneSelector() {
         } else {
           autoRandomState.lockedLanes.push(lane.key);
         }
-        renderAutoRandomLaneSelector();
+        renderAutoRandomLaneSelector(); persistLocal();
       });
     } else if (autoRandomState.scope === 'selected') {
       // Select/Deselect button
       const isSelected = autoRandomState.selectedLanes.includes(lane.key);
-      btn.innerHTML = icon(lane.icon) + icon(isSelected ? 'fa-check' : 'fa-plus');
+      btn.innerHTML = icon(lane.icon) + lane.label + icon(isSelected ? 'bi-check-lg' : 'bi-plus-lg');
       btn.title = isSelected ? 'Deselect ' + lane.label : 'Select ' + lane.label;
       if (isSelected) btn.classList.add('active');
       btn.setAttribute('aria-pressed', isSelected);
@@ -575,18 +551,18 @@ function renderAutoRandomLaneSelector() {
         } else {
           autoRandomState.selectedLanes.push(lane.key);
         }
-        renderAutoRandomLaneSelector();
+        renderAutoRandomLaneSelector(); persistLocal();
       });
     } else if (autoRandomState.scope === 'single') {
       // Single lane selector
       const isSelected = autoRandomState.singleLane === lane.key;
-      btn.innerHTML = icon(lane.icon) + icon(isSelected ? 'fa-dot-circle' : 'fa-circle');
+      btn.innerHTML = icon(lane.icon) + lane.label + icon(isSelected ? 'bi-record-circle' : 'bi-circle');
       btn.title = 'Select ' + lane.label + ' for single-lane mode';
       if (isSelected) btn.classList.add('active');
       btn.setAttribute('aria-pressed', isSelected);
       btn.addEventListener('click', () => {
         autoRandomState.singleLane = lane.key;
-        renderAutoRandomLaneSelector();
+        renderAutoRandomLaneSelector(); persistLocal();
       });
     }
     
@@ -600,11 +576,11 @@ function renderLaneIntensitySliders() {
   
   laneMeta.forEach((lane) => {
     const row = document.createElement('div');
-    row.className = 'density-row';
+    row.className = 'density-row ' + lane.colorClass;
     
     const label = document.createElement('span');
     label.className = 'density-label';
-    label.innerHTML = icon(lane.icon) + '<strong>' + lane.label + '</strong>';
+    label.innerHTML = icon(lane.icon) + lane.label;
     
     const slider = document.createElement('input');
     slider.type = 'range';
@@ -635,8 +611,9 @@ function renderLaneIntensitySliders() {
     
     // Reset button
     const resetBtn = document.createElement('button');
-    resetBtn.className = 'tiny-btn';
-    resetBtn.innerHTML = icon('fa-undo');
+    resetBtn.type = 'button';
+    resetBtn.className = 'small icon ghost';
+    resetBtn.innerHTML = icon('bi-arrow-counterclockwise');
     resetBtn.title = 'Reset ' + lane.label + ' to the auto-random intensity';
     resetBtn.setAttribute('aria-label', resetBtn.title);
     resetBtn.disabled = override === null || override === undefined;
@@ -644,7 +621,8 @@ function renderLaneIntensitySliders() {
       laneIntensityOverrides[lane.key] = null;
       slider.value = '50';
       valLabel.textContent = 'Auto';
-      renderLaneIntensitySliders();
+      resetBtn.disabled = true;
+      slider.focus();
       persistLocal();
     });
     
@@ -661,12 +639,13 @@ function renderMemoryGrid() {
   state.memory.forEach((slot, index) => {
     const wrap = document.createElement('div');
     wrap.className = 'memory-slot';
-    const name = slot && slot.label ? slot.label : 'Slot ' + (index + 1);
-    const genreId = slot && window.BeatGrooves ? BeatGrooves.genreOf(slot.pattern) : null;
-    const details = slot ? ((genreId ? BeatGrooves.GENRES[genreId].label + ' · ' : '') + slot.pattern.bpm + ' BPM · ' + slot.pattern.steps + ' steps') : 'Empty';
-    wrap.innerHTML = '<strong></strong><div class="mini-row"><button class="tiny-btn">Load</button><button class="tiny-btn">Save</button></div><div class="footer-note"></div>';
-    wrap.querySelector('strong').textContent = name;
-    wrap.querySelector('.footer-note').textContent = details;
+    const name = 'Slot ' + (index + 1);
+    const title = (slot && slot.pattern.name) || (slot ? 'Custom beat' : 'Empty');
+    const details = slot ? name + ' · ' + slot.pattern.bpm + ' BPM · ' + slot.pattern.steps + ' steps' : name;
+    wrap.innerHTML = (slot ? patternPicture(slot.pattern) : '<div class="pattern-picture"></div>') + '<strong></strong><small></small><div class="tool-row fill"><button type="button" class="small">Load</button><button type="button" class="small">Save here</button></div>';
+    wrap.classList.toggle('empty', !slot);
+    wrap.querySelector('strong').textContent = wrap.querySelector('strong').title = title;
+    wrap.querySelector('small').textContent = details;
     const buttons = wrap.querySelectorAll('button');
     buttons[0].disabled = !slot;
     buttons[0].setAttribute('aria-label', 'Load ' + name);
@@ -736,7 +715,7 @@ function renderLanes(highlightStep) {
     row.classList.toggle('can-hold', canHold(lane.key));
     const info = document.createElement('div');
     info.className = 'lane-info';
-    info.innerHTML = '<div class="lane-head"><button type="button" class="emoji lane-icon preview-btn" aria-label="Preview ' + lane.label + '" title="Preview ' + lane.label + '">' + icon(lane.icon) + '</button><div class="lane-name"><strong>' + lane.label + '</strong>' + soundPicker(lane, p) + '</div></div><div class="lane-tools"><button type="button" class="tiny-btn" data-action="mute" aria-label="Mute ' + lane.label + '" title="Mute ' + lane.label + '">M</button><button type="button" class="tiny-btn" data-action="solo" aria-label="Solo ' + lane.label + '" title="Solo ' + lane.label + '">S</button><input type="range" min="0" max="1" step="0.01" value="' + laneState.volume + '" data-action="vol" aria-label="' + lane.label + ' volume" /></div>';
+    info.innerHTML = '<div class="lane-head"><button type="button" class="lane-icon preview-btn" aria-label="Preview ' + lane.label + '" title="Preview ' + lane.label + '">' + icon(lane.icon) + '</button><strong>' + lane.label + '</strong>' + soundPicker(lane, p) + '</div><div class="lane-tools"><button type="button" class="tiny-btn" data-action="mute" aria-label="Mute ' + lane.label + '" title="Mute ' + lane.label + '">M</button><button type="button" class="tiny-btn" data-action="solo" aria-label="Solo ' + lane.label + '" title="Solo ' + lane.label + '">S</button><input type="range" min="0" max="1" step="0.01" value="' + laneState.volume + '" data-action="vol" aria-label="' + lane.label + ' volume" title="' + lane.label + ' volume" /></div>';
     info.querySelector('.preview-btn').addEventListener('click', () => previewLane(lane.key));
     for (const key of ['mute', 'solo']) {
       info.querySelector('[data-action="' + key + '"]').addEventListener('click', () => {
@@ -971,6 +950,7 @@ function initGridEditing() {
 
 function exportJSON() {
   ui.ioBox.value = projectText();
+  ui.ioBox.select();
   projectStatus('Project JSON ready to copy');
 }
 
@@ -1003,6 +983,8 @@ function writeLocal(key, value) {
 }
 
 function persistLocal() {
+  const { enabled, loopCount, lastRandomizeTime, ...auto } = autoRandomState;
+  writeLocal(AUTO_KEY, { ...auto, density: laneIntensityOverrides });
   return writeLocal(STORAGE_KEY, { patterns: state.patterns, activePattern: state.activePattern, chainMode: state.chainMode });
 }
 
@@ -1029,8 +1011,82 @@ function loadLocal(manual = false) {
       Object.assign(state, project);
     }
   } catch (error) {
-    projectStatus(manual ? 'Could not load the browser project' : 'Saved project unavailable · opened the starter beat');
+    projectStatus(manual ? 'Could not load the browser project' : 'Saved project unavailable · opened the starter beat', 'error');
   }
+}
+
+const loopsText = value => value === 1 ? 'loop' : value + ' loops';
+const loopsOrOff = value => value ? loopsText(value) : 'Off';
+const percentText = value => value + '%';
+// Auto random controls: id, the setting it holds, how its value reads, and what a setting's number is divided by.
+const AUTO_CONTROLS = [
+  ['arVarietyMode', 'varietyMode'], ['arScope', 'scope'], ['arProbMode', 'probMode'], ['arRandomizeOnStop', 'randomizeOnStop'],
+  ['arLoops', 'loopsUntilRandom', loopsText], ['arIntensity', 'intensity', percentText],
+  ['arStop', 'autoStopAfterLoops', value => value ? (value === 1 ? '1 loop' : value + ' loops') : 'Never'],
+  ['arFillEvery', 'fillEveryXLoops', loopsOrOff], ['arFillChance', 'fillChance', percentText], ['arAccentChance', 'accentChance', percentText],
+  ['arBreakdownEvery', 'breakdownInterval', loopsOrOff], ['arBreakdownRate', 'breakdownRate', String], ['arBreakdownMin', 'breakdownMinDensity', percentText, 100],
+  ['arBuildupEvery', 'buildupInterval', loopsOrOff], ['arBuildupRate', 'buildupRate', String], ['arBuildupMax', 'buildupMaxDensity', percentText, 100],
+  ['arHumanizeAmount', 'humanizeAmount', percentText], ['arSwingRange', 'swingRange', value => '±' + value + '%'],
+  ['arStepVaryAmount', 'stepVaryAmount', value => '±' + value + (value === 1 ? ' step' : ' steps')],
+  ['arBpmDriftStep', 'bpmDriftStep', loopsText], ['arBpmDriftRange', 'bpmDriftRange', value => '±' + value + ' BPM'],
+  ['arTransitionDuration', 'transitionDuration', value => value / 1000 + ' s']
+];
+// The extras: their switch, setting, name in the summary, and the sliders that only work while it is on.
+const AUTO_MODES = [
+  ['arBreakdownMode', 'breakdownMode', 'Breakdown', 'arBreakdownEvery', 'arBreakdownRate', 'arBreakdownMin'],
+  ['arBuildupMode', 'buildupMode', 'Build-up', 'arBuildupEvery', 'arBuildupRate', 'arBuildupMax'],
+  ['arHumanize', 'humanize', 'Humanize', 'arHumanizeAmount'], ['arSwingVar', 'swingVariation', 'Swing', 'arSwingRange'],
+  ['arStepVar', 'stepVariation', 'Steps', 'arStepVaryAmount'], ['arRandomBPM', 'randomBPM', 'Tempo drift', 'arBpmDriftStep', 'arBpmDriftRange'],
+  ['arBassPulse', 'bassPulse', 'Bass pulse'], ['arChordStab', 'chordStab', 'Chord stabs'], ['arPatternTransition', 'patternTransition', 'Crossfade', 'arTransitionDuration']
+];
+
+// Settings from the last visit; anything that is not a known value keeps its default.
+function loadAutoSettings() {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(AUTO_KEY)); } catch (error) { return; }
+  if (!saved) return;
+  for (const [key, value] of Object.entries(saved)) {
+    if (Object.hasOwn(autoRandomState, key) && typeof value === typeof autoRandomState[key] && !Array.isArray(value)) autoRandomState[key] = value;
+  }
+  const lanes = laneMeta.map(lane => lane.key);
+  for (const key of ['lockedLanes', 'selectedLanes']) if (Array.isArray(saved[key])) autoRandomState[key] = saved[key].filter(lane => lanes.includes(lane));
+  if (!lanes.includes(autoRandomState.singleLane)) autoRandomState.singleLane = 'kick';
+  for (const lane of lanes) if (inRange(saved.density?.[lane], 0, 1)) laneIntensityOverrides[lane] = saved.density[lane];
+}
+
+function initAutoControls() {
+  loadAutoSettings();
+  for (const [id, key, format, divisor = 1] of AUTO_CONTROLS) {
+    const control = document.getElementById(id);
+    const output = document.getElementById(id === 'arHumanizeAmount' ? 'arHumanizeValue' : id + 'Value');
+    const isSwitch = control.type === 'checkbox';
+    const read = () => {
+      const value = isSwitch ? control.checked : format ? Number(control.value) : control.value;
+      autoRandomState[key] = format ? value / divisor : value;
+      if (output) output.textContent = format(value);
+    };
+    if (isSwitch) control.checked = autoRandomState[key];
+    else control.value = format ? Math.round(autoRandomState[key] * divisor) : autoRandomState[key];
+    if (control.value === '') control.selectedIndex = 0;
+    read();
+    control.addEventListener(format ? 'input' : 'change', () => {
+      read();
+      if (id === 'arScope') renderAutoRandomLaneSelector();
+      updateAutoRandomUI(); persistLocal();
+    });
+  }
+  const showModes = () => {
+    for (const [id, , , ...sliders] of AUTO_MODES) sliders.forEach(slider => { document.getElementById(slider).disabled = !document.getElementById(id).checked; });
+    ui.arActiveModes.textContent = AUTO_MODES.filter(([, key]) => autoRandomState[key]).map(([, , name]) => name).join(', ') || 'None';
+  };
+  for (const [id, key] of AUTO_MODES) {
+    const control = document.getElementById(id);
+    control.checked = autoRandomState[key];
+    control.addEventListener('change', () => { autoRandomState[key] = control.checked; showModes(); persistLocal(); });
+  }
+  showModes();
+  // With room for them side by side, the groups start open.
+  if (window.matchMedia('(min-width: 1000px)').matches) document.querySelectorAll('.ar-group').forEach(group => { group.open = true; });
 }
 
 function attachEventHandlers() {
@@ -1062,227 +1118,19 @@ function attachEventHandlers() {
     ui[key].addEventListener('change', finishEdit);
   }
 
-  // Auto Random controls
-  ui.arLoops.addEventListener('input', (e) => {
-    autoRandomState.loopsUntilRandom = Number(e.target.value);
-    ui.arLoopsValue.textContent = e.target.value;
-    persistLocal();
-  });
-  // NEW: After X loops scheduling controls
-  ui.arFillEvery?.addEventListener('input', (e) => {
-    autoRandomState.fillEveryXLoops = Number(e.target.value);
-    ui.arFillEveryValue.textContent = e.target.value;
-    persistLocal();
-  });
-  ui.arBreakdownEvery?.addEventListener('input', (e) => {
-    autoRandomState.breakdownInterval = Number(e.target.value);
-    ui.arBreakdownEveryValue.textContent = e.target.value;
-    persistLocal();
-  });
-  ui.arBuildupEvery?.addEventListener('input', (e) => {
-    autoRandomState.buildupInterval = Number(e.target.value);
-    ui.arBuildupEveryValue.textContent = e.target.value;
-    persistLocal();
-  });
-  ui.arBpmDriftStep?.addEventListener('input', (e) => {
-    autoRandomState.bpmDriftStep = Number(e.target.value);
-    ui.arBpmDriftStepValue.textContent = e.target.value;
-    persistLocal();
-  });
-
-  // NEW: Variety & mode controls
-  ui.arVarietyMode?.addEventListener('change', () => {
-    autoRandomState.varietyMode = ui.arVarietyMode.value;
-    persistLocal();
-  });
-  ui.arIntensity?.addEventListener('input', (e) => {
-    autoRandomState.intensity = Number(e.target.value);
-    ui.arIntensityValue.textContent = e.target.value + '%';
-    persistLocal();
-  });
-  ui.arScope?.addEventListener('change', () => {
-    autoRandomState.scope = ui.arScope.value;
-    renderAutoRandomLaneSelector();
-    persistLocal();
-  });
-  ui.arFillChance?.addEventListener('input', (e) => {
-    autoRandomState.fillChance = Number(e.target.value);
-    ui.arFillChanceValue.textContent = e.target.value + '%';
-    persistLocal();
-  });
-
-  // NEW: Breakdown & buildup controls
-  ui.arBreakdownMode?.addEventListener('change', () => {
-    autoRandomState.breakdownMode = ui.arBreakdownMode.checked;
-    ui.arBreakdownRate.disabled = !ui.arBreakdownMode.checked;
-    ui.arBreakdownMin.disabled = !ui.arBreakdownMode.checked;
-    persistLocal();
-  });
-  ui.arBreakdownRate?.addEventListener('input', (e) => {
-    autoRandomState.breakdownRate = Number(e.target.value);
-    ui.arBreakdownRateValue.textContent = e.target.value;
-    persistLocal();
-  });
-  ui.arBreakdownMin?.addEventListener('input', (e) => {
-    autoRandomState.breakdownMinDensity = Number(e.target.value) / 100;
-    ui.arBreakdownMinValue.textContent = e.target.value + '%';
-    persistLocal();
-  });
-  ui.arBuildupMode?.addEventListener('change', () => {
-    autoRandomState.buildupMode = ui.arBuildupMode.checked;
-    ui.arBuildupRate.disabled = !ui.arBuildupMode.checked;
-    ui.arBuildupMax.disabled = !ui.arBuildupMode.checked;
-    persistLocal();
-  });
-  ui.arBuildupRate?.addEventListener('input', (e) => {
-    autoRandomState.buildupRate = Number(e.target.value);
-    ui.arBuildupRateValue.textContent = e.target.value;
-    persistLocal();
-  });
-  ui.arBuildupMax?.addEventListener('input', (e) => {
-    autoRandomState.buildupMaxDensity = Number(e.target.value) / 100;
-    ui.arBuildupMaxValue.textContent = e.target.value + '%';
-    persistLocal();
-  });
-
-  // NEW: Groove & feel controls
-  ui.arHumanize?.addEventListener('change', () => {
-    autoRandomState.humanize = ui.arHumanize.checked;
-    const slider = document.getElementById('arHumanizeAmount');
-    if (slider) slider.disabled = !ui.arHumanize.checked;
-    persistLocal();
-  });
-  // Note: arHumanizeValue is updated via the range input below in HTML
-  ui.arRandomBPM?.addEventListener('change', () => {
-    autoRandomState.randomBPM = ui.arRandomBPM.checked;
-    ui.arBpmDriftRange.disabled = !ui.arRandomBPM.checked;
-    persistLocal();
-  });
-  ui.arBpmDriftRange?.addEventListener('input', (e) => {
-    autoRandomState.bpmDriftRange = Number(e.target.value);
-    ui.arBpmDriftRangeValue.textContent = e.target.value + ' BPM';
-    persistLocal();
-  });
-  ui.arStop.addEventListener('input', (e) => {
-    autoRandomState.autoStopAfterLoops = Number(e.target.value);
-    ui.arStopValue.textContent = Number(e.target.value) === 0 ? '∞' : e.target.value;
-    persistLocal();
-  });
-
-  // NEW: Swing variation controls
-  ui.arSwingVar?.addEventListener('change', () => {
-    autoRandomState.swingVariation = ui.arSwingVar.checked;
-    ui.arSwingRange.disabled = !ui.arSwingVar.checked;
-    persistLocal();
-  });
-  ui.arSwingRange?.addEventListener('input', (e) => {
-    autoRandomState.swingRange = Number(e.target.value);
-    ui.arSwingRangeValue.textContent = e.target.value;
-    persistLocal();
-  });
-
-  // NEW: Step variation controls
-  ui.arStepVar?.addEventListener('change', () => {
-    autoRandomState.stepVariation = ui.arStepVar.checked;
-    ui.arStepVaryAmount.disabled = !ui.arStepVar.checked;
-    persistLocal();
-  });
-  ui.arStepVaryAmount?.addEventListener('input', (e) => {
-    autoRandomState.stepVaryAmount = Number(e.target.value);
-    ui.arStepVaryAmountValue.textContent = e.target.value;
-    persistLocal();
-  });
-
-  // NEW: Probability mode
-  ui.arProbMode?.addEventListener('change', () => {
-    autoRandomState.probMode = ui.arProbMode.value;
-    persistLocal();
-  });
-
-  // NEW: Humanize amount slider (separate from checkbox)
-  const arHumanizeSlider = document.getElementById('arHumanizeAmount');
-  if (arHumanizeSlider) {
-    arHumanizeSlider.addEventListener('input', (e) => {
-      autoRandomState.humanizeAmount = Number(e.target.value);
-      ui.arHumanizeValue.textContent = e.target.value + '%';
-      persistLocal();
-    });
-  }
-
-  // NEW: Randomize on stop
-  ui.arRandomizeOnStop?.addEventListener('change', () => {
-    autoRandomState.randomizeOnStop = ui.arRandomizeOnStop.checked;
-    persistLocal();
-  });
-
-  // NEW: Pattern transition controls
-  ui.arPatternTransition?.addEventListener('change', () => {
-    autoRandomState.patternTransition = ui.arPatternTransition.checked;
-    ui.arTransitionDuration.disabled = !ui.arPatternTransition.checked;
-    persistLocal();
-  });
-  ui.arTransitionDuration?.addEventListener('input', (e) => {
-    autoRandomState.transitionDuration = Number(e.target.value);
-    ui.arTransitionDurationValue.textContent = e.target.value + 'ms';
-    persistLocal();
-  });
-
-  // NEW: Accent chance
-  ui.arAccentChance?.addEventListener('input', (e) => {
-    autoRandomState.accentChance = Number(e.target.value);
-    ui.arAccentChanceValue.textContent = e.target.value + '%';
-    persistLocal();
-  });
-
-  // NEW: Bass pulse toggle
-  ui.arBassPulse?.addEventListener('change', () => {
-    autoRandomState.bassPulse = ui.arBassPulse.checked;
-    persistLocal();
-  });
-
-  // NEW: Chord stab toggle
-  ui.arChordStab?.addEventListener('change', () => {
-    autoRandomState.chordStab = ui.arChordStab.checked;
-    persistLocal();
-  });
-
-  // Update active modes display
-  function updateActiveModes() {
-    const modes = [];
-    if (autoRandomState.breakdownMode) modes.push('Breakdown');
-    if (autoRandomState.buildupMode) modes.push('Buildup');
-    if (autoRandomState.humanize) modes.push('Humanize');
-    if (autoRandomState.swingVariation) modes.push('Swing Var');
-    if (autoRandomState.stepVariation) modes.push('Step Var');
-    if (autoRandomState.randomBPM) modes.push('BPM Drift');
-    if (autoRandomState.bassPulse) modes.push('Bass Pulse');
-    if (autoRandomState.chordStab) modes.push('Chord Stab');
-    if (autoRandomState.patternTransition) modes.push('Pattern Xfade');
-    ui.arActiveModes.textContent = modes.length > 0 ? modes.join(', ') : 'None';
-  }
-
-  // Listen for changes on all toggle controls to update active modes display
-  const modeToggleIds = [
-    'arBreakdownMode', 'arBuildupMode', 'arHumanize', 'arSwingVar',
-    'arStepVar', 'arRandomBPM', 'arBassPulse', 'arChordStab', 'arPatternTransition'
-  ];
-  modeToggleIds.forEach(id => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.addEventListener('change', updateActiveModes);
-    }
-  });
-
-  // Initial active modes display
-  setTimeout(updateActiveModes, 100);
+  initAutoControls();
 
   ui.exportBtn.addEventListener('click', exportJSON);
   ui.importBtn.addEventListener('click', importJSON);
   ui.saveLocalBtn.addEventListener('click', () => projectStatus(saveAllLocal() ? 'Project saved in this browser' : 'Browser storage unavailable'));
   ui.loadLocalBtn.addEventListener('click', () => loadLocal(true));
 
+  let mouseFocus = false;
+  window.addEventListener('pointerdown', () => { mouseFocus = true; }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) mouseFocus = false; }, true);
   document.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    // Sliders take arrows only, so the letters and Space keep working after one was moved.
+    if (e.defaultPrevented || e.target.closest?.('input:not([type="range"]), textarea, select, [contenteditable]')) return;
     const key = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
       if (key === 'z' || key === 'y') {
@@ -1295,7 +1143,8 @@ function attachEventHandlers() {
     if (key === 'escape' && studioTabs.some(tab => tab.dataset.studioTab !== 'sequencer' && tab.getAttribute('aria-selected') === 'true')) {
       showStudioPanel('sequencer', true);
     }
-    if (key === ' ' && !e.target.closest?.('button, a, summary')) { e.preventDefault(); startPlayback(); }
+    // Space presses a button reached by keyboard; after a mouse click it still means play.
+    if (key === ' ' && (mouseFocus || !e.target.closest?.('button, a, summary'))) { e.preventDefault(); startPlayback(); }
     if (key === 's') stopPlayback();
     if (key === 'r') randomizePattern();
     if (key === 'n') newSounds();
@@ -1344,7 +1193,7 @@ async function previewLane(key) {
     ensureAudio();
     await state.audio.resume();
   } catch (error) {
-    projectStatus('Audio could not start in this browser');
+    projectStatus('Audio could not start in this browser', 'error');
     return;
   }
   const p = currentPattern();

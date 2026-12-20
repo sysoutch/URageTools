@@ -7,12 +7,13 @@ const durationEl = document.getElementById('duration');
 const positionControl = document.getElementById('positionControl');
 const volumeControl = document.getElementById('volumeControl');
 const muteBtn = document.getElementById('muteBtn');
-const volumeToggle = document.getElementById('volumeToggleBtn');
-const volumePanel = document.getElementById('volumePanelMain');
+const screenBox = document.getElementById('visualizer-container');
+const emptyState = document.getElementById('emptyState');
+const bigPlay = document.getElementById('bigPlay');
+const fullscreenBtn = document.getElementById('fullscreenBtn');
 const volumeValue = document.getElementById('volumeValueDisplay');
 
-let audioCtx, analyser, source, dataArray, timeData, gainNode;
-let peaks = [];
+let audioCtx, analyser, source, gainNode;
 let currentView = 'bars';
 let colorMode = 'spectrum';
 let isPlaying = false;
@@ -22,13 +23,14 @@ let startedAt = 0;
 let loadVersion = 0;
 let playVersion = 0;
 let muted = false;
+let songName = '';
 
 function initializeAudio() {
   if (audioCtx) return;
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   analyser = audioCtx.createAnalyser();
-  analyser.fftSize = 256;
-  dataArray = new Uint8Array(analyser.frequencyBinCount);
+  analyser.fftSize = 2048;
+  bins = new Uint8Array(analyser.frequencyBinCount);
   timeData = new Uint8Array(analyser.fftSize);
   gainNode = audioCtx.createGain();
   gainNode.connect(analyser);
@@ -64,14 +66,20 @@ function updateProgress() {
   positionControl.setAttribute('aria-valuetext', formatTime(time) + ' of ' + formatTime(audioBuffer?.duration || 0));
 }
 
-function updateTransport(status) {
-  playBtn.textContent = isPlaying ? '⏸ Pause' : '▶ Play';
+function updateTransport(status, tone) {
+  const label = isPlaying ? 'Pause' : 'Play';
+  playBtn.innerHTML = `<i class="bi bi-${label.toLowerCase()}-fill" aria-hidden="true"></i><span class="wide-only">${label}</span>`;
+  playBtn.setAttribute('aria-label', label);
+  playBtn.title = label + ' (Space)';
+  emptyState.hidden = !!audioBuffer;
+  bigPlay.hidden = !audioBuffer || isPlaying;
   playBtn.disabled = !audioBuffer;
   stopBtn.disabled = !audioBuffer;
   positionControl.disabled = !audioBuffer;
   durationEl.textContent = formatTime(audioBuffer?.duration || 0);
   positionControl.max = audioBuffer?.duration || 0;
-  statusText.textContent = status;
+  statusText.textContent = statusText.title = status;
+  if (tone) statusText.dataset.tone = tone; else delete statusText.dataset.tone;
   updateProgress();
 }
 
@@ -81,15 +89,17 @@ async function loadAudio(file) {
   releaseSource();
   audioBuffer = null;
   offset = 0;
-  updateTransport('Loading ' + file.name + '…');
+  updateTransport('Opening ' + file.name + '…');
   try {
     initializeAudio();
     const decoded = await audioCtx.decodeAudioData(await file.arrayBuffer());
     if (version !== loadVersion) return;
     audioBuffer = decoded;
-    updateTransport('Loaded: ' + file.name);
+    songName = file.name;
+    clearScreen();
+    updateTransport(songName);
   } catch {
-    if (version === loadVersion) updateTransport('Could not read this audio file. Choose another file.');
+    if (version === loadVersion) updateTransport(file.name + ' could not be opened. Try an MP3, WAV, OGG or FLAC file.', 'error');
   }
 }
 
@@ -105,14 +115,14 @@ function playFrom(position) {
     isPlaying = false;
     offset = audioBuffer.duration;
     stopDrawing();
-    updateTransport('Finished');
+    updateTransport(songName);
   };
   source = next;
   offset = position;
   startedAt = audioCtx.currentTime;
   next.start(startedAt, position);
   isPlaying = true;
-  updateTransport('Playing');
+  updateTransport(songName);
   startDrawing();
 }
 
@@ -122,7 +132,7 @@ async function togglePlayPause() {
   if (isPlaying) {
     offset = playbackTime();
     releaseSource();
-    updateTransport('Paused');
+    updateTransport(songName);
     return;
   }
   try {
@@ -130,7 +140,7 @@ async function togglePlayPause() {
     if (version !== playVersion) return;
     playFrom(offset >= audioBuffer.duration ? 0 : offset);
   } catch {
-    if (version === playVersion) updateTransport('Audio could not start in this browser.');
+    if (version === playVersion) updateTransport('Audio could not start in this browser.', 'error');
   }
 }
 
@@ -138,7 +148,8 @@ function stopPlayback() {
   ++playVersion;
   releaseSource();
   offset = 0;
-  updateTransport('Stopped');
+  clearScreen();
+  updateTransport(songName);
 }
 
 positionControl.addEventListener('input', () => {
@@ -148,7 +159,7 @@ positionControl.addEventListener('input', () => {
   else {
     releaseSource();
     offset = position;
-    if (position >= audioBuffer.duration) updateTransport('Finished');
+    if (position >= audioBuffer.duration) updateTransport(songName);
     else updateProgress();
   }
 });
@@ -156,19 +167,39 @@ positionControl.addEventListener('input', () => {
 function setVolume() {
   if (gainNode) gainNode.gain.value = muted ? 0 : Number(volumeControl.value) / 100;
   volumeValue.textContent = muted ? 'Muted' : volumeControl.value + '%';
-  muteBtn.textContent = muted ? '🔇' : '🔊';
-  muteBtn.classList.toggle('muted', muted);
+  muteBtn.firstElementChild.className = 'bi bi-volume-' + (muted || volumeControl.value === '0' ? 'mute' : Number(volumeControl.value) < 50 ? 'down' : 'up');
   muteBtn.setAttribute('aria-pressed', muted);
 }
 
-document.getElementById('openAudio').addEventListener('click', () => audioUpload.click());
+for (const button of [document.getElementById('openAudio'), emptyState]) button.addEventListener('click', () => audioUpload.click());
+bigPlay.addEventListener('click', togglePlayPause);
 audioUpload.addEventListener('change', () => {
   const file = audioUpload.files[0];
   audioUpload.value = '';
   if (file) loadAudio(file);
 });
-volumeToggle.addEventListener('click', () => {
-  volumeToggle.setAttribute('aria-expanded', volumePanel.classList.toggle('visible'));
+window.addEventListener('dragover', event => { event.preventDefault(); screenBox.classList.add('dragging'); });
+window.addEventListener('dragleave', event => { if (!event.relatedTarget) screenBox.classList.remove('dragging'); });
+window.addEventListener('drop', event => {
+  event.preventDefault();
+  screenBox.classList.remove('dragging');
+  if (event.dataTransfer.files[0]) loadAudio(event.dataTransfer.files[0]);
+});
+window.addEventListener('keydown', event => {
+  if (event.code !== 'Space' || event.target.matches('button, select')) return;
+  event.preventDefault();
+  togglePlayPause();
+});
+fullscreenBtn.hidden = !document.fullscreenEnabled;
+fullscreenBtn.addEventListener('click', () => {
+  const change = document.fullscreenElement ? document.exitFullscreen() : document.getElementById('vizMain').requestFullscreen();
+  change.catch(() => updateTransport('Full screen is blocked here.', 'error'));
+});
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement, label = on ? 'Leave full screen' : 'Full screen';
+  fullscreenBtn.firstElementChild.className = 'bi bi-fullscreen' + (on ? '-exit' : '');
+  fullscreenBtn.title = label;
+  fullscreenBtn.setAttribute('aria-label', label);
 });
 muteBtn.addEventListener('click', () => {
   muted = !muted;
@@ -181,7 +212,6 @@ volumeControl.addEventListener('input', () => {
 
 initCanvas();
 if (typeof ResizeObserver === 'function') new ResizeObserver(ensureCanvasSize).observe(canvas);
-
 
 window.__urageToolDescribeCurrentAsset = function() {
   if (!canvas || !canvas.width || !canvas.height) return null;

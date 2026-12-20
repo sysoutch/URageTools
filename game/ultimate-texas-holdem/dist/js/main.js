@@ -107,6 +107,7 @@ export class GameApplication {
 
     console.log('[GameApp] Game initialized successfully.');
 
+    this.#bindSoundButton();
     this.#openSaloonMenu();
   }
 
@@ -145,6 +146,7 @@ export class GameApplication {
   #openSaloonMenu() {
     this.#saloonMenu = new SaloonMenu({
       container: document.getElementById('saloon-menu-container'),
+      onAddCash: () => this.#uiController.openCashDialog(),
       onSelect: ({ saloon, ante }) => {
         const usesOfficialRules = state.get('tableRulePreset') !== 'legacy';
         state.set({
@@ -155,12 +157,37 @@ export class GameApplication {
         });
         const saloonName = document.getElementById('current-saloon-name');
         if (saloonName) saloonName.textContent = saloon.name;
-        this.startRound();
+        if (this.#gameEngine.isProcessing) {
+          // A hand is open but not dealt: only the bets change.
+          bus.emit(EVENTS.BET_PLACED, { type: 'trips', amount: 0, playerId: 0 });
+          bus.emit(EVENTS.BET_PLACED, { type: 'ante', amount: ante, playerId: 0 });
+        } else {
+          this.startRound();
+        }
       },
     });
-    this.#saloonMenu.open({
+    const open = (canLeave) => this.#saloonMenu.open({
       bankroll: state.get('bankroll'),
       selectedSaloonId: state.get('selectedSaloonId'),
+      canLeave,
+    });
+    let seated = false;
+    bus.on(EVENTS.ROUND_START, () => { seated = true; });
+    bus.on(EVENTS.CASH_ADDED, () => { if (this.#saloonMenu.isOpen) open(seated); });
+    document.getElementById('btn-saloon').addEventListener('click', () => open(seated));
+    open(false);
+  }
+
+  #bindSoundButton() {
+    const button = document.getElementById('btn-sound');
+    const show = (muted) => {
+      button.innerHTML = `<i class="bi bi-volume-${muted ? 'mute' : 'up'}" aria-hidden="true"></i><span>Sound ${muted ? 'off' : 'on'}</span>`;
+    };
+    if (state.get('soundEnabled') === false) show(this.toggleMute());
+    button.addEventListener('click', () => {
+      const muted = this.toggleMute();
+      state.set({ soundEnabled: !muted });
+      show(muted);
     });
   }
 
@@ -468,28 +495,13 @@ async function bootstrap() {
     await app.init();
     app.start();
 
-    // Hide the loading overlay after initialization
-    const overlay = document.getElementById('loading-overlay');
-    if (overlay) {
-      overlay.style.opacity = '0';
-      setTimeout(() => {
-        overlay.remove();
-      }, 500);
-    }
-
     // Make app available globally for debugging
     window.__gameApp = app;
 
     console.log('[GameApp] Bootstrap complete.');
   } catch (error) {
     console.error('[GameApp] Failed to initialize:', error);
-    document.body.classList.add('app-error');
-
-    // Still hide overlay on error so user can see the page
-    const overlay = document.getElementById('loading-overlay');
-    if (overlay) {
-      overlay.remove();
-    }
+    document.getElementById('hand-name').textContent = `The table could not open: ${error.message}`;
   }
 }
 

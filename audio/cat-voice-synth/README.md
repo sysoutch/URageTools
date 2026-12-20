@@ -16,7 +16,7 @@ Type what a cat should say and synthesize realistic meows, purrs, trills, chirps
 - **Cat picker:** Baby kitten, House cat, Siamese and Tomcat, each with its own voice and look. Picking one auditions it; arrow keys move between cats.
 - **Animated cat** lip-syncs to playback from a 60 fps mouth/mood timeline recorded during synthesis, and reacts per sound (purr, hiss, growl, chirp, questions).
 - **Transport:** play/stop, a seekable waveform with a playhead and a colored lane showing which kind of sound plays when. `Ctrl+Enter` toggles playback, `Esc` stops, `Space` toggles outside text fields.
-- **"The cat hears" strip** shows how each word is interpreted (meow, trill, purr, ignored...) and plays any single sound on click; the spoken word highlights during playback.
+- **Sound strip** under the script shows how each word is interpreted (meow, trill, purr, ignored...) and plays any single sound on click; the spoken word highlights during playback.
 - **Phrase library** inserts ready-made phrases at the cursor and plays them.
 - Edits re-render automatically; script and settings are remembered locally. Double-click a slider to reset it.
 

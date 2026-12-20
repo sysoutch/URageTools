@@ -10,7 +10,7 @@ A feature-rich 3D model viewer built with Three.js that supports GLB, GLTF, and 
 - **Camera Controls**: Orbit controls with damping for smooth navigation
 - **Environment Lighting**: HDRI environment lighting with adjustable exposure
 - **Material Controls**: 
-  - Flat shading toggle
+  - Flat shading switch
   - Metallic property adjustment
   - Roughness property adjustment
 - **Display Modes**: Solid, material, and wireframe rendering modes
@@ -30,13 +30,13 @@ A feature-rich 3D model viewer built with Three.js that supports GLB, GLTF, and 
 ## Controls
 
 ### Scene Toolbar
-- **Center View**: Reset camera position and target
-- **Toggle Floor**: Show/hide grid floor
-- **Capture Render**: Download current view as PNG
+- **Center the view**: Reset camera position and target
+- **Floor grid**: Show/hide grid floor
+- **Save picture**: Download current view as PNG
 
 ### Model Controls
 - **Zoom In/Out**: Adjust camera distance
-- **Rotate Model**: Rotate model around Y-axis
+- **Turn the model**: Rotate model around Y-axis by 15 degrees
 
 ### Light Controls
 - **Rotate Light**: Rotate directional light around the scene
@@ -48,12 +48,12 @@ A feature-rich 3D model viewer built with Three.js that supports GLB, GLTF, and 
 - **Roughness**: Adjust roughness property
 
 ### Display Modes
-- **Solid**: Solid rendering
-- **Material**: Transparent material rendering
-- **Wireframe**: Wireframe rendering
+- **Material**: The model's own colors and textures
+- **Solid**: One plain color, to judge the shape
+- **Wireframe**: Only the edges
 
 ### Model Positioning
-- **Move X/Y/Z**: Adjust model position along axes
+- **Move and turn X/Y/Z**: Step the model along or around each axis, with a reset
 
 ### Camera Settings
 - **Field of View**: Adjust camera FOV
@@ -71,7 +71,7 @@ A feature-rich 3D model viewer built with Three.js that supports GLB, GLTF, and 
 ## Usage
 
 1. Open `index.html` in a modern web browser
-2. Drag and drop a 3D model file (GLB, GLTF, or OBJ) onto the upload area
+2. Drag and drop a 3D model file (GLB, GLTF, or OBJ) onto the view
 3. Use the sidebar controls to manipulate the model and scene
 4. Adjust lighting, materials, and display settings as needed
 

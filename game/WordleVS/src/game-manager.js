@@ -73,13 +73,14 @@ export class GameManager {
         this.currentRoundCandidatePool = [];
         this.currentMatchCandidatePool = [];
         this.aiTurnQueue = Promise.resolve();
+        this.matchToken = 0;
+        this.ollamaReady = null;
+        this.backendChosen = false;
         this.setupEventListeners();
         this.setTimerVisibility(false);
         this.updateRoundNumber(0);
         this.updateRoundStatus('Setup');
-        this.updateWordFileStatus('No word file loaded.');
-        this.updateWordlistStatus('No generated wordlist yet for the current selection.');
-        this.renderWordlistPreview([]);
+        this.refreshWordSourceState();
         this.updateAIOptionsVisibility();
         this.updateSetupWizard();
         this.updateSetupSidebarSummary();
@@ -92,6 +93,18 @@ export class GameManager {
     setupEventListeners() {
         document.getElementById('start-game').onclick = () => this.startGame();
         document.getElementById('restart-game').onclick = () => this.showSetup();
+        document.getElementById('rematch-game').onclick = () => this.startGame();
+        document.getElementById('end-match').onclick = () => {
+            if (this.players.some(player => player.guesses.length > 0 || player.stats.points)) this.endGame('Match ended early');
+            else this.showSetup();
+        };
+        document.getElementById('next-player').onclick = event => {
+            // Enter belongs to the word, not to this button.
+            event.currentTarget.blur();
+            this.focusNextHuman();
+        };
+        document.getElementById('check-ollama').onclick = () => this.loadAvailableModels();
+        document.getElementById('preset-two-players').onclick = () => this.applyMatchPreset('two-players');
         document.getElementById('preset-you-vs-ai').onclick = () => this.applyMatchPreset('you-vs-ai');
         document.getElementById('preset-ai-vs-ai').onclick = () => this.applyMatchPreset('ai-vs-ai');
         document.getElementById('setup-prev').onclick = () => this.stepSetupWizard(-1);
@@ -103,51 +116,67 @@ export class GameManager {
             button.onclick = () => this.setSetupSourcePanel(button.dataset.sourcePanel || 'upload');
         });
         document.getElementById('game-mode').onchange = event => {
-            document.getElementById('timed-options').classList.toggle('hidden', event.target.value !== 'timed');
-            document.getElementById('elimination-options').classList.toggle('hidden', event.target.value !== 'elimination');
+            document.getElementById('timed-options').hidden = event.target.value !== 'timed';
+            document.getElementById('elimination-options').hidden = event.target.value !== 'elimination';
         };
         document.getElementById('ai-player-count').onchange = () => this.updateAIOptionsVisibility();
-        document.getElementById('ai-backend').onchange = () => this.updateAIOptionsVisibility();
+        document.getElementById('ai-backend').onchange = () => {
+            this.backendChosen = true;
+            this.updateAIOptionsVisibility();
+        };
         document.getElementById('peek-mode').onchange = event => {
             this.peekMode = this.normalizePeekMode(event.target.value);
             document.body.dataset.peekMode = this.peekMode;
             this.applyPeekModePresentation();
         };
-        document.getElementById('team-mode-enabled').onchange = () => this.updateSetupSidebarSummary();
         document.getElementById('game-language').onchange = event => {
-            document.getElementById('custom-language').classList.toggle('hidden', event.target.value !== 'custom');
+            document.getElementById('custom-language').hidden = event.target.value !== 'custom';
             this.refreshWordSourceState();
         };
         document.getElementById('custom-language').oninput = () => this.refreshWordSourceState();
         document.getElementById('word-length').onchange = () => this.refreshWordSourceState();
         document.getElementById('word-style-extended').onchange = () => this.refreshWordSourceState();
         document.getElementById('word-model').onchange = () => this.toggleCustomModelInput('word-model', 'custom-word-model');
-        document.getElementById('word-file-input').onchange = event => this.handleWordFileUpload(event);
+        document.getElementById('word-file-input').onchange = event => this.handleWordFileUpload(event.target.files[0]).finally(() => { event.target.value = ''; });
+        const drop = document.getElementById('word-file-drop');
+        drop.ondragover = event => { event.preventDefault(); drop.classList.add('dragging'); };
+        drop.ondragleave = () => drop.classList.remove('dragging');
+        drop.ondrop = event => {
+            event.preventDefault();
+            drop.classList.remove('dragging');
+            this.handleWordFileUpload(event.dataTransfer.files[0]);
+        };
         document.getElementById('reset-llm-memory').onclick = () => this.resetSelectedLLMMemory();
         document.getElementById('generate-wordlist').onclick = () => this.generateWordListWithLLM();
         document.getElementById('download-wordlist').onclick = () => this.downloadCurrentWordList();
-        document.getElementById('setup-screen').addEventListener('change', () => this.updateSetupSidebarSummary());
-        document.getElementById('setup-screen').addEventListener('input', () => this.updateSetupSidebarSummary());
-        document.getElementById('team-chat-send').onclick = () => this.submitFocusedTeamHint();
-        document.getElementById('team-chat-input').addEventListener('keydown', event => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                this.submitFocusedTeamHint();
-            }
+        const setup = document.getElementById('setup-screen');
+        setup.addEventListener('change', event => {
+            if (event.target.type === 'number') this.clampNumberInput(event.target);
+            this.setSetupMessage('');
+            this.updateSetupSidebarSummary();
         });
+        setup.addEventListener('input', () => this.updateSetupSidebarSummary());
+        document.getElementById('team-chat-form').onsubmit = event => {
+            event.preventDefault();
+            this.submitFocusedTeamHint();
+        };
 
         window.addEventListener('player-focus', event => {
+            // A board nobody types on must not take the keyboard away.
+            const player = this.players.find(currentPlayer => currentPlayer.id === event.detail.playerId);
+            if (player?.isAI && this.players.some(currentPlayer => !currentPlayer.isAI)) return;
             this.setFocusedPlayer(event.detail.playerId);
         });
 
         window.addEventListener('keydown', event => {
-            if (this.gameEnded || this.roundTransitioning) return;
+            if (document.body.dataset.view !== 'match' || this.gameEnded || this.roundTransitioning) return;
+            if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.('input, textarea, select')) return;
+            if (event.key === 'Enter' && event.target.closest?.('button')) return;
             const player = this.players.find(currentPlayer => currentPlayer.id === this.focusedPlayerId);
-            if (player && !player.isAI && !player.gameOver) {
-                let key = event.key.toUpperCase();
-                if (key === 'BACKSPACE') key = 'DEL';
-                player.handleInput(key);
-            }
+            if (!player || player.isAI || player.gameOver) return;
+            const key = event.key === 'Backspace' ? 'DEL' : event.key === '\u00DF' ? '\u1E9E' : event.key.toUpperCase();
+            if (key === 'ENTER' || key === 'DEL') event.preventDefault();
+            player.handleInput(key);
         });
 
         window.addEventListener('player-finished', event => this.handlePlayerFinished(event));
@@ -161,7 +190,7 @@ export class GameManager {
 
     applyPeekModePresentation() {
         const focusedPlayer = this.players.find(player => player.id === this.focusedPlayerId);
-        const canPeekOtherBoards = Boolean(focusedPlayer && focusedPlayer.guesses.length > 0);
+        const canPeekOtherBoards = Boolean(focusedPlayer && (focusedPlayer.isAI || focusedPlayer.guesses.length > 0));
         this.players.forEach(player => {
             if (typeof player.setPresentation === 'function') {
                 player.setPresentation(this.peekMode, this.focusedPlayerId, canPeekOtherBoards);
@@ -181,14 +210,44 @@ export class GameManager {
         });
         this.applyPeekModePresentation();
         this.renderTeamPanel();
+        this.updateTypingBar();
+    }
+
+    focusNextHuman() {
+        const humans = this.players.filter(player => !player.isAI && !player.gameOver);
+        if (humans.length === 0) return;
+        const index = humans.findIndex(player => player.id === this.focusedPlayerId);
+        this.setFocusedPlayer(humans[(index + 1) % humans.length].id);
+    }
+
+    updateTypingBar() {
+        const player = this.players.find(currentPlayer => currentPlayer.id === this.focusedPlayerId);
+        const humans = this.players.filter(currentPlayer => !currentPlayer.isAI);
+        const bar = document.getElementById('typing-bar');
+        bar.hidden = humans.length < 2 || !player || player.isAI;
+        if (!bar.hidden) document.getElementById('typing-name').textContent = `${player.name} is typing`;
+        document.getElementById('next-player').disabled = humans.filter(currentPlayer => !currentPlayer.gameOver).length < 2;
+    }
+
+    clampNumberInput(input) {
+        const value = Number.parseInt(input.value, 10);
+        const max = input.max === '' ? Infinity : Number(input.max);
+        input.value = String(Number.isFinite(value) ? Math.min(max, Math.max(Number(input.min), value)) : input.defaultValue);
+    }
+
+    setSetupMessage(text) {
+        document.getElementById('setup-message').textContent = text;
     }
 
     setTimerVisibility(show) {
-        document.getElementById('timer').classList.toggle('hidden', !show);
+        document.getElementById('timer').hidden = !show;
     }
 
     setViewState(view) {
+        document.activeElement?.blur();
         document.body.dataset.view = view;
+        for (const name of ['setup', 'match', 'stats']) document.getElementById(`${name}-screen`).hidden = name !== view;
+        window.scrollTo(0, 0);
         this.renderTeamPanel();
     }
 
@@ -274,13 +333,13 @@ export class GameManager {
             const letter = word[index];
             if (!letter) return;
             if (state === 'correct') {
-                parts.push(`${index + 1}=${letter}`);
+                parts.push(`${letter} at ${index + 1}`);
             } else if (state === 'present') {
-                parts.push(`${letter} not ${index + 1}`);
+                parts.push(`${letter} not at ${index + 1}`);
             }
         });
         if (parts.length === 0) {
-            return `${word}: no new green or yellow clues.`;
+            return `${word}: nothing new`;
         }
         return `${word}: ${parts.join(', ')}`;
     }
@@ -312,62 +371,36 @@ export class GameManager {
 
     renderTeamPanel() {
         const teamPanel = document.getElementById('team-panel');
-        const summaryStrip = document.getElementById('team-summary-strip');
         const chatColumns = document.getElementById('team-chat-columns');
         const chatTarget = document.getElementById('team-chat-target');
         const chatInput = document.getElementById('team-chat-input');
         const sendButton = document.getElementById('team-chat-send');
-        if (!teamPanel || !summaryStrip || !chatColumns || !chatTarget || !chatInput || !sendButton) return;
+        if (!teamPanel || !chatColumns || !chatTarget || !chatInput || !sendButton) return;
 
         const shouldShow = this.teamModeEnabled && this.players.length > 0 && document.body.dataset.view === 'match';
-        teamPanel.classList.toggle('hidden', !shouldShow);
+        teamPanel.hidden = !shouldShow;
         if (!shouldShow) {
             return;
         }
 
-        summaryStrip.innerHTML = Array.from({ length: this.teamCount }, (_, teamId) => {
+        chatColumns.innerHTML = Array.from({ length: this.teamCount }, (_, teamId) => {
             const members = this.getTeamMembers(teamId);
             const points = members.reduce((sum, player) => sum + (player.stats?.points || 0), 0);
-            return `<article class="team-summary-card">
-                <span class="team-summary-kicker">${this.getTeamName(teamId)}</span>
-                <strong>${members.length} player${members.length === 1 ? '' : 's'}</strong>
-                <span>${points} pts</span>
-            </article>`;
-        }).join('');
-
-        chatColumns.innerHTML = Array.from({ length: this.teamCount }, (_, teamId) => {
-            const teamName = this.getTeamName(teamId);
-            const members = this.getTeamMembers(teamId);
-            const messages = (this.teamChatByTeam[teamId] || []).slice(-8);
-            const messageMarkup = messages.length > 0
-                ? messages.map(message => `<div class="team-chat-message" data-type="${message.type}">
-                    <strong>${message.author}</strong>
-                    <span>${this.escapeHTML(message.text)}</span>
-                </div>`).join('')
-                : '<div class="team-chat-empty">No team hints yet.</div>';
-            return `<section class="team-chat-card">
-                <div class="team-chat-card-header">
-                    <div>
-                        <h3>${teamName}</h3>
-                        <p>${members.map(player => this.escapeHTML(player.name)).join(', ') || 'No members'}</p>
-                    </div>
-                </div>
-                <div class="team-chat-log">${messageMarkup}</div>
+            const messages = (this.teamChatByTeam[teamId] || []).slice(-8)
+                .map(message => `<p><strong>${this.escapeHTML(message.author)}</strong> ${this.escapeHTML(message.text)}</p>`).join('');
+            return `<section class="team-chat" data-team="${teamId}">
+                <header><h2>${this.getTeamName(teamId)}</h2><span class="tool-badge">${points} points</span></header>
+                <p class="tool-hint">${members.map(player => this.escapeHTML(player.name)).join(', ') || 'Nobody'}</p>
+                <div class="team-chat-log">${messages || '<p class="tool-hint">No hints yet. Every guess shows up here.</p>'}</div>
             </section>`;
         }).join('');
+        chatColumns.querySelectorAll('.team-chat-log').forEach(log => { log.scrollTop = log.scrollHeight; });
 
-        const focusedTeamPlayer = this.getFocusedHumanTeamPlayer();
-        if (focusedTeamPlayer) {
-            chatTarget.textContent = `${focusedTeamPlayer.name} is sending to ${focusedTeamPlayer.teamName}.`;
-            chatInput.disabled = false;
-            sendButton.disabled = false;
-            chatInput.placeholder = `Hint for ${focusedTeamPlayer.teamName}`;
-        } else {
-            chatTarget.textContent = 'Select a human board in team mode to send a hint.';
-            chatInput.disabled = true;
-            sendButton.disabled = true;
-            chatInput.placeholder = 'Team chat is available for focused human boards';
-        }
+        const player = this.getFocusedHumanTeamPlayer();
+        chatTarget.textContent = player ? `${player.name}, a hint for ${player.teamName}` : 'Hints can be sent by people';
+        chatInput.disabled = !player;
+        sendButton.disabled = !player;
+        chatInput.placeholder = player ? 'Try a word with two vowels' : '';
     }
 
     runQueuedAITask(task) {
@@ -390,7 +423,7 @@ export class GameManager {
 
     getSelectedLanguage() {
         const selectedLanguage = document.getElementById('game-language').value;
-        return selectedLanguage === 'custom' ? document.getElementById('custom-language').value : selectedLanguage;
+        return selectedLanguage === 'custom' ? document.getElementById('custom-language').value.trim() : selectedLanguage;
     }
 
     getLanguageTag(language = this.getSelectedLanguage()) {

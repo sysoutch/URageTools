@@ -1,163 +1,33 @@
-﻿* { box-sizing: border-box; }
-body {
-    margin: 0;
-    display: grid;
-    grid-template-columns: minmax(250px, 290px) minmax(0, 1fr);
-    height: 100dvh;
-    overflow: hidden;
-    font: 14px/1.45 system-ui, sans-serif;
-    color-scheme: dark;
-    color: var(--tool-text, #f6f1ee);
-    background: var(--tool-bg, #120d0d);
-}
+/* Layout and controls come from shared/css/tool-ui.css. */
+.texture-axis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.texture-axis label { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: var(--ui-raised); font-size: 13px; font-weight: 500; cursor: pointer; }
+.texture-axis label:hover { background: var(--ui-hover); }
+.texture-axis label:has(:checked) { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+.texture-axis .bi { font-size: 18px; }
 
-.texture-settings {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    min-width: 0;
-    min-height: 0;
-    padding: 14px;
-    overflow: auto;
-    background: var(--tool-surface, #181110);
-    border-right: 1px solid var(--tool-line, #654638);
-}
-body[data-dashboard-sidebar-externalized="true"] { grid-template-columns: minmax(0, 1fr); }
-body[data-dashboard-sidebar-externalized="true"] .texture-settings { display: none; }
-.texture-settings h1 { margin: 0; font-size: 19px; line-height: 1.3; }
-.texture-settings p { color: var(--tool-muted, #c8b6ae); }
-.texture-source { margin: 0; }
-.texture-source:empty { display: none; }
-.texture-upload {
-    position: relative;
-    padding: 10px;
-    border: 1px dashed var(--tool-line-strong, #995f41);
-    border-radius: 8px;
-    text-align: center;
-    cursor: pointer;
-}
-.texture-upload input, .texture-axis input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-}
-.texture-upload:hover, .texture-upload:focus-within, .texture-upload.is-dragging {
-    border-color: var(--tool-accent, #ff8a4d);
-    background: var(--tool-surface-alt, #251916);
-}
-.texture-fieldset {
-    display: block;
-    flex: none;
-    min-inline-size: 0;
-    margin: 0;
-    padding: 7px 9px 9px;
-    border: 1px solid var(--tool-line, #654638);
-    border-radius: 8px;
-}
-.texture-fieldset legend { padding: 0 5px; font-weight: 650; }
-.texture-fieldset p { margin: 6px 0 0; font-size: 12px; }
-.texture-axis, .texture-shapes, .texture-views { display: flex; gap: 5px; }
-.texture-axis label { position: relative; flex: 1; text-align: center; }
-.texture-axis span, .texture-settings button, .texture-toolbar button, .texture-settings select {
-    display: block;
-    min-height: 32px;
-    padding: 5px 8px;
-    border: 1px solid var(--tool-line, #654638);
-    border-radius: 7px;
-    background: var(--tool-surface-alt, #211716);
-    color: inherit;
-    font: inherit;
-}
-.texture-axis input:checked + span, :is(.texture-settings, .texture-toolbar) button[aria-pressed="true"] {
-    border-color: var(--tool-accent, #ff8a4d);
-    background: color-mix(in srgb, var(--tool-accent, #ff8a4d) 16%, var(--tool-surface, #181110));
-}
-.texture-axis input:focus-visible + span { outline: 2px solid var(--tool-accent, #ff8a4d); outline-offset: 1px; }
-.texture-settings button:not(:disabled), .texture-toolbar button { cursor: pointer; }
-.texture-settings button:disabled { opacity: .5; }
-.texture-settings select, .texture-settings input[type="range"] { width: 100%; }
-.texture-settings input { accent-color: var(--tool-accent, #ff8a4d); }
-.texture-row { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0 2px; }
-.texture-row output { color: var(--tool-accent, #ff8a4d); }
-.texture-check { display: flex; align-items: center; gap: 5px; margin-top: 7px; }
-.texture-shapes button { flex: 1; }
-.texture-settings #download-texture {
-    flex: none;
-    margin-top: auto;
-    min-height: 38px;
-    background: var(--tool-accent, #ff8a4d) !important;
-    color: var(--tool-bg, #120d0d) !important;
-    font-weight: 700;
-}
+/* The flat texture and the 3D preview share the stage; below 1100 px they take turns. */
+.texture-stage { flex-direction: row; }
+.texture-stage.dragging { outline: 2px dashed var(--ui-accent); outline-offset: -8px; }
+.texture-pane { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; }
+.texture-solid { border-left: 1px solid var(--ui-line); }
+.texture-flat .tool-status { flex: 1 1 70px; text-align: right; }
+.texture-display { position: relative; display: grid; flex: 1 1 0; place-items: center; min-height: 0; margin: var(--ui-gap); container-type: size; }
+.texture-flat canvas { width: min(100cqw, 100cqh * var(--aspect, 1)); max-width: none; aspect-ratio: var(--aspect, 1); }
+.texture-flat canvas.pixels { image-rendering: pixelated; }
+#three-container { margin: 0; }
+#three-container canvas { position: absolute; inset: 0; }
+#preview-status { max-width: 36ch; padding: 16px; text-align: center; }
 
-.texture-workspace {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    min-width: 0;
-    min-height: 0;
-    gap: 10px;
-    padding: 10px;
-}
-.texture-pane {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    border: 1px solid var(--tool-line, #654638);
-    border-radius: 10px;
-}
-.texture-toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 5px;
-    padding: 7px 9px;
-    min-height: 48px;
-    background: var(--tool-surface, #181110);
-}
-.texture-toolbar h2 { margin: 0; font-size: 14px; }
-.texture-display {
-    display: grid;
-    place-items: center;
-    position: relative;
-    container-type: size;
-    overflow: hidden;
-    background: radial-gradient(ellipse at center, var(--tool-surface-alt, #211716), var(--tool-bg, #120d0d));
-}
-.texture-display p { margin: 0; padding: 12px; color: var(--tool-muted, #c8b6ae); text-align: center; }
-.texture-display canvas {
-    display: block;
-    width: min(calc(100cqw - 24px), calc((100cqh - 24px) * var(--canvas-aspect, 2)));
-    height: auto;
-    object-fit: contain;
-    background: repeating-conic-gradient(#252525 0 25%, #343434 0 50%) 0 0 / 16px 16px;
-    box-shadow: 0 6px 28px #0006;
-}
-#three-container canvas { position: absolute; inset: 0; background: transparent; box-shadow: none; }
-.texture-pane [hidden], .texture-settings [hidden] { display: none !important; }
+.texture-empty { position: absolute; inset: calc(var(--ui-gap) * -1); max-width: none; margin: 0; cursor: pointer; }
+.texture-empty:hover { background: var(--ui-accent-soft); }
+.texture-stage:has(.texture-empty:not([hidden])) .texture-solid { display: none; }
 
-@media (max-width: 1060px) {
-    .texture-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 650px) {
-    body.texture-editor[data-dashboard-theme] {
-        grid-template-columns: minmax(0, 1fr);
-        height: auto !important;
-        max-height: none !important;
-        min-height: 100dvh;
-        overflow: visible !important;
-        gap: 8px;
-        padding: 8px;
-    }
-    .texture-settings { border: 1px solid var(--tool-line, #654638); border-radius: 10px; padding: 10px; overflow: visible; }
-    .texture-workspace { display: contents; }
-    .texture-pane { min-height: 230px; height: 39dvh; }
-    .texture-loaded .texture-pane:first-child { grid-row: 1; }
+@media (max-width: 520px) { .texture-flat .tool-segments > button { padding-inline: 9px; } }
+@media (min-width: 1100px) { .texture-3d-tab { display: none; } }
+@media (max-width: 1099.98px) {
+  .texture-stage { flex-direction: column; }
+  .texture-solid { border-left: 0; }
+  .texture-stage:not([data-view="3d"]) .texture-solid,
+  .texture-stage[data-view="3d"] .texture-flat .texture-display { display: none; }
+  .texture-stage[data-view="3d"] .texture-flat { flex: none; }
 }

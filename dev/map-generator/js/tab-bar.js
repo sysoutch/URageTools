@@ -14,9 +14,11 @@
       var selected = name === active;
       document.getElementById("tab" + name).classList.toggle("active", selected);
       document.getElementById("tab" + name).setAttribute("aria-selected", String(selected));
+      document.getElementById("tab" + name).tabIndex = selected ? 0 : -1;
       document.getElementById("panel" + name).classList.toggle("active", selected);
     });
-    window.location.hash = active;
+    document.getElementById("syncMapLabel").textContent = active === "2d" ? "Send to 3D" : "Send to 2D";
+    window.history.replaceState(null, "", "#" + active);
     // No snapshot re-apply here: switching tabs must never reset the view being shown. The frame keeps its own map/state and only redraws at its new size.
     var target = targetWindow(active);
     if (target && typeof target.__urageMapGeneratorBecameVisible === "function") target.__urageMapGeneratorBecameVisible();
@@ -26,13 +28,13 @@
     latestSnapshot = event.data.snapshot;
     var source = event.data.source;
     applySnapshot(source === "2d" ? "3d" : "2d");
-    updateStatus("Map synced from " + source.toUpperCase() + " · " + new Date().toLocaleTimeString());
+    updateStatus("Both views show the " + source.toUpperCase() + " map");
   });
   Object.keys(frames).forEach(function (name) { frames[name].addEventListener("load", function () { applySnapshot(name); }); });
   document.getElementById("syncMapButton").addEventListener("click", function () {
     var active = document.querySelector(".tab-panel.active").id === "panel3d" ? "3d" : "2d";
     var source = targetWindow(active);
-    if (source && typeof source.__urageGetSharedMap === "function") { latestSnapshot = source.__urageGetSharedMap(); applySnapshot(active === "2d" ? "3d" : "2d"); updateStatus("Map synced from " + active.toUpperCase() + " · " + new Date().toLocaleTimeString()); }
+    if (source && typeof source.__urageGetSharedMap === "function") { latestSnapshot = source.__urageGetSharedMap(); applySnapshot(active === "2d" ? "3d" : "2d"); updateStatus("Both views show the " + active.toUpperCase() + " map, sent " + new Date().toLocaleTimeString()); }
   });
   // WAI-ARIA tab keyboard support: arrows / Home / End move between the two views.
   var tabNames = ["2d", "3d"];
@@ -40,8 +42,7 @@
     var current = event.target.id === "tab2d" ? 0 : event.target.id === "tab3d" ? 1 : -1;
     if (current < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     var next = current;
-    if (event.key === "ArrowLeft") next = tabNames.length - 1;
-    else if (event.key === "ArrowRight") next = 0;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") next = 1 - current;
     else if (event.key === "Home") next = 0;
     else next = tabNames.length - 1;
     event.preventDefault();

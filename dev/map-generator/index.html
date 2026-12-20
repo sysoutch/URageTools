@@ -1,18 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
   <meta charset="UTF-8">
 
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="x-ua-compatible" content="ie=edge">
 
-  <!-- Shared libs -->
-  <link rel="stylesheet" href="../../shared/libs/fontawesome/css/fontawesome.css">
-  <link rel="stylesheet" href="../../shared/libs/fontawesome/css/brands.css">
-  <link rel="stylesheet" href="../../shared/libs/fontawesome/css/solid.css">
-
-  <!-- Tab bar styles -->
-  <link rel="stylesheet" href="css/tab-bar.css">
+  <script src="../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="style.css">
 <title>Map Generator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/map-generator/">
 <meta name="description" content="Build maps with integrated 2D and 3D generators and switch between both workspaces.">
@@ -29,37 +25,27 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/map-generator/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <div class="map-generator-app">
-    <!-- Tab Bar -->
-    <div class="tab-bar" role="tablist" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Map Generator Controls" data-dashboard-tool-sidebar-include-nested="active">
-      <button class="tab-btn active" id="tab2d" type="button" role="tab" aria-selected="true" onclick="switchTab('2D')">
-        <i class="fas fa-border-all"></i> 2D Map
-      </button>
-      <button class="tab-btn" id="tab3d" type="button" role="tab" aria-selected="false" onclick="switchTab('3D')">
-        <i class="fas fa-cubes"></i> 3D Map
-      </button>
-      <div class="tab-bar-status" aria-live="polite"><span id="mapSyncStatus">Views stay in sync</span></div>
-      <button id="syncMapButton" type="button">Sync view</button>
-    </div>
-
-    <!-- Tab Content -->
-    <div class="tab-content">
-
-      <!-- ==================== 2D MAP PANEL ==================== -->
-      <div id="panel2d" class="tab-panel active">
-        <iframe src="2d/index.html" title="2D Map Generator"></iframe>
+  <div class="tool-app map-shell">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Map Generator</h1>
+        <p>Generate tile maps in 2D and look at the same map in 3D.</p>
       </div>
-
-      <!-- ==================== 3D MAP PANEL ==================== -->
-      <div id="panel3d" class="tab-panel">
-        <iframe src="3d/index.html" title="3D Map Generator"></iframe>
+      <div class="tab-bar" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Map Generator Controls" data-dashboard-tool-sidebar-include-nested="active">
+        <div class="tool-segments" role="tablist" aria-label="View">
+          <button class="active" id="tab2d" type="button" role="tab" aria-selected="true" aria-controls="panel2d" onclick="switchTab('2D')"><i class="bi bi-map" aria-hidden="true"></i>2D map</button>
+          <button id="tab3d" type="button" role="tab" aria-selected="false" aria-controls="panel3d" tabindex="-1" onclick="switchTab('3D')"><i class="bi bi-badge-3d" aria-hidden="true"></i>3D map</button>
+        </div>
+        <span class="tool-status" id="mapSyncStatus" role="status">Both views show the same map</span>
+        <button id="syncMapButton" class="small" type="button"><i class="bi bi-arrow-left-right" aria-hidden="true"></i><span id="syncMapLabel">Send to 3D</span></button>
       </div>
+    </header>
+    <main class="tab-content">
+      <div id="panel2d" class="tab-panel active" role="tabpanel" aria-labelledby="tab2d"><iframe src="2d/index.html" title="2D Map Generator"></iframe></div>
+      <div id="panel3d" class="tab-panel" role="tabpanel" aria-labelledby="tab3d"><iframe src="3d/index.html" title="3D Map Generator"></iframe></div>
+    </main>
+  </div>
 
-    </div><!-- /tab-content -->
-  </div><!-- /map-generator-app -->
-
-  <!-- Tab switching logic -->
-  <script src="../../shared/dashboard-theme.js"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
   <script src="../../shared/dashboard-tool-bridge.js"></script>
   <script src="js/tab-bar.js"></script>

@@ -40,7 +40,7 @@ The same book can be used in Unity through the URage `InteractiveBook` package (
 - Right-clicking the closed book now performs a dedicated horizontal side flip between the front and back closed covers instead of opening the spread.
 - Closed-book inspect mode can now be toggled from the canvas with `T` while hovered or from the icon-only inspect button under the closed book, and the closed-book footer button stays in sync during centered front/back and side-flip states.
 - The live drag renderer for boundary turns now mirrors the same front/back page selection rules used by the click animation path, preventing the final sealed page from appearing early on the wrong side while closing from the end.
-- A circular magnifier lens can now be toggled from the preview toolbar, sampling the live canvas into a proper zoomed glass overlay that tracks the pointer inside the book stage.
+- A circular magnifier lens can now be toggled from the bar under the book, sampling the live canvas into a proper zoomed glass overlay that tracks the pointer inside the book stage.
 
 ## Module Layout
 

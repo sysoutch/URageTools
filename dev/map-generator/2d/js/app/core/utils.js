@@ -58,11 +58,11 @@ function slugify(value) {
     }
 
     function getActiveBackgroundMode() {
-      return normalizeBackgroundMode(generatorMode);
+      return isThreeQuarterStyle() ? "threequarter" : normalizeBackgroundMode(generatorMode);
     }
 
     function getActiveBackground() {
-      return backgrounds[getActiveBackgroundMode()] || backgrounds.topdown || background || null;
+      return backgrounds[getActiveBackgroundMode()] || backgrounds.topdown || null;
     }
 
     function setModeBackgroundSource(mode, src, onload) {
@@ -103,6 +103,12 @@ function slugify(value) {
         value = fallback;
       }
       value = Math.max(min, value);
+      if (input.max !== "") {
+        value = Math.min(value, Number(input.max));
+      }
+      if (!input.step) {
+        value = Math.round(value);
+      }
       input.value = value;
       return value;
     }

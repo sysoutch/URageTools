@@ -1,69 +1,28 @@
-﻿* { box-sizing: border-box; }
-body {
-  margin: 0;
-  color: var(--tool-text, #f6f1ee);
-  background: var(--tool-bg, #120d0d);
-  color-scheme: dark;
-  font: 14px/1.45 system-ui, sans-serif;
-}
+/* Layout and controls come from shared/css/tool-ui.css. */
+.background-presets { display: grid; gap: 8px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.background-presets button { min-height: 32px; padding: 0; border-color: var(--ui-line-strong); }
+.background-presets button:hover { border-color: var(--ui-text); }
+.background-presets button[aria-pressed="true"] { border-color: transparent; box-shadow: 0 0 0 2px var(--ui-panel), 0 0 0 4px var(--ui-accent); }
+.background-colors { display: grid; gap: 8px; align-items: end; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+#motion-controls .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-.background-tool {
-  display: grid;
-  grid-template-columns: clamp(245px, 27vw, 340px) minmax(0, 1fr);
-  height: 100dvh;
-  gap: 10px;
-  padding: 10px;
-}
+.background-preview { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: conic-gradient(var(--ui-checker-a) 25%, var(--ui-checker-b) 0 50%, var(--ui-checker-a) 0 75%, var(--ui-checker-b) 0) 0 0 / 32px 32px; }
+.background-preview.glass { background:
+  radial-gradient(circle at 24% 30%, var(--ui-accent) 0 13vmin, transparent 13.2vmin),
+  radial-gradient(circle at 76% 68%, var(--ui-text) 0 17vmin, transparent 17.2vmin),
+  repeating-linear-gradient(45deg, var(--ui-checker-a) 0 24px, var(--ui-checker-b) 0 48px); }
+#preview-box { position: absolute; inset: clamp(16px, 5vmin, 64px); border-radius: var(--ui-radius-lg); }
 
-.background-tool h1, .background-tool h2, .background-tool p { margin: 0; }
-.background-tool h1 { font-size: 21px; }
-.background-tool h2 { font-size: 15px; }
-.background-controls, .background-preview, .background-code {
-  border: 1px solid var(--tool-line, #654638);
-  border-radius: 10px;
-  background: var(--tool-surface, #181110);
-}
+.background-code { display: flex; flex: none; flex-direction: column; height: clamp(150px, 34vh, 330px); border-top: 1px solid var(--ui-line); background: var(--ui-panel); }
+.background-code .tool-status { flex: 1 1 160px; }
+#css-output { flex: 1; min-height: 0; margin: 0; padding: 14px var(--ui-gap); overflow: auto; background: var(--ui-field); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+#css-output:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; box-shadow: none; }
 
-.background-controls { padding: 12px; display: grid; align-content: start; gap: 12px; overflow: auto; }
-.background-controls fieldset { min-width: 0; border: 1px solid var(--tool-line, #654638); border-radius: 8px; padding: 9px; margin: 0; }
-.background-controls legend { padding-inline: 5px; font-weight: 650; }
-.background-controls label { display: block; margin: 5px 0; color: var(--tool-muted, #c8b6ae); }
-.background-controls output { float: right; color: var(--tool-accent, #ff8a4d); }
-.background-controls input[type="range"], .background-controls select { width: 100%; }
-.background-controls input { accent-color: var(--tool-accent, #ff8a4d); }
-.background-controls input[type="color"] { display: block; width: 100%; height: 34px; cursor: pointer; }
-.background-controls .background-toggle { display: flex; align-items: center; gap: 7px; }
-.background-colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-.background-presets, .background-buttons { display: flex; flex-wrap: wrap; gap: 7px; }
-.background-presets { margin: 5px 0 10px; }
-.background-tool button, .background-tool select {
-  font: inherit;
-  color: inherit;
-  background: var(--tool-surface-alt, #211716);
-  border: 1px solid var(--tool-line, #654638);
-  border-radius: 7px;
-  min-height: 32px;
-  padding: 5px 9px;
+@media (max-width: 859.98px) {
+  /* Only the preview stays in view; the CSS follows the settings. */
+  .background-tool .tool-stage { display: contents; }
+  .background-preview { position: sticky; top: 0; z-index: 5; order: -1; height: 34vh; border-bottom: 1px solid var(--ui-line-strong); background-color: var(--ui-bg); }
+  .background-code { height: auto; }
+  #css-output { max-height: 50vh; }
 }
-.background-tool button { cursor: pointer; }
-.background-tool button:hover { border-color: var(--tool-accent, #ff8a4d); }
-.background-presets button { background: var(--swatch); flex: 1; min-width: 44px; min-height: 25px; }
-.background-workspace { display: grid; min-width: 0; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) clamp(150px, 30vh, 300px); gap: 10px; }
-.background-preview {
-  display: grid;
-  place-items: center;
-  min-height: 0;
-  overflow: hidden;
-  background: repeating-conic-gradient(from 45deg, var(--tool-surface, #1a1616) 0 25%, var(--tool-bg, #120d0d) 0 50%) 50% / 56px 56px;
-}
-#preview-box { width: 80%; height: 72%; border-radius: 12px; box-shadow: 0 12px 40px #0006; }
-.background-code { display: flex; min-width: 0; min-height: 0; flex-direction: column; padding: 10px; overflow: hidden; }
-.background-code-bar { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 6px; }
-.background-code pre { flex: 1; min-height: 0; overflow: auto; margin: 8px 0 0; font: 13px/1.45 ui-monospace, monospace; }
-#copy-status { color: var(--tool-muted, #c8b6ae); margin-top: 5px; }
-
-@media (max-width: 700px) {
-  .background-tool { grid-template-columns: minmax(0, 1fr); height: auto; }
-  .background-controls { overflow: visible; }
-  .background-workspace { grid-row: 1; grid-template-rows: minmax(180px, 32dvh) minmax(140px, 24dvh); }
-}
+@media (max-width: 520px) { .background-code .tool-status { order: 3; flex-basis: 100%; } .background-code .tool-status:empty { display: none; } }

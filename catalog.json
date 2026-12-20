@@ -76,7 +76,7 @@
       "category": "art",
       "slug": "background-remover",
       "title": "Background Remover",
-      "description": "Remove a plain background from an image in your browser: click the background colour, tune tolerance and softness, and download a transparent PNG. Nothing is uploaded.",
+      "description": "Remove a plain background from an image in your browser: click the background color, tune tolerance and softness, and download a transparent PNG. Nothing is uploaded.",
       "href": "/art/background-remover/",
       "thumbnail": "/shared/tool-cover.png"
     },
@@ -516,7 +516,7 @@
       "id": "game__billards",
       "category": "game",
       "slug": "billards",
-      "title": "Billards",
+      "title": "Billiards",
       "description": "Play billiards against computer opponents in your browser.",
       "href": "/game/billards/",
       "thumbnail": "/game/billards/thumbnail.png"

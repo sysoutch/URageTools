@@ -32,7 +32,7 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 - Party mode: fills, breakdowns, build-ups and drops over 16 bars; the grid shows what each bar
   leaves out and adds.
 - Track audition, mute, solo, and independent levels.
-- Four memory slots, browser autosave, and portable JSON project files.
+- Four memory slots, browser autosave (Auto random's settings included), and portable JSON project files you can drop on the tool.
 - Stereo WAV export for 1, 2, 4, or 8 passes of the current pattern or A/B chain. Party mode is rendered from the start of its phrase. Auto Random evolves the live project during playback.
 - Dashboard-aware theme styling.
 - Runs locally in the browser without requiring a backend render service.
@@ -50,7 +50,7 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 
 1. Open the tool from the dashboard tools view.
 2. Pick a style in Presets, or clear the pattern and toggle steps in Sequencer. Drag with a mouse to paint multiple steps, or use the arrow keys and Space on a focused step.
-3. Play the loop and adjust tempo, swing, sounds, and mix. Space plays or pauses when focus is outside a control. Press S to stop, and Ctrl/Cmd+Z to undo an edit.
+3. Play the loop and adjust tempo, swing, sounds, and mix. Space plays or pauses unless a control was reached with the keyboard. Press S to stop, and Ctrl/Cmd+Z to undo an edit.
 4. Export the loop to WAV or open Project to download or load the editable JSON.
 
 ## Notes

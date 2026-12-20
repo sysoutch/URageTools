@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="style.css">
 <title>Wave Animation | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/wave-animation/">
 <meta name="description" content="Create beautiful, animated wave effects for your web pages using CSS and JavaScript.">
@@ -22,57 +22,65 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/wave-animation/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-
-    <aside class="controls" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Wave Controls">
-        <h1 style="font-size: 1rem; color: var(--primary);">STUDIO GLOW</h1>
-        
-        <div class="control-group">
-            <label>Master Engine</label>
-            <select id="engineMode">
-                <option value="waves">Wave Physics</option>
-                <option value="particles">Particle Grid</option>
-            </select>
-        </div>
-
-        <h2>Presets</h2>
-        <div class="control-group">
-            <select id="presetSelect">
-                <option value="lava">Volcanic Lava</option>
-                <option value="ocean">Deep Ocean</option>
-                <option value="cyber">Cyberpunk Neon</option>
-                <option value="custom">-- Custom --</option>
-            </select>
-        </div>
-
-        <h2>Active Colors</h2>
-        <div id="color-stack"></div>
-        <button class="btn-add" id="addColor">+ New Color</button>
-
-        <div id="wave-only-ui">
-            <h2>Physics & Motion</h2>
-            <div class="control-group">
-                <label>Wave Speed</label>
-                <input type="range" id="waveSpeed" min="0" max="100" value="50">
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Wave Animation</h1>
+        <p>Tune an animated background and copy it into your page.</p>
+      </div>
+    </header>
+    <div class="tool-editor">
+      <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Wave Controls">
+        <div class="tool-side-scroll">
+          <section class="tool-section">
+            <div class="tool-segments" id="engineMode" role="group" aria-label="Animation">
+              <button type="button" data-mode="waves" aria-pressed="true"><i class="bi bi-water" aria-hidden="true"></i>Waves</button>
+              <button type="button" data-mode="particles" aria-pressed="false"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>Dot grid</button>
             </div>
-            <div class="control-group">
-                <label>Fill Level</label>
-                <input type="range" id="baseRange" min="10" max="90" value="65">
+          </section>
+          <section class="tool-section" aria-labelledby="colorsTitle">
+            <h2 id="colorsTitle">Colors</h2>
+            <label class="tool-field" for="presetSelect">
+              <span>Preset</span>
+              <select id="presetSelect">
+                <option value="lava">Volcanic lava</option>
+                <option value="ocean">Deep ocean</option>
+                <option value="cyber">Cyberpunk neon</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+            <div id="color-stack"></div>
+            <button class="small wave-add" id="addColor" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add color</button>
+          </section>
+          <section class="tool-section" id="wave-only-ui" aria-labelledby="motionTitle">
+            <h2 id="motionTitle">Motion</h2>
+            <label class="tool-field" for="waveSpeed"><span>Speed <output>50%</output></span><input type="range" id="waveSpeed" min="0" max="100" value="50"></label>
+            <label class="tool-field" for="baseRange"><span>Fill level <output>65%</output></span><input type="range" id="baseRange" min="10" max="90" value="65"></label>
+            <label class="tool-field" for="waveIntensity"><span>Wave height <output>30 px</output></span><input type="range" id="waveIntensity" min="5" max="80" value="30"></label>
+          </section>
+          <details class="tool-section">
+            <summary>Code for your page</summary>
+            <div class="tool-fields">
+              <pre class="tool-code" id="code-output" tabindex="0" aria-label="Code for your page"></pre>
             </div>
-            <div class="control-group">
-                <label>Wave Intensity</label>
-                <input type="range" id="waveIntensity" min="5" max="80" value="30">
-            </div>
+          </details>
         </div>
+        <div class="tool-side-foot">
+          <p class="tool-status" id="waveStatus" role="status" hidden></p>
+          <button id="savePicture" type="button" title="Save the picture as PNG"><i class="bi bi-image" aria-hidden="true"></i>PNG</button>
+          <button class="primary" id="copyCode" type="button"><i class="bi bi-copy" aria-hidden="true"></i>Copy code</button>
+        </div>
+      </aside>
+      <main class="tool-stage">
+        <div id="viewport">
+          <canvas id="mainCanvas" aria-label="Animation preview"></canvas>
+          <p class="wave-hint" id="stageHint">Click the water to splash</p>
+        </div>
+      </main>
+    </div>
+  </div>
 
-        <div id="code-output"></div>
-    </aside>
-
-    <main id="viewport">
-        <canvas id="mainCanvas"></canvas>
-    </main>
-
-    <script src="script.js"></script>
+  <script src="script.js"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
 </body>
 </html>

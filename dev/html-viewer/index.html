@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
     <link rel="stylesheet" href="style.css">
 <title>Html Viewer | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/html-viewer/">
@@ -22,41 +22,57 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/html-viewer/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-
-    <div class="header">
-        <h1>LIVE PREVIEW</h1>
-        <div class="header-actions">
-            <small id="status" style="color: var(--muted);">Ready</small>
-            <button class="share-btn" onclick="shareProject()">SHARE</button>
+    <div class="tool-app">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>HTML Viewer</h1>
+                <p>Write HTML, CSS and JavaScript and see the page while you type.</p>
+            </div>
+            <div class="tool-actions">
+                <label class="btn" for="fileInput">
+                    <input type="file" id="fileInput" class="visually-hidden" accept=".html,.htm,text/html">
+                    <i class="bi bi-folder2-open" aria-hidden="true"></i>Open file
+                </label>
+                <button id="downloadButton" type="button"><i class="bi bi-download" aria-hidden="true"></i><span>Download<span class="wide-only"> page</span></span></button>
+                <button class="primary share-btn" type="button" onclick="shareProject()"><i class="bi bi-link-45deg" aria-hidden="true"></i><span>Share<span class="wide-only"> link</span></span></button>
+            </div>
+        </header>
+        <div class="tool-editor">
+            <section class="tool-side code-editors" aria-label="Code">
+                <label class="code-editor" for="html-code"><span>HTML</span>
+                    <textarea class="tool-code" id="html-code" spellcheck="false" autocapitalize="off" placeholder="&lt;h1&gt;Hello&lt;/h1&gt;" oninput="debouncedUpdate()"></textarea></label>
+                <label class="code-editor" for="css-code"><span>CSS</span>
+                    <textarea class="tool-code" id="css-code" spellcheck="false" autocapitalize="off" placeholder="h1 { color: tomato; }" oninput="debouncedUpdate()"></textarea></label>
+                <label class="code-editor" for="js-code"><span>JavaScript</span>
+                    <textarea class="tool-code" id="js-code" spellcheck="false" autocapitalize="off" placeholder="console.log('Hi');" oninput="debouncedUpdate()"></textarea></label>
+            </section>
+            <main class="tool-stage">
+                <div class="tool-stage-bar">
+                    <h2>Preview</h2>
+                    <p class="tool-status" id="status" role="status" aria-live="polite">Ready</p>
+                </div>
+                <div class="page-preview">
+                    <iframe id="output" title="Page preview" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
+                    <div class="tool-empty" id="emptyState">
+                        <i class="bi bi-window" aria-hidden="true"></i>
+                        <strong>Your page shows up here</strong>
+                        <span>Type in one of the code boxes, or open an HTML file.</span>
+                    </div>
+                </div>
+            </main>
         </div>
     </div>
 
-    <div class="container">
-        <div class="editors">
-            <div class="editor-group">
-                <label>HTML</label>
-                <textarea id="html-code" spellcheck="false" oninput="debouncedUpdate()"></textarea>
-            </div>
-            
-            <div class="editor-group">
-                <label>CSS</label>
-                <textarea id="css-code" spellcheck="false" oninput="debouncedUpdate()"></textarea>
-            </div>
-            
-            <div class="editor-group">
-                <label>JavaScript</label>
-                <textarea id="js-code" spellcheck="false" oninput="debouncedUpdate()"></textarea>
-            </div>
-        </div>
-
-        <div class="preview-side">
-            <iframe id="output"></iframe>
-        </div>
-    </div>
+    <dialog class="tool-dialog" id="shareDialog" aria-labelledby="shareTitle">
+        <form method="dialog" class="tool-fields">
+            <h2 id="shareTitle">Copy this link</h2>
+            <label class="tool-field" for="shareUrl"><span>The whole page is stored in the link</span>
+                <input id="shareUrl" type="text" readonly></label>
+            <div class="tool-row"><button class="primary">Close</button></div>
+        </form>
+    </dialog>
 
     <script src="script.js"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
-
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

@@ -1,12 +1,11 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-tool-ui>
 <head>
-<script src="../../shared/dashboard-theme.js"></script>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-
-
-<link rel="stylesheet" href="style.css?v=2">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css?v=3">
 <title>Flowchart Builder | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/plan/flowchart-builder/">
 <meta name="description" content="Create and export interactive architecture diagrams and flowcharts.">
@@ -23,122 +22,202 @@
 <meta name="twitter:image" content="https://urage.net/tools/plan/flowchart-builder/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-<div class="app">
-<header class="topbar">
-  <div class="brand"><div class="logo">F</div><div><div class="brand-title">Flowchart Builder</div><div class="brand-sub">URage NOW architecture studio</div></div></div>
-  <input id="docTitle" class="doc-title" value="URage Studio — System Architecture" aria-label="Document title" />
-  <div class="top-spacer"></div>
-  <button class="btn icon" id="undoBtn" title="Undo (Ctrl+Z)"></button>
-  <button class="btn icon" id="redoBtn" title="Redo (Ctrl+Y)"></button>
-  <button class="btn" id="saveBtn">Save locally</button>
-  <button class="btn" id="importBtn">Import</button>
-  <button class="btn primary" id="exportBtn">Export ▾</button>
-  <button class="btn icon" id="themeBtn" title="Sync dashboard theme"></button>
-</header>
-<div class="mobile-panels" aria-label="Workspace panels">
-  <button class="btn" type="button" data-panel-button="canvas" aria-controls="canvasPanel" aria-pressed="true">Canvas</button>
-  <button class="btn" type="button" data-panel-button="components" aria-controls="componentsPanel" aria-pressed="false">Components</button>
-  <button class="btn" type="button" data-panel-button="inspector" aria-controls="inspectorPanel" aria-pressed="false">Inspector</button>
-</div>
-<div class="workspace" data-panel="canvas">
-<aside class="sidebar left" id="componentsPanel"><div class="scroll">
-  <div class="section">
-    <div class="section-title">Components</div>
-    <div class="palette" id="palette"></div>
-  </div>
-  <div class="section">
-    <div class="section-title">Containers</div>
-    <div class="action-list">
-      <button class="btn" id="addGroupBtn">＋ Group / runtime</button>
-      <button class="btn" id="addNoteBtn">＋ Sticky note</button>
-      <button class="btn" id="addTextBtn">＋ Label card</button>
-    </div>
-  </div>
-  <div class="section">
-    <div class="section-title">Quick colors</div><div class="swatches" id="swatches"></div>
-  </div>
-  <div class="section">
-    <div class="section-title">Project</div>
-    <div class="action-list">
-      <button class="btn" id="loadBtn">Load local save</button>
-      <button class="btn" id="resetBtn">Reset demo architecture</button>
-      <button class="btn" id="clearBtn">Clear canvas</button>
-    </div>
-  </div>
-  <div class="section">
-    <div class="section-title">Shortcuts</div>
-    <div class="shortcut"><span>Delete</span><kbd>Del</kbd></div>
-    <div class="shortcut"><span>Duplicate</span><kbd>Ctrl D</kbd></div>
-    <div class="shortcut"><span>Undo / redo</span><kbd>Ctrl Z / Y</kbd></div>
-    <div class="shortcut"><span>Pan</span><kbd>Space + drag</kbd></div>
-    <div class="shortcut"><span>Connect nodes</span><kbd>C</kbd></div>
-    <div class="shortcut"><span>Fit diagram</span><kbd>F</kbd></div>
-  </div>
-</div></aside>
-<main class="canvas-wrap" id="canvasPanel">
-  <div class="floating">
-    <div class="seg" id="modeSeg"><button data-mode="select" class="active" title="Select">↖</button><button data-mode="pan" title="Pan">✋</button><button data-mode="connect" title="Connect">⤴</button></div>
-    <div class="sepv"></div>
-    <button class="btn icon" id="zoomOutBtn" title="Zoom out">−</button><div id="zoomLabel" class="zoomlabel">100%</div><button class="btn icon" id="zoomInBtn" title="Zoom in">＋</button>
-    <button class="btn" id="fitBtn">Fit</button>
-    <div class="sepv"></div>
-    <button class="btn active" id="gridBtn">Grid</button><button class="btn active" id="snapBtn">Snap</button>
-    <div class="sepv"></div>
-    <button class="btn" id="frontBtn" title="Move selected forward">Front</button><button class="btn" id="backBtn" title="Move selected backward">Back</button>
-  </div>
-  <div id="viewport" class="viewport">
-    <div id="canvas" class="canvas">
-      <div id="groupLayer" class="group-layer"></div>
-      <svg id="edgeLayer" class="edge-layer" viewBox="0 0 3200 2200" preserveAspectRatio="none"><defs>
-        <marker id="aBlack" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#182235"/></marker>
-        <marker id="aViolet" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7c3aed"/></marker>
-        <marker id="aGreen" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#16a34a"/></marker>
-        <marker id="aCyan" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#0ea5e9"/></marker>
-      </defs><g id="edges"></g><path id="draftEdge" class="draft-edge" d=""/></svg>
-      <div id="nodeLayer" class="node-layer"></div>
-      <div class="selection-layer"><div id="marquee" class="marquee"></div></div>
-    </div>
-  </div>
-  <div class="status" id="status">Select mode · 0 nodes</div>
-  <div class="minimap"><svg id="miniSvg" viewBox="0 0 3200 2200" preserveAspectRatio="xMidYMid meet"></svg></div>
-</main>
-<aside class="sidebar right" id="inspectorPanel"><div class="scroll">
-  <div class="section-title">Inspector</div>
-  <div id="emptyInspector" class="empty">Select a node, connection, or group to edit it.<br><br>Everything updates immediately, because apparently functioning controls are a desirable feature.</div>
-  <div id="nodeInspector" class="hidden">
-    <div class="inspector-title">Node properties</div>
-    <div class="field"><label>Title</label><input id="nodeTitleInput"></div>
-    <div class="field"><label>Subtitle</label><input id="nodeSubInput"></div>
-    <div class="field"><label>Bullets / body — one per line</label><textarea id="nodeDetailsInput"></textarea></div>
-    <div class="field"><label>Footer tag</label><input id="nodeFooterInput"></div>
-    <div class="row2"><div class="field"><label>Color</label><input id="nodeColorInput" type="color"></div><div class="field"><label>Icon</label><select id="nodeIconInput"></select></div></div>
-    <div class="row2"><div class="field"><label>Width</label><input id="nodeWInput" type="number" min="120" max="900"></div><div class="field"><label>Kind</label><select id="nodeKindInput"><option value="service">Service card</option><option value="note">Sticky note</option><option value="compact">Compact card</option></select></div></div>
-    <div class="ins-actions"><button class="btn" id="dupBtn">Duplicate</button><button class="btn danger" id="delBtn">Delete</button></div>
-  </div>
-  <div id="edgeInspector" class="hidden">
-    <div class="inspector-title">Connection properties</div>
-    <div class="field"><label>Label</label><input id="edgeLabelInput"></div>
-    <div class="field"><label>Flow style</label><select id="edgeStyleInput"><option value="request">Request / response</option><option value="job">Job dispatch</option><option value="generation">Generation flow</option><option value="data">Data / assets</option></select></div>
-    <div class="field"><label>Routing</label><select id="edgeRouteInput"><option value="orthogonal">Orthogonal</option><option value="curve">Curved</option><option value="straight">Straight</option></select></div>
-    <div class="field"><label>Arrow</label><select id="edgeArrowInput"><option value="end">End</option><option value="both">Both ends</option><option value="none">None</option></select></div>
-    <div class="ins-actions"><button class="btn" id="reverseBtn">Reverse</button><button class="btn danger" id="delEdgeBtn">Delete</button></div>
-  </div>
-  <div id="groupInspector" class="hidden">
-    <div class="inspector-title">Group properties</div>
-    <div class="field"><label>Group title</label><input id="groupTitleInput"></div>
-    <div class="field"><label>Color</label><input id="groupColorInput" type="color"></div>
-    <div class="row2"><div class="field"><label>Width</label><input id="groupWInput" type="number"></div><div class="field"><label>Height</label><input id="groupHInput" type="number"></div></div>
-    <div class="ins-actions"><button class="btn" id="groupFitBtn">Fit around nodes</button><button class="btn danger" id="delGroupBtn">Delete</button></div>
-  </div>
-</div></aside>
-</div></div>
-<div id="context" class="context"><button data-act="duplicate">Duplicate</button><button data-act="connect">Start connection</button><button data-act="front">Bring to front</button><button data-act="back">Send to back</button><hr><button data-act="delete">Delete</button></div>
-<div id="exportMenu" class="context"><button data-exp="json">Export JSON</button><button data-exp="svg">Export SVG</button><button data-exp="png">Export PNG</button><button data-exp="copy">Copy JSON</button></div>
-<div id="modalback" class="modalback"><div class="modal"><h3>Import diagram JSON</h3><p>Paste a Flowcraft JSON export below. The current canvas will be replaced.</p><textarea id="importText" spellcheck="false"></textarea><div class="modal-actions"><button class="btn" id="cancelImport">Cancel</button><button class="btn primary" id="doImport">Import diagram</button></div></div></div>
-<div id="toast" class="toast"></div>
-<script src="script.js?v=2"></script>
+<!-- First in the page, so a diagram sent from the app lands in this text field. -->
+<dialog id="modalback" class="tool-dialog" aria-labelledby="importTitle">
+    <form id="importForm" class="tool-fields">
+        <h2 id="importTitle">Import a diagram</h2>
+        <label class="tool-drop compact" for="importFile">
+            <input type="file" id="importFile" class="visually-hidden" accept=".json,application/json">
+            <i class="bi bi-filetype-json" aria-hidden="true"></i>
+            <strong>Open a JSON export</strong>
+        </label>
+        <label class="tool-field" for="importText"><span>Or paste the JSON</span><textarea class="tool-code" id="importText" spellcheck="false" rows="9"></textarea></label>
+        <p class="tool-status" id="importStatus" role="status">It replaces the current diagram. Undo brings that back.</p>
+        <div class="fc-dialog-foot"><button id="cancelImport" type="button">Cancel</button><button class="primary" id="doImport" type="submit">Import diagram</button></div>
+    </form>
+</dialog>
 
+<div class="tool-app fc">
+    <header class="tool-head">
+        <div class="tool-title"><h1>Flowchart Builder</h1></div>
+        <input type="text" id="docTitle" class="fc-doc" value="" aria-label="Diagram name" placeholder="Diagram name" autocomplete="off">
+        <div class="tool-actions">
+            <button class="ghost icon" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+            <button class="ghost icon" id="redoBtn" type="button" title="Redo (Ctrl+Y)" aria-label="Redo"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+            <button id="saveBtn" type="button" aria-label="Save" title="Save in this browser"><i class="bi bi-floppy" aria-hidden="true"></i><span class="wide-only">Save</span></button>
+            <button id="importBtn" type="button" aria-label="Import" title="Import a JSON export"><i class="bi bi-upload" aria-hidden="true"></i><span class="wide-only">Import</span></button>
+            <button class="primary" id="exportBtn" type="button" aria-haspopup="menu" aria-expanded="false"><i class="bi bi-download" aria-hidden="true"></i>Export</button>
+        </div>
+    </header>
+
+    <div class="fc-panels">
+        <div class="tool-segments" role="group" aria-label="Workspace panels">
+            <button type="button" data-panel-button="canvas" aria-controls="canvasPanel" aria-pressed="true">Canvas</button>
+            <button type="button" data-panel-button="components" aria-controls="componentsPanel" aria-pressed="false">Components</button>
+            <button type="button" data-panel-button="inspector" aria-controls="inspectorPanel" aria-pressed="false">Inspector</button>
+        </div>
+    </div>
+
+    <div class="workspace" data-panel="canvas" data-selected="none">
+        <aside class="tool-side left" id="componentsPanel" aria-label="Components" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Components">
+            <div class="tool-side-scroll">
+                <section class="tool-section">
+                    <div>
+                        <h2>Components</h2>
+                        <p class="tool-hint">Click one, or drag it onto the canvas.</p>
+                    </div>
+                    <div class="palette" id="palette"></div>
+                </section>
+                <section class="tool-section">
+                    <h2>Containers and notes</h2>
+                    <div class="fc-list">
+                        <button id="addGroupBtn" type="button"><i class="bi bi-bounding-box" aria-hidden="true"></i>Group</button>
+                        <button id="addNoteBtn" type="button"><i class="bi bi-sticky" aria-hidden="true"></i>Sticky note</button>
+                        <button id="addTextBtn" type="button"><i class="bi bi-tag" aria-hidden="true"></i>Label card</button>
+                    </div>
+                </section>
+                <section class="tool-section">
+                    <h2>Diagram</h2>
+                    <div class="fc-list">
+                        <button id="loadBtn" type="button"><i class="bi bi-folder2-open" aria-hidden="true"></i>Open last save</button>
+                        <button id="resetBtn" type="button"><i class="bi bi-diagram-3" aria-hidden="true"></i>Show the example</button>
+                        <button id="clearBtn" type="button"><i class="bi bi-trash" aria-hidden="true"></i>Clear canvas</button>
+                        <button id="themeBtn" type="button"><i class="bi bi-circle-half" aria-hidden="true"></i>Sync app theme</button>
+                    </div>
+                </section>
+                <details class="tool-section">
+                    <summary>Shortcuts</summary>
+                    <dl class="fc-keys tool-fields">
+                        <div><dt>Delete</dt><dd><kbd>Del</kbd></dd></div>
+                        <div><dt>Duplicate</dt><dd><kbd>Ctrl D</kbd></dd></div>
+                        <div><dt>Undo, redo</dt><dd><kbd>Ctrl Z</kbd> <kbd>Ctrl Y</kbd></dd></div>
+                        <div><dt>Select all</dt><dd><kbd>Ctrl A</kbd></dd></div>
+                        <div><dt>Move</dt><dd><kbd>Arrows</kbd></dd></div>
+                        <div><dt>Pan</dt><dd><kbd>Space drag</kbd></dd></div>
+                        <div><dt>Zoom</dt><dd><kbd>Ctrl wheel</kbd></dd></div>
+                        <div><dt>Connect</dt><dd><kbd>C</kbd></dd></div>
+                        <div><dt>Fit diagram</dt><dd><kbd>F</kbd></dd></div>
+                    </dl>
+                </details>
+            </div>
+        </aside>
+
+        <main class="tool-stage" id="canvasPanel">
+            <div class="tool-stage-bar">
+                <div class="tool-row">
+                    <div class="tool-segments" id="modeSeg" role="group" aria-label="Mouse mode">
+                        <button type="button" data-mode="select" title="Select and move" aria-label="Select"><i class="bi bi-cursor" aria-hidden="true"></i><span class="fc-word">Select</span></button>
+                        <button type="button" data-mode="pan" title="Move the canvas" aria-label="Pan"><i class="bi bi-arrows-move" aria-hidden="true"></i><span class="fc-word">Pan</span></button>
+                        <button type="button" data-mode="connect" title="Connect two components (C)" aria-label="Connect"><i class="bi bi-bezier2" aria-hidden="true"></i><span class="fc-word">Connect</span></button>
+                    </div>
+                    <button class="icon" id="gridBtn" type="button" title="Show the grid" aria-label="Grid"><i class="bi bi-grid-3x3" aria-hidden="true"></i></button>
+                    <button class="icon" id="snapBtn" type="button" title="Snap to the grid" aria-label="Snap to grid"><i class="bi bi-magnet" aria-hidden="true"></i></button>
+                </div>
+                <p class="tool-status" id="status" role="status"></p>
+                <div class="tool-row fc-zoom">
+                    <button class="icon" id="zoomOutBtn" type="button" title="Zoom out" aria-label="Zoom out"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                    <output id="zoomLabel">100%</output>
+                    <button class="icon" id="zoomInBtn" type="button" title="Zoom in" aria-label="Zoom in"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                    <button id="fitBtn" type="button" title="Fit the diagram (F)" aria-label="Fit"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i><span class="fc-word">Fit</span></button>
+                </div>
+            </div>
+            <div class="canvas-wrap">
+                <div id="viewport" class="viewport">
+                    <div id="canvas" class="canvas">
+                        <div id="groupLayer" class="group-layer"></div>
+                        <svg id="edgeLayer" class="edge-layer" viewBox="0 0 3200 2200" preserveAspectRatio="none" aria-hidden="true"><defs>
+                            <marker id="aBlack" class="request" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z"/></marker>
+                            <marker id="aViolet" class="job" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z"/></marker>
+                            <marker id="aGreen" class="generation" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z"/></marker>
+                            <marker id="aCyan" class="data" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z"/></marker>
+                        </defs><g id="edges"></g><path id="draftEdge" class="draft-edge" d=""/></svg>
+                        <div id="nodeLayer" class="node-layer"></div>
+                        <div class="selection-layer"><div id="marquee" class="marquee" hidden></div></div>
+                    </div>
+                </div>
+                <div class="tool-empty" id="emptyCanvas" hidden>
+                    <i class="bi bi-diagram-3" aria-hidden="true"></i>
+                    <strong>The canvas is empty</strong>
+                    <span>Add a component from the list, then drag from one of its dots to another component to connect them.</span>
+                </div>
+                <div class="minimap" title="Click to move the view"><svg id="miniSvg" viewBox="0 0 3200 2200" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></div>
+                <div id="toast" class="toast" role="status"></div>
+            </div>
+        </main>
+
+        <aside class="tool-side right" id="inspectorPanel" aria-label="Inspector">
+            <div class="tool-side-scroll">
+                <div class="fc-inspector-head">
+                    <h2 id="inspectorTitle">Inspector</h2>
+                    <button class="ghost small icon" id="closeInspector" type="button" title="Close" aria-label="Close the inspector"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                </div>
+                <div id="emptyInspector" class="tool-empty">
+                    <i class="bi bi-cursor" aria-hidden="true"></i>
+                    <strong>Nothing selected</strong>
+                    <span>Click a component, connection or group to edit it. Drag over the canvas to select several.</span>
+                </div>
+                <div id="nodeInspector" class="tool-section">
+                    <label class="tool-field" for="nodeTitleInput"><span>Title</span><input type="text" id="nodeTitleInput" autocomplete="off"></label>
+                    <label class="tool-field" for="nodeSubInput"><span>Subtitle</span><input type="text" id="nodeSubInput" autocomplete="off"></label>
+                    <label class="tool-field" for="nodeDetailsInput"><span>Text, one point per line</span><textarea id="nodeDetailsInput" rows="5"></textarea></label>
+                    <label class="tool-field" for="nodeFooterInput"><span>Footer tag</span><input type="text" id="nodeFooterInput" autocomplete="off"></label>
+                    <div class="fc-pair">
+                        <label class="tool-field" for="nodeKindInput"><span>Kind</span><select id="nodeKindInput"><option value="service">Service card</option><option value="note">Sticky note</option><option value="compact">Compact card</option></select></label>
+                        <label class="tool-field" for="nodeIconInput"><span>Icon</span><select id="nodeIconInput"></select></label>
+                        <label class="tool-field" for="nodeWInput"><span>Width</span><input id="nodeWInput" type="number" min="120" max="900" step="10"></label>
+                        <label class="tool-field" for="nodeColorInput"><span>Color</span><input id="nodeColorInput" type="color"></label>
+                    </div>
+                </div>
+                <div id="edgeInspector" class="tool-section">
+                    <label class="tool-field" for="edgeLabelInput"><span>Label</span><input type="text" id="edgeLabelInput" autocomplete="off"></label>
+                    <label class="tool-field" for="edgeStyleInput"><span>Flow style</span><select id="edgeStyleInput"><option value="request">Request / response</option><option value="job">Job dispatch</option><option value="generation">Generation flow</option><option value="data">Data / assets</option></select></label>
+                    <div class="fc-pair">
+                        <label class="tool-field" for="edgeRouteInput"><span>Line</span><select id="edgeRouteInput"><option value="orthogonal">Right angles</option><option value="curve">Curved</option><option value="straight">Straight</option></select></label>
+                        <label class="tool-field" for="edgeArrowInput"><span>Arrow</span><select id="edgeArrowInput"><option value="end">At the end</option><option value="both">Both ends</option><option value="none">None</option></select></label>
+                    </div>
+                    <div class="tool-row fill"><button id="reverseBtn" type="button"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Reverse</button><button class="danger" id="delEdgeBtn" type="button"><i class="bi bi-trash" aria-hidden="true"></i>Delete</button></div>
+                </div>
+                <div id="groupInspector" class="tool-section">
+                    <label class="tool-field" for="groupTitleInput"><span>Title</span><input type="text" id="groupTitleInput" autocomplete="off"></label>
+                    <div class="fc-pair">
+                        <label class="tool-field" for="groupWInput"><span>Width</span><input id="groupWInput" type="number" min="180" step="10"></label>
+                        <label class="tool-field" for="groupHInput"><span>Height</span><input id="groupHInput" type="number" min="120" step="10"></label>
+                    </div>
+                    <label class="tool-field" for="groupColorInput"><span>Color</span><input id="groupColorInput" type="color"></label>
+                    <button id="groupFitBtn" type="button"><i class="bi bi-fullscreen-exit" aria-hidden="true"></i>Fit around its components</button>
+                </div>
+                <div id="arrangeInspector" class="tool-section">
+                    <div class="swatches" id="swatches" role="group" aria-label="Quick colors"></div>
+                    <div class="fc-pair">
+                        <button id="frontBtn" type="button" title="Bring to front"><i class="bi bi-front" aria-hidden="true"></i>To front</button>
+                        <button id="backBtn" type="button" title="Send to back"><i class="bi bi-back" aria-hidden="true"></i>To back</button>
+                        <button id="dupBtn" type="button"><i class="bi bi-copy" aria-hidden="true"></i>Duplicate</button>
+                        <button class="danger" id="delBtn" type="button"><i class="bi bi-trash" aria-hidden="true"></i>Delete</button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<div id="context" class="context" role="menu" hidden>
+    <button type="button" role="menuitem" data-act="duplicate"><i class="bi bi-copy" aria-hidden="true"></i>Duplicate</button>
+    <button type="button" role="menuitem" data-act="connect"><i class="bi bi-bezier2" aria-hidden="true"></i>Start connection</button>
+    <button type="button" role="menuitem" data-act="front"><i class="bi bi-front" aria-hidden="true"></i>Bring to front</button>
+    <button type="button" role="menuitem" data-act="back"><i class="bi bi-back" aria-hidden="true"></i>Send to back</button>
+    <button class="danger" type="button" role="menuitem" data-act="delete"><i class="bi bi-trash" aria-hidden="true"></i>Delete</button>
+</div>
+<div id="exportMenu" class="context" role="menu" hidden>
+    <button type="button" role="menuitem" data-exp="png"><i class="bi bi-image" aria-hidden="true"></i>Download PNG</button>
+    <button type="button" role="menuitem" data-exp="svg"><i class="bi bi-vector-pen" aria-hidden="true"></i>Download SVG</button>
+    <button type="button" role="menuitem" data-exp="json"><i class="bi bi-filetype-json" aria-hidden="true"></i>Download JSON</button>
+    <button type="button" role="menuitem" data-exp="copy"><i class="bi bi-clipboard" aria-hidden="true"></i>Copy JSON</button>
+</div>
+
+
+<script src="script.js?v=3"></script>
 <script src="../../shared/dashboard-tool-bridge.js"></script>
 <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 <script src="../../shared/dashboard-generic-input-receiver.js"></script>
-</body></html>
+</body>
+</html>

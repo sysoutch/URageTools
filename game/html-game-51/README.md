@@ -118,43 +118,28 @@ When a player reaches the target:
 ## File Structure
 
 ```
-├── index.html          # Main HTML file
-├── README.md           # Game rules and documentation
-├── MEMORY.md           # Development history and changelog
-├── css/
-│   ├── base.css        # Variables, reset, base styles
-│   ├── components.css  # Dice, buttons, player cards, modals
-│   └── layout.css      # Table layout, positioning, responsive
-└── js/
-    ├── ai.js           # CPU AI logic and decision-making
-    ├── game.js         # Core game mechanics (roll, bank, bust)
-    ├── rules.js        # Global rule constants
-    ├── scoring.js      # Score calculation & dice grouping
-    └── ui.js           # UI rendering & settings management
+index.html       Page
+style.css        The felt table, seats and dice (the rest is shared/css/tool-ui.css)
+js/rules.js      Default and saved settings
+js/scoring.js    What a set of dice is worth
+js/ai.js         What the computer keeps and when it stops
+js/game.js       Turns, inheritance and the last round
+js/ui.js         Drawing, settings and keys
 ```
 
 ---
 
 ## Controls
 
-| Button | Action |
-|--------|--------|
-| **Roll** | Roll available dice |
-| **Bank** | Bank turn score and pass to next player |
-| **Knock!** | Score a straight (1-6) for bonus points |
-| **Accept/Decline** | Decide on inheritance when offered |
-| **⚙️ Settings** | Open settings modal |
-| **🌙 Dark Mode** | Toggle theme |
-
----
-
-## How to Play
-
-1. Click **Roll** to start your turn.
-2. Click on scoring dice (1s and 5s, or triples) to keep them.
-3. Click **Roll** again with remaining dice to improve your score.
-4. Click **Bank** when you're happy with your points.
-5. First player to reach the target score (with endgame chase) wins!
+| Control | Key | Action |
+|---------|-----|--------|
+| Dice | 1 to 6 | Pick the dice to keep |
+| Roll | R | Roll the dice that are left |
+| Bank | B | Bank the turn and pass on |
+| Knock | K | Take a straight (1-6) at once |
+| Take over / Start fresh | Y / N | Decide on an inheritance |
+| Settings, New game | | Top of the page |
+| Dark table | | Dark or bright felt |
 
 ---
 
@@ -162,5 +147,5 @@ When a player reaches the target:
 
 - Pure HTML/CSS/JavaScript — no frameworks or dependencies
 - Settings persisted in localStorage
-- Modular JavaScript architecture (Game, Players, AICPU, Rules objects)
+- Plain scripts in `js/`, loaded in order
 - Responsive design with poker-style table layout

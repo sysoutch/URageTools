@@ -15,7 +15,7 @@ import {
 
 const LATIN_SMALL_LETTER_SHARP_S = '\u00DF';
 const LATIN_CAPITAL_LETTER_SHARP_S = '\u1E9E';
-const EXTENDED_KEYBOARD_ROW = '\u00C4\u00D6\u00DC\u1E9E';
+const EXTENDED_KEYBOARD_ROWS = { german: 'ÄÖÜ\u1E9E', french: 'ÀÂÇÉÈÊËÎÏÔÙÛŒ', spanish: 'ÁÉÍÑÓÚÜ', other: 'ÀÁÂÄÅÆÇÉÈÊÍÑÓÖØÚÜ' };
 const FRENCH_LABEL = 'fran\u00E7ais';
 const SPANISH_LABEL = 'espa\u00F1ol';
 
@@ -78,8 +78,8 @@ export function getAlphabetKey(styleOptions) {
     return normalized.allowExtendedLetters ? 'extended' : 'ascii';
 }
 
-export function getExtendedKeyboardRow() {
-    return EXTENDED_KEYBOARD_ROW;
+export function getExtendedKeyboardRow(language = '') {
+    return EXTENDED_KEYBOARD_ROWS[getLanguageKey(language)] || EXTENDED_KEYBOARD_ROWS.other;
 }
 
 export function normalizeToWordLength(raw, wordLength, styleOptions = getDefaultWordStyleOptions()) {
@@ -90,6 +90,8 @@ export function normalizeToWordLength(raw, wordLength, styleOptions = getDefault
         .normalize('NFC')
         .replace(new RegExp(LATIN_SMALL_LETTER_SHARP_S, 'g'), LATIN_CAPITAL_LETTER_SHARP_S)
         .toUpperCase();
+    // ÜBER must not turn into BER.
+    if (!normalizedStyle.allowExtendedLetters && /[^A-Z\P{L}]/u.test(prepared)) return '';
     const chars = normalizedStyle.allowExtendedLetters
         ? (prepared.match(/\p{L}/gu) || [])
         : (prepared.match(/[A-Z]/g) || []);

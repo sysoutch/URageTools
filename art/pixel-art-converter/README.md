@@ -7,7 +7,7 @@ A web-based tool for converting images into pixel art with customizable settings
 ## Features
 
 - **Image Upload**: Easily upload any image file (JPG, PNG, GIF, etc.)
-- **Pixel Density Control**: Adjust pixel size from 1px to 32px for different retro effects
+- **Pixel Density Control**: Adjust pixel size from 1px to 64px for different retro effects
 - **Block Size Control**: Merge larger blocks by replacing each block with its most common color
 - **Tolerance + Inset**: Tune dominant-color grouping (color tolerance) and ignore block edges (block inset) for cleaner results
 - **Fast Preview + Export Quality**: Render a scaled-down preview for speed, then export from preview or re-render from the original image
@@ -27,16 +27,16 @@ A web-based tool for converting images into pixel art with customizable settings
 - **High-Resolution Export**: Save both standard and 4K scaled versions of your pixel art
 - **Theme Switching**: Choose between dark, light, and inferno themes for comfortable use
 - **Quick Presets**: One-click starting points for common AI pixel-art cleanup workflows
-- **AI to Real Pixels Profile**: Normalizes fake AI pixel-art renders to a true low-resolution grid, snaps near-duplicate colors, removes fake anti-aliasing, and exports the target-size pixel image
-- **Structured Sidebar**: Controls are grouped by Source, Conversion Profile, Pixel Grid, Block Sampling, Palette, AI Cleanup, Transparency, Sprite Sheet, and Preview/Export instead of numbered steps
+- **AI picture to real pixels preset**: Normalizes fake AI pixel-art renders to a true low-resolution grid, snaps near-duplicate colors, removes fake anti-aliasing, and exports the target-size pixel image
+- **Structured Sidebar**: Controls are grouped by task, rarely used groups are folded and show a badge while they are on
 
 ## How to Use
 
-Start by loading an image from disk or from a dashboard image pool. For AI-generated fake pixel art, choose **AI to Real Pixels** under Conversion Profile and apply it before tuning details. This profile is designed to collapse soft, high-resolution "pixel style" renders into an actual low-resolution pixel grid.
+Start by loading an image from disk or from a dashboard image pool. For AI-generated fake pixel art, pick the matching **Preset** and apply it before tuning details. It collapses soft, high-resolution "pixel style" renders into an actual low-resolution pixel grid.
 
-Use **Pixel Grid** and **Block Sampling** for the core conversion shape, then use **Palette** and **AI Cleanup** to remove near-duplicate colors, gradients, fake anti-aliasing, dithering noise, and tiny islands. Use **Preview & Export** to decide whether the saved PNG should stay at the true target pixel size or be upscaled with nearest-neighbor scaling.
+Use **Pixels** for the core conversion shape, then use **Colors**, **Clean up** and **Dithering** to remove near-duplicate colors, gradients, fake anti-aliasing, dithering noise, and tiny islands. Use **Output size** to decide whether the saved PNG should stay at the true target pixel size or be upscaled with nearest-neighbor scaling.
 
-Click **Process Pixels** when auto-convert is disabled, then save the result with **Save PNG**, **Save All PNGs**, **Save GIF**, **Save Frames**, or **Save 4K Scale** depending on the loaded source.
+Click **Convert** when **Convert after every change** is off, then save the result with **Download PNG**, **Download GIF** or **Download all PNGs**. The menu beside it holds the enlarged PNG, the indexed PNG, the palette and the GIF frames.
 
 ## Technical Details
 
@@ -47,7 +47,7 @@ This tool uses HTML5 Canvas API for image processing and manipulation. The conve
 - Supports transparency removal with color matching
 - Uses a checkerboard pattern background for better visibility of transparent areas
 - Implements image scaling with `imageSmoothingEnabled=false` for sharp pixel output
-- The AI to Real Pixels profile intentionally exports the normalized target canvas so the result is real pixel data, not a softened high-resolution image with a pixel-art look
+- The AI picture to real pixels preset intentionally exports the normalized target canvas so the result is real pixel data, not a softened high-resolution image with a pixel-art look
 - Keeps the in-tool preview canvases contained within their preview cards
 - Supports first-run Studio quick-convert without manually opening the Pixel Art tool first
 

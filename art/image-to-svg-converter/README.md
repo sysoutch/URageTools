@@ -16,10 +16,10 @@ A powerful, client-side tool for converting raster images to scalable vector gra
 
 ## How to Use
 
-1. **Upload an Image**: Drag and drop an image file (PNG or JPEG) onto the drop zone, or click to select a file
+1. **Upload an Image**: Drag and drop an image file (PNG, JPEG or WebP) anywhere on the page, paste it, or click "Open an image"
 2. **Adjust Settings**: Modify the smoothness and color count sliders to fine-tune the conversion
 3. **Preview Results**: See both the original image and the converted SVG side-by-side
-4. **Download SVG**: Click the "Download SVG File" button to save your vector graphic
+4. **Download SVG**: Click the "Download SVG" button to save your vector graphic
 
 ### Quick Presets
 

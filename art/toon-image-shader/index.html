@@ -1,13 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-  <script src="../../shared/dashboard-theme.js"></script>
-  <script src="../../shared/dashboard-tool-bridge.js"></script>
-  <link rel="stylesheet" href="/tools/shared/css/components/upload-card.css">
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../../shared/dashboard-theme.js"></script>
+    <script src="../../shared/dashboard-tool-bridge.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <title>Toon Image Shader | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/toon-image-shader/">
 <meta name="description" content="A browser-based image processing tool that converts photos and images into cel-shaded, comic-style toon art with customizable parameters. Uses HTML5 Canvas API for local, real-time processing — no server uploads required.">
@@ -24,138 +23,134 @@
 <meta name="twitter:image" content="https://urage.net/tools/art/toon-image-shader/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <header>
-    <section class="title">
-      <h1>Toon Image<br/>Shader Lab</h1>
-      <p>Drop in an image and convert it to cel-shaded, posterized, outlined toon art with browser-only HTML5 canvas processing.</p>
-    </section>
-    <div class="badge">✦ Cel bands · Ink width · Shadow shaping · Rim glow</div>
-  </header>
+    <div class="tool-app">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>Toon Image Shader</h1>
+                <p>Turns photos and pictures into cartoon art with flat colors and ink outlines.</p>
+            </div>
+        </header>
+        <div class="tool-editor">
+            <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Toon Controls">
+                <div class="tool-side-scroll">
+                    <section class="tool-section">
+                        <label class="tool-drop compact" for="fileInput">
+                            <input type="file" id="fileInput" class="visually-hidden" accept="image/*">
+                            <i class="bi bi-image" aria-hidden="true"></i>
+                            <strong>Open an image</strong>
+                        </label>
+                    </section>
 
-  <main>
-    <aside class="panel" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Toon Controls">
-      <div id="upload-card-wrapper">
-        <label class="upload-card" for="fileInput">
-          <span class="upload-card-icon arrow-icon">&#8595;</span>
-          <strong>Drop or choose an image</strong>
-          <span>PNG, JPG, WebP, GIF still frame</span>
-          <input id="fileInput" type="file" accept="image/*" hidden />
-        </label>
-      </div>
+                    <section class="tool-section" aria-labelledby="styleTitle">
+                        <h2 id="styleTitle">Style</h2>
+                        <div class="toon-presets">
+                            <button type="button" data-preset="softAnime" aria-pressed="false"><span class="toon-swatch" aria-hidden="true"></span>Soft anime</button>
+                            <button type="button" data-preset="comicInk" aria-pressed="false"><span class="toon-swatch" aria-hidden="true"></span>Comic ink</button>
+                            <button type="button" data-preset="flatCel" aria-pressed="false"><span class="toon-swatch" aria-hidden="true"></span>Flat cel</button>
+                            <button type="button" data-preset="mangaMono" aria-pressed="false"><span class="toon-swatch" aria-hidden="true"></span>Manga mono</button>
+                        </div>
+                    </section>
 
-      <label class="row" style="margin-bottom:0"><span>Style preset</span></label>
-      <div class="presets">
-        <button data-preset="softAnime">Soft Anime</button>
-        <button data-preset="comicInk">Comic Ink</button>
-        <button data-preset="flatCel">Flat Cel</button>
-        <button data-preset="mangaMono">Manga Mono</button>
-      </div>
+                    <details class="tool-section" open>
+                        <summary>Color and shading</summary>
+                        <div class="tool-fields">
+                            <label class="tool-field" for="levels">
+                                <span>Color steps <output id="levelsVal"></output></span>
+                                <input type="range" id="levels" min="2" max="14" step="1" value="10">
+                                <small class="tool-hint">Fewer steps look flatter, more keep detail.</small>
+                            </label>
+                            <label class="tool-field" for="smoothing">
+                                <span>Paint smoothing <output id="smoothingVal"></output></span>
+                                <input type="range" id="smoothing" min="0" max="8" step="1" value="3">
+                            </label>
+                            <label class="tool-field" for="shadowShape">
+                                <span>Lift shadows <output id="shadowShapeVal"></output></span>
+                                <input type="range" id="shadowShape" min="0" max="100" step="1" value="30">
+                            </label>
+                            <label class="tool-field" for="sat">
+                                <span>Saturation <output id="satVal"></output></span>
+                                <input type="range" id="sat" min="0" max="220" step="1" value="161">
+                            </label>
+                            <label class="tool-field" for="contrast">
+                                <span>Contrast <output id="contrastVal"></output></span>
+                                <input type="range" id="contrast" min="40" max="200" step="1" value="112">
+                            </label>
+                            <label class="tool-field" for="toneMode">
+                                <span>Tone</span>
+                                <select id="toneMode">
+                                    <option value="color">Full color</option>
+                                    <option value="warm">Warm anime</option>
+                                    <option value="cool">Cool comic</option>
+                                    <option value="mono">Manga black and white</option>
+                                </select>
+                            </label>
+                        </div>
+                    </details>
 
-      <div class="control">
-        <div class="row"><label for="levels">Cel bands</label><span class="value" id="levelsVal"></span></div>
-        <input id="levels" type="range" min="2" max="14" step="1" value="10" />
-      </div>
+                    <details class="tool-section" open>
+                        <summary>Ink outline</summary>
+                        <div class="tool-fields">
+                            <label class="tool-field" for="outline">
+                                <span>Strength <output id="outlineVal"></output></span>
+                                <input type="range" id="outline" min="0" max="100" step="1" value="54">
+                            </label>
+                            <label class="tool-field" for="inkWidth">
+                                <span>Width <output id="inkWidthVal"></output></span>
+                                <input type="range" id="inkWidth" min="1" max="6" step="1" value="1">
+                            </label>
+                            <label class="tool-field" for="edgeDetail">
+                                <span>Edge detail <output id="edgeDetailVal"></output></span>
+                                <input type="range" id="edgeDetail" min="0" max="100" step="1" value="55">
+                            </label>
+                            <label class="toon-color" for="inkColor">Ink color <input type="color" id="inkColor" value="#111827"></label>
+                        </div>
+                    </details>
 
-      <div class="control">
-        <div class="row"><label for="outline">Ink outline</label><span class="value" id="outlineVal"></span></div>
-        <input id="outline" type="range" min="0" max="100" step="1" value="54" />
-      </div>
+                    <details class="tool-section">
+                        <summary>Rim light and paper</summary>
+                        <div class="tool-fields">
+                            <label class="tool-field" for="rim">
+                                <span>Rim light <output id="rimVal"></output></span>
+                                <input type="range" id="rim" min="0" max="100" step="1" value="18">
+                            </label>
+                            <label class="toon-color" for="rimColor">Rim color <input type="color" id="rimColor" value="#8bdcff"></label>
+                            <label class="tool-field" for="paper">
+                                <span>Paper grain <output id="paperVal"></output></span>
+                                <input type="range" id="paper" min="0" max="100" step="1" value="8">
+                            </label>
+                            <div>
+                                <label class="tool-check"><input type="checkbox" id="dither" checked> Dither between color steps</label>
+                                <label class="tool-check"><input type="checkbox" id="halftone"> Halftone dots in the shadows</label>
+                                <label class="tool-check"><input type="checkbox" id="transparentBg"> Leave see-through pixels untouched</label>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+                <div class="tool-side-foot">
+                    <button id="resetBtn" type="button">Reset</button>
+                    <button class="primary" id="downloadBtn" type="button" disabled><i class="bi bi-download" aria-hidden="true"></i>Download PNG</button>
+                </div>
+            </aside>
 
-      <div class="control">
-        <div class="row"><label for="inkWidth">Ink width</label><span class="value" id="inkWidthVal"></span></div>
-        <input id="inkWidth" type="range" min="1" max="6" step="1" value="1" />
-      </div>
-
-      <div class="control">
-        <div class="row"><label for="smoothing">Paint smoothing</label><span class="value" id="smoothingVal"></span></div>
-        <input id="smoothing" type="range" min="0" max="8" step="1" value="3" />
-      </div>
-
-      <div class="control">
-        <div class="row"><label for="sat">Color boost</label><span class="value" id="satVal"></span></div>
-        <input id="sat" type="range" min="0" max="220" step="1" value="161" />
-      </div>
-
-      <div class="control">
-        <div class="row"><label for="contrast">Contrast</label><span class="value" id="contrastVal"></span></div>
-        <input id="contrast" type="range" min="40" max="200" step="1" value="112" />
-      </div>
-
-      <div class="control">
-        <div class="row"><label for="shadowShape">Shadow shape</label><span class="value" id="shadowShapeVal"></span></div>
-        <input id="shadowShape" type="range" min="0" max="100" step="1" value="30" />
-      </div>
-
-      <div class="control">
-        <div class="row"><label for="edgeDetail">Edge detail</label><span class="value" id="edgeDetailVal"></span></div>
-        <input id="edgeDetail" type="range" min="0" max="100" step="1" value="55" />
-      </div>
-
-      <div class="control">
-        <div class="row"><label for="rim">Rim light</label><span class="value" id="rimVal"></span></div>
-        <input id="rim" type="range" min="0" max="100" step="1" value="18" />
-      </div>
-
-      <div class="control">
-        <div class="row"><label for="paper">Paper grain</label><span class="value" id="paperVal"></span></div>
-        <input id="paper" type="range" min="0" max="100" step="1" value="8" />
-      </div>
-
-      <div class="control">
-        <div class="row"><label for="toneMode">Tone mode</label></div>
-        <select id="toneMode">
-          <option value="color">Full color</option>
-          <option value="warm">Warm anime</option>
-          <option value="cool">Cool comic</option>
-          <option value="mono">Manga mono</option>
-        </select>
-      </div>
-
-      <div class="color-grid">
-        <div><label for="inkColor">Ink color</label><input id="inkColor" type="color" value="#111827" /></div>
-        <div><label for="rimColor">Rim color</label><input id="rimColor" type="color" value="#8bdcff" /></div>
-      </div>
-
-      <div class="switches">
-        <label class="toggle">Split view <input id="split" type="checkbox" /></label>
-        <label class="toggle">Dither <input id="dither" type="checkbox" checked /></label>
-        <label class="toggle">Halftone <input id="halftone" type="checkbox" /></label>
-        <label class="toggle">Transparent BG <input id="transparentBg" type="checkbox" /></label>
-      </div>
-
-      <div class="actions">
-        <button class="danger" id="resetBtn">Reset</button>
-        <button class="primary" id="downloadBtn">Export PNG</button>
-      </div>
-
-      <p class="mini">Tip: higher ink outlines work best on photos with clear silhouettes. More cel bands keeps detail; fewer bands gives a flatter cartoon look.</p>
-    </aside>
-
-    <section class="stage">
-      <div class="toolbar">
-        <div>
-          <strong id="filename">No image loaded</strong>
-          <div class="status" id="status">Canvas engine ready.</div>
+            <main class="tool-stage">
+                <div class="tool-stage-bar">
+                    <label class="tool-switch"><input type="checkbox" id="split"> Split view</label>
+                    <p class="toon-file"><strong id="filename"></strong> <span class="tool-status" id="status" role="status" aria-live="polite">Open an image to start.</span></p>
+                    <button class="small" id="sampleBtn" type="button" aria-label="Load sample" title="Load a sample picture"><i class="bi bi-palette" aria-hidden="true"></i><span class="wide-only">Load sample</span></button>
+                </div>
+                <div class="tool-canvas toon-canvas" id="canvasWrap">
+                    <canvas class="tool-checker" id="canvas" aria-label="Toon picture" hidden></canvas>
+                    <label class="tool-empty toon-empty" id="placeholder" for="fileInput">
+                        <i class="bi bi-brush" aria-hidden="true"></i>
+                        <strong>Drop, paste or choose an image</strong>
+                        <span>Photos with clear shapes work best. It stays on your computer.</span>
+                    </label>
+                </div>
+            </main>
         </div>
-        <button id="sampleBtn">Load Sample Gradient</button>
-      </div>
+    </div>
 
-      <div class="canvas-wrap">
-        <canvas id="canvas"></canvas>
-        <div class="placeholder" id="placeholder">
-          <div>
-            <h2>Make photos look like toon-shaded game art</h2>
-            <p>Upload an image, then tune cel bands, ink outline, ink width, shadow shape, smoothing, tone, grain, halftone, and rim lighting.</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="footer-note">Processing happens locally in your browser. No image is uploaded anywhere. The export uses the current full-resolution processed canvas.</div>
-    </section>
-  </main>
-
-  <script src="script.js"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+    <script src="script.js"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

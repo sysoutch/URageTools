@@ -1,4 +1,4 @@
-﻿import {
+import {
     AI_PROMPT_MEMORY_BANK_HINT_LIMIT,
     AI_MATCH_CHOICE_ATTEMPTS,
     AI_MATCH_CHOICE_LIMIT,
@@ -128,7 +128,7 @@ export class OllamaAI extends PlayerBoard {
         this.consecutiveFailedTurns++;
         const label = String(reason || '').trim();
         if (label) {
-            this.roundNote = `${label} (${this.consecutiveFailedTurns} failed turn${this.consecutiveFailedTurns === 1 ? '' : 's'})`;
+            this.roundNote = `No usable guess yet, try ${this.consecutiveFailedTurns + 1}.`;
         }
         this.updateUI();
     }
@@ -1180,7 +1180,7 @@ Task:
             return false;
         }
 
-        this.roundNote = 'Stuck repeatedly. Revealing the solution for review.';
+        this.roundNote = 'Stuck, looking at the word.';
         this.updateUI();
 
         try {
@@ -1760,7 +1760,7 @@ Task:
         this.typing = true;
         this.validationMessage = '';
         this.currentGuess = '';
-        this.roundNote = 'Committing guess to the board.';
+        this.roundNote = 'Writing the guess...';
         this.updateUI();
 
         for (const letter of normalizedGuess) {
@@ -1787,7 +1787,7 @@ Task:
         const submitted = this.submitGuess();
         if (!submitted && this.isReadyToGuess()) {
             this.currentGuess = '';
-            this.roundNote = 'Last AI guess was rejected. Replanning.';
+            this.roundNote = 'The last guess was not accepted, thinking again.';
             this.updateUI();
         } else if (submitted) {
             this.rememberSubmittedGuessFromPendingContext();
@@ -1872,7 +1872,7 @@ Task:
                     return nextGuess;
                 });
             } catch (error) {
-                console.error('Ollama error, try again later', error);
+                console.warn('Ollama error, trying again', error);
             } finally {
                 this.moveRequestInFlight = false;
                 this.thinking = false;

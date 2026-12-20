@@ -45,7 +45,7 @@ if (typeof window.registerDashboardThemeSync === "function") {
     var generatorMode = "topdown";
     var sideTilesX = 26;
     var sideTilesY = 13;
-    var sideStartX = 64;
+    var sideStartX = 96;
     var sideStartY = 64;
     var sideEndX = 96;
     var sideEndY = 64;
@@ -106,6 +106,8 @@ if (typeof window.registerDashboardThemeSync === "function") {
 
       setupSpriteUploads();
       initSidebarSections();
+      initFileButtons();
+      initBackgroundButtons();
       renderSpriteSettings();
       if (window.MapGeneratorStarterLibraries) {
         window.MapGeneratorStarterLibraries.render("starterAssetLibraryList");

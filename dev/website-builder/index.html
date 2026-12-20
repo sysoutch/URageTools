@@ -1,18 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-
-    <link rel="stylesheet" href="vendor/grapesjs-0.23.9/dist/css/grapes.min.css">
-    <link rel="stylesheet" href="vendor/fontawesome-6.4.0/css/all.min.css">
-
-    <script src="vendor/grapesjs-0.23.9/dist/grapes.min.js"></script>
-    <script src="vendor/grapesjs-blocks-basic-1.0.2/dist/index.js"></script>
-    <script src="../../shared/dashboard-theme.js"></script>
-
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="vendor/grapesjs-0.23.9/dist/css/grapes.min.css">
+  <link rel="stylesheet" href="vendor/fontawesome-6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/grapesjs-0.23.9/dist/grapes.min.js"></script>
+  <script src="vendor/grapesjs-blocks-basic-1.0.2/dist/index.js"></script>
 <title>Website Builder | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/website-builder/">
 <meta name="description" content="This tool provides a simple interface for building basic websites. It allows you to create and customize web pages without needing to write code.">
@@ -29,74 +26,110 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/website-builder/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-
-    <button id="back-to-editor" type="button" onclick="editor.stopCommand('preview')">
-        <i aria-hidden="true" class="fa fa-pencil"></i> Back to Editor
-    </button>
-
-    <div class="builder-layout">
-        <header class="builder-toolbar">
-            <div class="logo">STUDIO<span>HTML5</span></div>
-            <div id="device-switcher"></div>
-            <div class="btn-group">
-                <button class="btn btn-secondary" onclick="editor.runCommand('preview')"><i aria-hidden="true" class="fa fa-eye"></i> Preview</button>
-                <button class="btn btn-secondary" onclick="editor.runCommand('open-templates')"><i aria-hidden="true" class="fa fa-cubes"></i> Templates</button>
-                <button class="btn btn-secondary" onclick="editor.runCommand('save-to-library')"><i aria-hidden="true" class="fa fa-bookmark"></i> Save to Lib</button>
-                <button class="btn btn-secondary" onclick="toggleImportHtmlPanel()"><i aria-hidden="true" class="fa fa-file-import"></i> Import HTML</button>
-                <button class="btn btn-blue" id="global-settings-trigger"><i aria-hidden="true" class="fa fa-gear"></i> Settings</button>
-                <button class="btn btn-green" id="download-site" onclick="editor.runCommand('publish-site')"><i aria-hidden="true" class="fa fa-cloud-arrow-down"></i> Download ZIP</button>
+    <div class="tool-app builder-layout" data-left="blocks" data-right="styles" data-narrow="left">
+        <header class="tool-head builder-toolbar">
+            <div class="tool-title">
+                <h1>Website Builder</h1>
             </div>
+            <div class="tool-segments" id="device-switcher" role="group" aria-label="Screen size">
+                <button type="button" data-device="desktop" aria-label="Desktop" title="Desktop" aria-pressed="true"><i class="bi bi-display" aria-hidden="true"></i></button>
+                <button type="button" data-device="tablet" aria-label="Tablet" title="Tablet" aria-pressed="false"><i class="bi bi-tablet" aria-hidden="true"></i></button>
+                <button type="button" data-device="mobile-portrait" aria-label="Phone" title="Phone" aria-pressed="false"><i class="bi bi-phone" aria-hidden="true"></i></button>
+                <button type="button" data-device="mobile-landscape" aria-label="Phone on its side" title="Phone on its side" aria-pressed="false"><i class="bi bi-phone-landscape" aria-hidden="true"></i></button>
+            </div>
+            <div class="tool-actions wb-edit-only">
+                <button class="icon" type="button" id="undo-button" aria-label="Undo" title="Undo" disabled><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+                <button class="icon" type="button" id="redo-button" aria-label="Redo" title="Redo" disabled><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+            </div>
+            <p id="builder-status" class="tool-status" role="status"></p>
+            <div class="tool-actions wb-edit-only">
+                <button type="button" aria-label="Templates" title="Templates" onclick="editor.runCommand('open-templates')"><i class="bi bi-grid-1x2" aria-hidden="true"></i><span class="wb-label">Templates</span></button>
+                <button type="button" aria-label="Save as template" title="Save as template" onclick="editor.runCommand('save-to-library')"><i class="bi bi-bookmark" aria-hidden="true"></i><span class="wb-label">Save as template</span></button>
+                <button type="button" aria-label="Import HTML" title="Import HTML" onclick="toggleImportHtmlPanel()"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i><span class="wb-label">Import</span></button>
+                <button type="button" aria-label="Site settings" title="Site settings" id="global-settings-trigger"><i class="bi bi-gear" aria-hidden="true"></i><span class="wb-label">Site settings</span></button>
+                <button type="button" aria-label="Preview" title="Preview" onclick="editor.runCommand('preview')"><i class="bi bi-eye" aria-hidden="true"></i><span class="wb-label keep">Preview</span></button>
+                <button class="primary" type="button" id="download-site" aria-label="Download website" title="Download the website as a ZIP" onclick="editor.runCommand('publish-site')"><i class="bi bi-download" aria-hidden="true"></i><span class="wb-label keep">Download ZIP</span></button>
+            </div>
+            <button id="back-to-editor" class="primary" type="button" onclick="editor.stopCommand('preview')" hidden><i class="bi bi-pencil" aria-hidden="true"></i>Back to editing</button>
         </header>
 
-        <aside class="sidebar-left">
-            <div class="panel-label">Blocks Library</div>
-            <div id="blocks"></div>
-            <div class="panel-label">Layers</div>
-            <div id="layers-container"></div>
+        <aside class="sidebar-left" aria-label="Blocks and layers">
+            <div class="wb-tabs"><div class="tool-segments" role="group" aria-label="Left panel">
+                <button type="button" data-panel="blocks">Blocks</button>
+                <button type="button" data-panel="layers">Layers</button>
+            </div></div>
+            <div id="blocks" data-panel-body="blocks"></div>
+            <div id="layers-container" data-panel-body="layers"></div>
         </aside>
 
-        <main id="gjs"></main>
-
-        <aside class="sidebar-right">
-            <div class="panel-label">Style Manager</div>
-            <div id="styles-container"></div>
-            <div class="panel-label">Traits / Settings</div>
-            <div id="traits-container"></div>
-        </aside>
-    </div>
-
-    <!-- Import HTML Panel -->
-    <div id="import-html-div" class="import-html-div" hidden>
-        <div class="panel-header">
-            <h3>Import HTML</h3>
-            <button class="btn btn-secondary" aria-label="Close import" onclick="toggleImportHtmlPanel()"><i aria-hidden="true" class="fa fa-times"></i></button>
-        </div>
-        <div class="panel-body">
-            <div class="import-html-content">
-                <p>Upload your HTML file to import it into the editor:</p>
-                <input type="file" id="html-file-input" accept=".html,.htm" style="margin: 10px 0;">
-                <button class="btn btn-blue" onclick="importHtmlFile()">Import HTML</button>
+        <main class="wb-canvas">
+            <div id="gjs"></div>
+            <div class="tool-empty" id="canvas-empty" hidden>
+                <i class="bi bi-window-plus" aria-hidden="true"></i>
+                <strong>Your page is empty</strong>
+                <span>Drag a block in, click one to add it, or start from a template.</span>
+                <button class="primary" type="button" onclick="editor.runCommand('open-templates')">Choose a template</button>
             </div>
-        </div>
+        </main>
+
+        <aside class="sidebar-right" aria-label="Style and settings">
+            <div class="wb-tabs"><div class="tool-segments" role="group" aria-label="Right panel">
+                <button type="button" data-panel="styles">Style</button>
+                <button type="button" data-panel="traits">Settings</button>
+            </div></div>
+            <p class="tool-hint wb-select-hint" id="select-hint">Click something on the page to change it.</p>
+            <div id="styles-container" data-panel-body="styles"></div>
+            <div id="traits-container" data-panel-body="traits"></div>
+        </aside>
+
+        <div class="wb-narrow-tabs"><div class="tool-segments" role="group" aria-label="Panel">
+            <button type="button" data-panel="blocks">Blocks</button>
+            <button type="button" data-panel="layers">Layers</button>
+            <button type="button" data-panel="styles">Style</button>
+            <button type="button" data-panel="traits">Settings</button>
+        </div></div>
     </div>
 
-    <p id="builder-startup-status" role="alert" hidden></p>
-    <p id="builder-status" role="status" hidden></p>
+    <dialog id="import-html-div" class="tool-dialog wb-form" aria-labelledby="import-title">
+        <h2 id="import-title">Import HTML</h2>
+        <p class="tool-hint">This replaces the page you are editing. You can undo it.</p>
+        <label class="tool-drop compact" for="html-file-input">
+            <input type="file" id="html-file-input" class="visually-hidden" accept=".html,.htm">
+            <i class="bi bi-filetype-html" aria-hidden="true"></i>
+            <strong id="html-file-name">Choose an HTML file</strong>
+        </label>
+        <p class="tool-status" id="import-error" data-tone="error" role="alert" hidden></p>
+        <div class="tool-row wb-dialog-foot">
+            <button type="button" onclick="toggleImportHtmlPanel()">Cancel</button>
+            <button class="primary" type="button" onclick="importHtmlFile()">Import</button>
+        </div>
+    </dialog>
+
+    <dialog id="tpl-full-preview" class="wb-preview" aria-labelledby="preview-title">
+        <div class="wb-preview-head">
+            <h2 id="preview-title">Template preview</h2>
+            <button type="button" onclick="document.getElementById('tpl-full-preview').close()">Close</button>
+            <button id="preview-apply-btn" class="primary" type="button">Use this template</button>
+        </div>
+        <iframe id="preview-frame" title="Template preview" sandbox="allow-same-origin"></iframe>
+    </dialog>
+
+    <div class="tool-empty" id="builder-startup-status" role="alert" hidden>
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <strong>Website Builder could not load</strong>
+        <span>Reload the tool to try again.</span>
+    </div>
     <script src="../../shared/zip-writer.js"></script>
     <script>
     if (typeof window.grapesjs?.init === 'function') {
         const script = document.createElement('script');
-        script.src = './script.js?v=3';
+        script.src = './script.js?v=5';
         document.body.appendChild(script);
     } else {
-        document.querySelector('.builder-layout').style.setProperty('display', 'none', 'important');
-        const status = document.getElementById('builder-startup-status');
-        status.hidden = false;
-        status.textContent = 'Website Builder could not load. Reload to try again.';
-        status.style.margin = '1rem';
+        document.querySelector('.builder-layout').hidden = true;
+        document.getElementById('builder-startup-status').hidden = false;
     }
     </script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

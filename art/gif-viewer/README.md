@@ -4,16 +4,16 @@ Complete fixed standalone version.
 
 ## Includes
 
+- Open, drop or paste a GIF
 - Play / pause
 - Playback speed
-- Pingpong
-- Start/end markers
+- Back and forth playback
+- First and last frame of the cut (frames count from 1)
 - Visual frame strip
 - Mousewheel frame scrubbing
 - Left/right arrow frame navigation
 - Home/end marker jumps
-- Download original GIF
-- Download selected frames as `gif_frames.zip`
+- `Frames` saves the selected frames as `gif_frames.zip` (`frame_0001.png`, ...)
 - Guarded dashboard loading so non-GIF image payloads are ignored
 - Receives converted GIF resources from Media Converter through Dashboard Send Resource
 - Chunked frame decoding with a memory-based frame cap
@@ -46,14 +46,15 @@ It respects:
 - selected start/end frame markers
 - playback speed
 - reverse state
-- pingpong state
+- back and forth playback
+- transparency
 
 The encoder is dependency-free and uses a fixed 256-color palette for standalone offline use.
 
 
-## Flip Frames
+## Reverse the Frames
 
-`Flip Frames` permanently reverses the currently loaded frame order instantly.
+`Reverse the frames` permanently reverses the currently loaded frame order instantly.
 
 Unlike the old reverse playback toggle:
 - playback direction remains normal
@@ -61,18 +62,18 @@ Unlike the old reverse playback toggle:
 - speed export still works
 
 
-## Mirror Frames
+## Add a Reversed Copy
 
-`Mirror Frames` duplicates the full current frame list in reverse order.
+`Add a reversed copy` duplicates the full current frame list in reverse order.
 
 Modes:
 
-- `Mirror After`: `0 1 2 3 3 2 1 0`
-- `Mirror Before`: `3 2 1 0 0 1 2 3`
+- `After the frames`: `1 2 3 4 4 3 2 1`
+- `Before the frames`: `4 3 2 1 1 2 3 4`
 
 This changes the actual frame list, so playback and exported GIFs use the mirrored frames.
 
-After `Flip Frames`, mirroring keeps the currently viewed frame selected, so `Mirror After` and `Mirror Before` continue from the flipped order instead of snapping back to the first frame.
+After `Reverse the frames`, adding a copy keeps the currently viewed frame selected, so it continues from the flipped order instead of snapping back to the first frame.
 
 
 ## GIF Export Fix

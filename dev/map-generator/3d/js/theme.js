@@ -17,7 +17,7 @@ export function registerToolTheme(onApply) {
     window.registerDashboardThemeSync(applyVars);
     return;
   }
-  applyVars("earth", {
+  applyVars("fire", {
     accent: "#8fd36a",
     accentStrong: "#d6a24c",
     bg: "#11160f",

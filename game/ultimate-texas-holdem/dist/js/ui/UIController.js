@@ -62,6 +62,7 @@ export class UIController {
   #latestCommunityCards = [];
   #playerBestCardIds = new Set();
   #dealerBestCardIds = new Set();
+  #shownCards = new Set();
 
   /**
    * Create a UIController instance.
@@ -133,6 +134,10 @@ export class UIController {
     if (restartBtn) restartBtn.addEventListener('click', () => this.#handleNewRound());
     if (addCashBtn) addCashBtn.addEventListener('click', () => this.#handleAddCash());
     if (settingsBtn) settingsBtn.addEventListener('click', () => this.#openSettingsModal());
+    document.querySelectorAll('[data-chip]').forEach((chip) => {
+      chip.addEventListener('click', () => this.handleAnteBet(Number(chip.dataset.chip)));
+    });
+    document.addEventListener('keydown', (event) => this.#handleKey(event));
     if (showDealerUpcardToggle) {
       showDealerUpcardToggle.addEventListener('change', (event) => {
         this.#handleDealerUpcardToggle(event.target.checked);
@@ -208,7 +213,7 @@ export class UIController {
       this.#updateButtonStates();
     });
     bus.on(EVENTS.BET_INVALID, (data) => {
-      window.alert(data?.message || 'This bet is not available with the current bankroll.');
+      this.#setResultStatus(data?.message || 'This bet is not available with the current bankroll.', true);
       this.#updateButtonStates();
     });
 
@@ -304,9 +309,6 @@ export class UIController {
 
     if (round === 'ante' && data.freshStart) {
       this.resetForNextRound();
-      const playerHandSummaryEl = document.getElementById('player-hand-summary');
-      const dealerHandSummaryEl = document.getElementById('dealer-hand-summary');
-      this.#renderPayoutBreakdown([]);
       this.#updateBetDisplays();
       this.#setResultStatus(
         (gameState.anteBet || 0) > 0
@@ -320,16 +322,14 @@ export class UIController {
       this.#latestCommunityCards = [];
       this.#playerBestCardIds.clear();
       this.#dealerBestCardIds.clear();
-      if (playerHandSummaryEl) playerHandSummaryEl.textContent = 'Player: -';
-      if (dealerHandSummaryEl) dealerHandSummaryEl.textContent = 'Dealer: -';
     } else if (round === 'preflop') {
-      this.#setResultStatus('Opening hand dealt. Check or bet 3x / 4x before the flop.');
+      this.#setResultStatus(state.get('preflopRaiseMode') === 'THREE_ONLY' ? 'Check, or raise 3 times the ante.' : 'Check, or raise 3 or 4 times the ante.');
     } else if (round === 'flop') {
-      this.#setResultStatus('Flop is out. Check or bet 2x.');
+      this.#setResultStatus(gameState.playBet > 0 ? 'Three cards are out.' : 'Three cards are out. Check, or raise twice the ante.');
     } else if (round === 'turn') {
-      this.#setResultStatus('Turn card revealed...');
+      this.#setResultStatus('The fourth card is out.');
     } else if (round === 'river') {
-      this.#setResultStatus('Final decision. Fold or bet 1x.');
+      this.#setResultStatus(gameState.playBet > 0 ? 'All five cards are out.' : 'Last decision: fold, or raise once the ante.');
     }
 
     // Update button states based on phase
@@ -376,7 +376,7 @@ export class UIController {
     const tableStageEl = document.querySelector('.table-stage');
     const profitEl = document.getElementById('net-profit');
     if (resultDisplayEl) {
-      resultDisplayEl.classList.remove('center-message--status');
+      resultDisplayEl.classList.remove('center-message--status', 'center-message--error');
       resultDisplayEl.classList.add('center-message--outcome');
     }
     if (tableStageEl) {
@@ -387,7 +387,7 @@ export class UIController {
       const isPush = result.netProfit === 0;
 
       profitEl.textContent = isPush
-        ? 'PUSH'
+        ? 'Even'
         : `${isWin ? '+' : '-'}$${Math.abs(result.netProfit).toLocaleString()}`;
       profitEl.className = `net-profit ${isWin ? 'win' : isPush ? 'push' : 'loss'}`;
 
@@ -398,13 +398,13 @@ export class UIController {
     // Show hand name in result display
     const handNameEl = document.getElementById('hand-name');
     if (handNameEl) {
-      handNameEl.textContent = outcomeText;
+      handNameEl.textContent = { WIN: 'You win', LOSE: 'You lose', PUSH: 'Push', 'Dealer has the same hand as you': 'Same hand as the dealer', "Dealer didn't qualify": 'The dealer does not qualify' }[outcomeText] || outcomeText;
     }
 
     const playerHandSummaryEl = document.getElementById('player-hand-summary');
     const dealerHandSummaryEl = document.getElementById('dealer-hand-summary');
     if (playerHandSummaryEl) {
-      playerHandSummaryEl.textContent = `Player: ${playerResolvedHand}`;
+      playerHandSummaryEl.textContent = `You: ${playerResolvedHand}`;
     }
     if (dealerHandSummaryEl) {
       dealerHandSummaryEl.textContent = `Dealer: ${dealerResolvedHand}`;
@@ -416,8 +416,8 @@ export class UIController {
       const shortOutcomeLabels = {
         WIN: 'Win',
         LOSE: 'Lose',
-        "Dealer didn't qualify": "Dealer didn't qualify",
-        'Dealer has the same hand as you': 'Tie with dealer',
+        "Dealer didn't qualify": 'No dealer hand',
+        'Dealer has the same hand as you': 'Tie',
       };
       lastResultEl.textContent = shortOutcomeLabels[outcomeText] || outcomeText;
     }
@@ -434,13 +434,13 @@ export class UIController {
     const betBtn = document.getElementById('btn-bet');
 
     if (restartBtn) {
-      restartBtn.style.display = '';
+      restartBtn.hidden = false;
       restartBtn.disabled = false;
     }
-    if (dealBtn) dealBtn.style.display = 'none';
-    if (foldBtn) foldBtn.style.display = 'none';
-    if (checkBtn) checkBtn.style.display = 'none';
-    if (betBtn) betBtn.style.display = 'none';
+    if (dealBtn) dealBtn.hidden = true;
+    if (foldBtn) foldBtn.hidden = true;
+    if (checkBtn) checkBtn.hidden = true;
+    if (betBtn) betBtn.hidden = true;
   }
 
   /**
@@ -451,23 +451,51 @@ export class UIController {
     bus.emit(EVENTS.NEW_ROUND_REQUESTED);
   }
 
-  /**
-   * Prompt for a bankroll top-up and credit it through the engine/state flow.
-   */
+  /** Ask for a top-up and credit it through the engine. */
   #handleAddCash() {
-    const rawAmount = window.prompt('How much cash do you want to add?', '500');
-    if (rawAmount === null) return;
-
-    const amount = Number.parseInt(rawAmount, 10);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      window.alert('Enter a positive dollar amount.');
-      return;
-    }
-
-    bus.emit(EVENTS.CASH_ADDED, {
-      amount,
-      playerId: 0,
+    const dialog = this.#openDialog('cash-modal', `
+      <form class="tool-fields">
+        <h2>Add cash</h2>
+        <div class="tool-field">
+          <label for="cash-amount">Dollars</label>
+          <input id="cash-amount" name="amount" type="number" min="1" max="1000000" step="1" value="500" required>
+        </div>
+        <div class="tool-row dialog-foot">
+          <button type="button" data-close>Cancel</button>
+          <button type="submit" class="primary">Add</button>
+        </div>
+      </form>
+    `);
+    dialog.querySelector('input').select();
+    dialog.querySelector('form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const amount = Number.parseInt(new FormData(event.currentTarget).get('amount'), 10);
+      dialog.close();
+      bus.emit(EVENTS.CASH_ADDED, { amount, playerId: 0 });
+      this.#updateButtonStates();
     });
+  }
+
+  /** One way for every dialog: focus stays inside, Escape closes, focus goes back. */
+  #openDialog(className, content) {
+    this.hideModal();
+    const dialog = document.createElement('dialog');
+    dialog.className = `tool-dialog modal ${className}`;
+    dialog.innerHTML = content;
+    dialog.addEventListener('close', () => dialog.remove());
+    dialog.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => dialog.close()));
+    this.#getElement('modal-container').appendChild(dialog);
+    dialog.showModal();
+    return dialog;
+  }
+
+  openCashDialog() { this.#handleAddCash(); }
+
+  #handleKey(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || document.querySelector('dialog[open]')) return;
+    const ids = { d: ['btn-deal', 'btn-restart'], c: ['btn-check'], r: ['btn-bet'], f: ['btn-fold'] }[event.key.toLowerCase()] || [];
+    const button = ids.map((id) => document.getElementById(id)).find((entry) => !entry.hidden && !entry.disabled);
+    button?.click();
   }
 
   // ==========================================================================
@@ -526,6 +554,14 @@ export class UIController {
     `;
   }
 
+  /** Only cards that were not shown this way yet fly in. */
+  #isNewCard(card, faceUp) {
+    const key = `${card.id}:${faceUp}`;
+    if (this.#shownCards.has(key)) return false;
+    this.#shownCards.add(key);
+    return true;
+  }
+
   /**
    * Render cards on the table.
    */
@@ -543,9 +579,10 @@ export class UIController {
     const communityEl = this.#getElement('community-cards');
     if (communityEl && communityCards) {
       this.#latestCommunityCards = [...communityCards];
-      communityEl.innerHTML = communityCards
-        .map(card => this.#createCardHTML(card, true, this.#shouldDimCommunityCard(card)))
-        .join('');
+      communityEl.innerHTML = Array.from({ length: 5 }, (_, index) => {
+        const card = communityCards[index];
+        return `<div class="card-slot">${card ? this.#createCardHTML(card, true, this.#shouldDimCommunityCard(card)) : ''}</div>`;
+      }).join('');
     }
 
     this.#updateCurrentHandIndicator();
@@ -561,7 +598,7 @@ export class UIController {
     const suit = suitSymbol[card.suit];
 
     return `
-      <div class="card ${faceUp ? 'card--face-up' : 'card--face-down'} card--${card.suit} ${dimmed ? 'card--dimmed' : ''}" data-card-id="${card.id}">
+      <div class="card ${this.#isNewCard(card, faceUp) ? 'card--new' : ''} ${faceUp ? 'card--face-up' : 'card--face-down'} card--${card.suit} ${dimmed ? 'card--dimmed' : ''}" data-card-id="${card.id}">
         <div class="card__front">
           <div class="card__corner">
             <span class="card__rank">${rank}</span>
@@ -611,7 +648,7 @@ export class UIController {
     const anteInput = document.getElementById('ante-amount');
     const bankrollRemainingForAnte = this.#getMaxAnte(gameState);
     if (anteMinus) anteMinus.disabled = gameState.round !== 'ante' || gameState.anteBet <= 0;
-    if (antePlus) antePlus.disabled = gameState.round !== 'ante' || bankrollRemainingForAnte < 5;
+    if (antePlus) antePlus.disabled = gameState.round !== 'ante' || gameState.anteBet + 5 > bankrollRemainingForAnte;
     if (anteInput) {
       anteInput.disabled = gameState.round !== 'ante';
       anteInput.min = '0';
@@ -624,7 +661,7 @@ export class UIController {
     const tripsInput = document.getElementById('trips-amount');
     const bankrollRemainingForTrips = this.#getMaxTrips(gameState);
     if (tripsMinus) tripsMinus.disabled = gameState.round !== 'ante' || gameState.tripsBet <= 0;
-    if (tripsPlus) tripsPlus.disabled = gameState.round !== 'ante' || bankrollRemainingForTrips < 5;
+    if (tripsPlus) tripsPlus.disabled = gameState.round !== 'ante' || (gameState.tripsBet || 0) + 5 > bankrollRemainingForTrips;
     if (tripsInput) {
       tripsInput.disabled = gameState.round !== 'ante';
       tripsInput.min = '0';
@@ -652,7 +689,7 @@ export class UIController {
     }
 
     if (officialRulesToggle) {
-      officialRulesToggle.disabled = gameState.round !== 'ante' || (gameState.anteBet || 0) > 0 || (gameState.tripsBet || 0) > 0;
+      officialRulesToggle.disabled = !['ante', 'idle'].includes(gameState.round);
     }
 
     const blindZone = document.getElementById('blind-zone');
@@ -669,11 +706,10 @@ export class UIController {
     const dealBtn = document.getElementById('btn-deal');
     const restartBtn = document.getElementById('btn-restart');
     if (dealBtn) {
-      const showDealButton = gameState.round === 'ante' && gameState.anteBet > 0;
-      dealBtn.style.display = showDealButton ? '' : 'none';
+      dealBtn.hidden = gameState.round !== 'ante';
       dealBtn.disabled = gameState.anteBet === 0;
     }
-    if (restartBtn) restartBtn.style.display = gameState.round === 'idle' ? '' : 'none';
+    if (restartBtn) restartBtn.hidden = !(gameState.round === 'idle');
 
     // Street action buttons
     const foldBtn = document.getElementById('btn-fold');
@@ -687,23 +723,23 @@ export class UIController {
 
     if (foldBtn) {
       foldBtn.disabled = !isRiver;
-      foldBtn.style.display = isRiver ? '' : 'none';
-      this.#setActionButtonContent(foldBtn, '×', 'Fold');
+      foldBtn.hidden = !isRiver;
+      this.#setActionButtonContent(foldBtn, 'x-lg', 'Fold');
     }
     if (checkBtn) {
       const canCheck = isPreflopRound || isFlop;
       checkBtn.disabled = !canCheck;
-      this.#setActionButtonContent(checkBtn, '✓', 'Check');
-      checkBtn.style.display = canCheck ? '' : 'none';
+      this.#setActionButtonContent(checkBtn, 'check-lg', 'Check');
+      checkBtn.hidden = !canCheck;
     }
     if (betBtn) {
       const betLabel = isPreflopRound
-        ? `Raise ${selectedPlayMultiplier}X`
+        ? `Raise ${selectedPlayMultiplier}x`
         : isFlop
-          ? 'Raise 2X'
+          ? 'Raise 2x'
           : isRiver
-            ? 'Raise 1X'
-            : 'Bet';
+            ? 'Raise 1x'
+            : 'Raise';
       const betAmount = isPreflopRound
         ? (gameState.anteBet || 0) * selectedPlayMultiplier
         : isFlop
@@ -719,18 +755,24 @@ export class UIController {
         : '';
       this.#setActionButtonContent(
         betBtn,
-        '+',
+        'arrow-up',
         betLabel,
         betAmount > 0 ? `$${betAmount.toLocaleString()}` : null
       );
-      betBtn.style.display = hasDecision ? '' : 'none';
+      betBtn.hidden = !hasDecision;
     }
 
     if (dealBtn) {
-      this.#setActionButtonContent(dealBtn, '◆', 'Deal Hand');
+      this.#setActionButtonContent(dealBtn, 'suit-spade-fill', 'Deal');
     }
 
-    // Update bankroll display
+    document.querySelectorAll('[data-chip]').forEach((chip) => {
+      chip.disabled = gameState.round !== 'ante' || bankrollRemainingForAnte - gameState.anteBet < Number(chip.dataset.chip);
+    });
+    const saloonBtn = document.getElementById('btn-saloon');
+    if (saloonBtn) saloonBtn.disabled = !['ante', 'idle'].includes(gameState.round);
+    document.querySelector('.bet-zone--play')?.classList.toggle('bet-zone--planned', !gameState.playBet);
+
     this.#renderBankrollDisplay(gameState.bankroll || 0);
   }
 
@@ -892,7 +934,7 @@ export class UIController {
 
     const availableForPlay = this.#getAvailableForPlay(gameState);
     if (amount > availableForPlay) {
-      window.alert(`Not enough cash for this Play bet. You need $${amount.toLocaleString()}, but only $${availableForPlay.toLocaleString()} is available.`);
+      this.#setResultStatus(`Not enough cash for this raise. It takes $${amount.toLocaleString()}, you have $${availableForPlay.toLocaleString()} left.`, true);
       return;
     }
 
@@ -925,31 +967,16 @@ export class UIController {
     });
   }
 
-  /**
-   * Show lightweight status copy during the hand and hide the outcome detail stack.
-   */
-  #setResultStatus(message) {
-    const resultDisplayEl = document.getElementById('result-display');
-    const tableStageEl = document.querySelector('.table-stage');
-    const handNameEl = document.getElementById('hand-name');
-    const profitEl = document.getElementById('net-profit');
-    const playerHandSummaryEl = document.getElementById('player-hand-summary');
-    const dealerHandSummaryEl = document.getElementById('dealer-hand-summary');
-
-    if (resultDisplayEl) {
-      resultDisplayEl.classList.add('center-message--status');
-      resultDisplayEl.classList.remove('center-message--outcome');
-    }
-    if (tableStageEl) {
-      tableStageEl.classList.remove('table-stage--showdown');
-    }
-    if (handNameEl) handNameEl.textContent = message;
-    if (profitEl) {
-      profitEl.textContent = '-';
-      profitEl.className = 'net-profit';
-    }
-    if (playerHandSummaryEl) playerHandSummaryEl.textContent = 'Player: -';
-    if (dealerHandSummaryEl) dealerHandSummaryEl.textContent = 'Dealer: -';
+  /** Say what to do next; the payout details of the last hand go away. */
+  #setResultStatus(message, isError = false) {
+    const display = document.getElementById('result-display');
+    display.classList.add('center-message--status');
+    display.classList.remove('center-message--outcome');
+    display.classList.toggle('center-message--error', isError);
+    document.querySelector('.table-stage').classList.remove('table-stage--showdown');
+    document.getElementById('hand-name').textContent = message;
+    for (const id of ['net-profit', 'player-hand-summary', 'dealer-hand-summary']) document.getElementById(id).textContent = '';
+    document.getElementById('net-profit').className = '';
     this.#renderPayoutBreakdown([]);
   }
 
@@ -1008,23 +1035,14 @@ export class UIController {
     state.set({ showDealerUpcard: enabled });
   }
 
-  /**
-   * Persist the table-rules preset and refresh the visible cues.
-   * @param {boolean} enabled - Whether the official preset is enabled.
-   */
+  /** Switch the rules between hands; the opening bets follow. */
   #handleOfficialRulesToggle(enabled) {
-    const gameState = state.get();
-    if (gameState.round !== 'ante' || (gameState.anteBet || 0) > 0 || (gameState.tripsBet || 0) > 0) {
-      this.#syncOfficialRulesToggle();
-      window.alert('Change the rules preset before placing opening bets.');
-      return;
-    }
-
-    const tableRulePreset = enabled ? 'official' : 'legacy';
-    state.set({
-      tableRulePreset,
-      blindBet: enabled ? (gameState.anteBet || 0) : 0,
-    });
+    const before = state.get();
+    state.set({ tableRulePreset: enabled ? 'official' : 'legacy' });
+    if (before.round !== 'ante') return;
+    const ante = Math.min(before.anteBet || 0, this.#getMaxAnte(state.get()));
+    state.set({ anteBet: ante, blindBet: enabled ? ante : 0 });
+    this.#placeAnteBet(ante);
   }
 
   /**
@@ -1056,22 +1074,18 @@ export class UIController {
 
     if (boardBanner) {
       boardBanner.textContent = usesOfficialRules
-        ? 'Official UTH: Blind pays on winning straights or better'
-        : 'Legacy house rules: Ante pushes if dealer has less than a pair';
+        ? 'Blind pays when you win with a straight or better'
+        : 'House rules: no blind bet, the ante comes back if the dealer has less than a pair';
     }
   }
 
-  /**
-   * Render the bankroll as a chip stack with a hoverable exact amount.
-   */
   #renderBankrollDisplay(amount) {
     const bankrollEl = document.getElementById('bankroll-display');
     if (!bankrollEl) return;
 
     const safeAmount = Math.max(0, Number(amount) || 0);
     bankrollEl.dataset.bankrollLabel = `$${safeAmount.toLocaleString()}`;
-    bankrollEl.title = `$${safeAmount.toLocaleString()}`;
-    bankrollEl.innerHTML = this.#createBankrollStackHTML(safeAmount);
+    bankrollEl.textContent = `$${safeAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
   }
 
   /**
@@ -1152,116 +1166,35 @@ export class UIController {
     );
   }
 
-  /**
-   * Status text for the opening round under the current rules preset.
-   * @param {boolean} hasRepeatBet - Whether a carry-forward bet is loaded.
-   * @returns {string}
-   */
   #getOpeningStatusMessage(hasRepeatBet) {
-    if (this.#usesOfficialRules()) {
-      return hasRepeatBet
-        ? 'Last Ante, Blind, and Trips are loaded. Adjust them or deal the opening hand.'
-        : 'Place your Ante and matching Blind, add Trips if you want it, then deal the opening hand.';
-    }
-
-    return hasRepeatBet
-      ? 'Last legacy bet sizes are loaded. Adjust them or deal the opening hand.'
-      : 'Place your ante, add Trips if you want it, then deal the opening hand.';
-  }
-
-  /**
-   * Create a compact visual chip stack for the current bankroll.
-   */
-  #createBankrollStackHTML(amount) {
-    const chipRack = this.#getBankrollDisplayChips(amount).map(({ color, label, active }) => `
-      <span class="bankroll-rack__chip bankroll-rack__chip--${color} ${active ? 'is-active' : ''}">
-        <span>${label}</span>
-      </span>
-    `).join('');
-
-    return `
-      <div class="bankroll-total">$${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-      <div class="bankroll-divider" aria-hidden="true"></div>
-      <div class="bankroll-rack" aria-hidden="true">
-        ${chipRack}
-      </div>
-      <div class="bankroll-stack__base">Drag chips to bet</div>
-    `;
-  }
-
-  /**
-   * Build a decorative chip rack that reflects bankroll strength.
-   */
-  #getBankrollDisplayChips(amount) {
-    const thresholds = [1, 5, 25, 100, 500];
-    const colors = ['black', 'red', 'green', 'black', 'purple'];
-
-    return thresholds.map((value, index) => ({
-      color: colors[index],
-      label: value,
-      active: amount >= value,
-    }));
+    if ((state.get('bankroll') || 0) < 10) return 'You are out of money. Add cash to play on.';
+    return hasRepeatBet ? 'Change your bets or deal.' : 'Place an ante to start.';
   }
 
   // ==========================================================================
   // Modal Methods
   // ==========================================================================
 
-  /**
-   * Show a modal dialog.
-   */
+  /** Show a dialog by name. */
   showModal(type, data = {}) {
-    const modalContainer = this.#getElement('modal-container');
-    if (!modalContainer) return;
-
-    let content = '';
-
-    switch (type) {
-      case 'game-over':
-        content = this.#createGameOverModal(data);
-        break;
-      default:
-        console.warn(`[UIController] Unknown modal type: ${type}`);
-        return;
+    if (type !== 'game-over') {
+      console.warn(`[UIController] Unknown modal type: ${type}`);
+      return;
     }
-
-    const modal = document.createElement('div');
-    modal.className = `modal modal--${type}`;
-    modal.innerHTML = content;
-    modal.id = `modal-${type}`;
-
-    // Add close button handler
-    const closeBtn = modal.querySelector('.modal__close');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', () => this.hideModal());
-    }
-
-    modalContainer.appendChild(modal);
+    this.#openDialog('modal--game-over', this.#createGameOverModal(data));
   }
 
-  /**
-   * Hide the currently displayed modal.
-   */
+  /** Close the open dialog. */
   hideModal() {
-    const modals = document.querySelectorAll('.modal');
-    modals.forEach(modal => modal.remove());
+    document.querySelectorAll('.modal').forEach((modal) => modal.close());
   }
 
-  /**
-   * Create game over modal content.
-   */
   #createGameOverModal(data) {
     return `
-      <div class="modal__content">
-        <button class="modal__close">&times;</button>
-        <h2 class="modal__title">Round Complete</h2>
-        <div class="game-over__result">
-          <span class="game-over__hand">${data.hand || '-'}</span>
-          <span class="game-over__profit ${data.netProfit > 0 ? 'win' : data.netProfit < 0 ? 'loss' : ''}">
-            ${data.netProfit >= 0 ? '+' : '-'}$${Math.abs(data.netProfit).toLocaleString()}
-          </span>
-        </div>
-        <button class="modal__action" id="btn-new-round">New Round</button>
+      <div class="tool-fields">
+        <h2>Round complete</h2>
+        <p>${data.hand || '-'}: ${data.netProfit >= 0 ? '+' : '-'}$${Math.abs(data.netProfit).toLocaleString()}</p>
+        <button type="button" class="primary" data-close>Go on</button>
       </div>
     `;
   }
@@ -1382,8 +1315,8 @@ export class UIController {
 
     const cards = [...this.#latestPlayerCards, ...this.#latestCommunityCards];
     indicator.textContent = cards.length < 2
-      ? 'Current hand: Waiting for deal'
-      : `Current hand: ${this.#getCurrentHandName(cards)}`;
+      ? 'Your hand'
+      : `Your hand: ${this.#getCurrentHandName(cards).toLowerCase()}`;
   }
 
   /** Evaluate complete boards normally and partial boards by their made ranks. */
@@ -1437,127 +1370,58 @@ export class UIController {
     return this.#getCurrentHandSummary(cards).rank >= threshold;
   }
 
-  /** Ask the player to confirm a check or fold that discards a made hand. */
+  /** Ask before a check or fold that gives up a made hand. */
   #showHandWarning(action, onConfirm) {
     const hand = this.#getCurrentHandSummary([...this.#latestPlayerCards, ...this.#latestCommunityCards]);
-    const modalContainer = this.#getElement('modal-container');
-    if (!modalContainer) {
-      return;
-    }
-
-    this.hideModal();
-    const modal = document.createElement('section');
-    modal.className = 'modal hand-warning-modal';
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.innerHTML = `
-      <div class="modal__header">
-        <h2 class="modal__header-title">${action === 'fold' ? 'Fold' : 'Check'} with ${hand.name}?</h2>
-        <button class="modal__header-close" type="button" aria-label="Close">&times;</button>
+    const dialog = this.#openDialog('hand-warning-modal', `
+      <div class="tool-fields">
+        <h2>${action === 'fold' ? 'Fold' : 'Check'} with ${hand.name.toLowerCase()}?</h2>
+        <p>You already hold ${hand.name.toLowerCase()}. ${action === 'fold' ? 'Folding gives up the ante and the blind.' : 'Checking means a smaller raise later.'}</p>
+        <div class="tool-row dialog-foot">
+          <button type="button" data-warning-cancel data-close>Think again</button>
+          <button type="button" class="primary" data-warning-confirm>Yes, ${action}</button>
+        </div>
       </div>
-      <div class="modal__body">
-        Your current made hand is <strong>${hand.name}</strong>. Are you sure you want to ${action}?
-      </div>
-      <div class="modal__footer">
-        <button class="modal__button modal__button--secondary" type="button" data-warning-cancel>Keep Playing</button>
-        <button class="modal__button modal__button--danger" type="button" data-warning-confirm>Yes, ${action}</button>
-      </div>
-    `;
-
-    const close = () => this.hideModal();
-    modal.querySelector('.modal__header-close')?.addEventListener('click', close);
-    modal.querySelector('[data-warning-cancel]')?.addEventListener('click', close);
-    modal.querySelector('[data-warning-confirm]')?.addEventListener('click', () => {
-      close();
+    `);
+    dialog.querySelector('[data-warning-confirm]').addEventListener('click', () => {
+      dialog.close();
       onConfirm();
     });
-    modalContainer.appendChild(modal);
   }
 
   /** Open the hand-protection settings panel. */
   #openSettingsModal() {
     const settings = state.get();
-    const modalContainer = this.#getElement('modal-container');
-    if (!modalContainer) {
-      return;
-    }
-
-    this.hideModal();
-    const optionMarkup = HAND_WARNING_OPTIONS.map(([value, label]) => `
-      <option value="${value}" ${settings.handWarningThreshold === value ? 'selected' : ''}>${label} or better</option>
-    `).join('');
-    const dealerQualificationMarkup = DEALER_QUALIFICATION_OPTIONS.map(([value, label]) => `
-      <option value="${value}" ${settings.dealerQualificationMinimum === value ? 'selected' : ''}>${label}</option>
-    `).join('');
-    const modal = document.createElement('section');
-    modal.className = 'modal settings-modal';
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.innerHTML = `
-      <form id="hand-warning-settings-form">
-        <div class="modal__header">
-          <h2 class="modal__header-title">Table Settings</h2>
-          <button class="modal__header-close" type="button" aria-label="Close">&times;</button>
+    const options = (entries, selected, suffix = '') => entries.map(([value, label]) => `<option value="${value}" ${selected === value ? 'selected' : ''}>${label}${suffix}</option>`).join('');
+    const toggle = (name, label, on) => `<label class="tool-switch"><span>${label}</span><input type="checkbox" name="${name}" ${on ? 'checked' : ''}></label>`;
+    const modal = this.#openDialog('settings-modal', `
+      <form class="tool-fields" id="hand-warning-settings-form">
+        <h2>Settings</h2>
+        <h3>Dealer</h3>
+        ${toggle('dealerQualificationEnabled', 'The dealer needs a minimum hand', settings.dealerQualificationEnabled !== false)}
+        <div class="tool-grid">
+          <label class="tool-field"><span>Minimum hand</span><select name="dealerQualificationMinimum">${options(DEALER_QUALIFICATION_OPTIONS, settings.dealerQualificationMinimum)}</select></label>
+          <label class="tool-field"><span>If the dealer misses it</span><select name="dealerDisqualifiedAnteMode">${options([['PUSH', 'Return bets'], ['PAY_ON_PLAYER_WIN', 'Pay the ante']], settings.dealerDisqualifiedAnteMode === 'PAY_ON_PLAYER_WIN' ? 'PAY_ON_PLAYER_WIN' : 'PUSH')}</select></label>
         </div>
-        <div class="modal__body settings-modal__body">
-          <label class="settings-modal__toggle">
-            <input type="checkbox" name="enabled" ${settings.handWarningEnabled ? 'checked' : ''} />
-            <span>Warn before risky actions</span>
-          </label>
-          <label class="settings-modal__field">
-            <span>Warn when current hand is</span>
-            <select name="threshold">${optionMarkup}</select>
-          </label>
-          <label class="settings-modal__toggle">
-            <input type="checkbox" name="warnOnCheck" ${settings.warnOnCheck ? 'checked' : ''} />
-            <span>Confirm before checking</span>
-          </label>
-          <label class="settings-modal__toggle">
-            <input type="checkbox" name="warnOnFold" ${settings.warnOnFold ? 'checked' : ''} />
-            <span>Confirm before folding</span>
-          </label>
-          <label class="settings-modal__toggle settings-modal__toggle--debug">
-            <input type="checkbox" name="debugRevealDealerCards" ${settings.debugRevealDealerCards ? 'checked' : ''} />
-            <span>Debug: reveal dealer cards</span>
-          </label>
-          <label class="settings-modal__toggle">
-            <input type="checkbox" name="dealerQualificationEnabled" ${settings.dealerQualificationEnabled !== false ? 'checked' : ''} />
-            <span>Require the dealer to qualify and apply the settlement rule below</span>
-          </label>
-          <label class="settings-modal__field">
-            <span>Minimum dealer hand</span>
-            <select name="dealerQualificationMinimum">${dealerQualificationMarkup}</select>
-          </label>
-          <label class="settings-modal__field">
-            <span>When the dealer does not qualify</span>
-            <select name="dealerDisqualifiedAnteMode">
-              <option value="PUSH" ${settings.dealerDisqualifiedAnteMode !== 'PAY_ON_PLAYER_WIN' ? 'selected' : ''}>Push Ante, Blind, and Play</option>
-              <option value="PAY_ON_PLAYER_WIN" ${settings.dealerDisqualifiedAnteMode === 'PAY_ON_PLAYER_WIN' ? 'selected' : ''}>Pay winning Ante; push Blind and Play</option>
-            </select>
-          </label>
-          <p class="settings-modal__hint">The winning-Ante option returns the Ante plus a 1:1 win when your hand beats the dealer. Trips still settles independently.</p>
-          <label class="settings-modal__field">
-            <span>Before-flop Play bet</span>
-            <select name="preflopRaiseMode">
-              <option value="THREE_ONLY" ${settings.preflopRaiseMode === 'THREE_ONLY' ? 'selected' : ''}>3x only</option>
-              <option value="THREE_OR_FOUR" ${settings.preflopRaiseMode !== 'THREE_ONLY' ? 'selected' : ''}>3x or 4x</option>
-            </select>
-          </label>
-          <p class="settings-modal__hint">Choose whether the player may raise 3x only or choose between 3x and 4x before the flop.</p>
-          <p class="settings-modal__hint">Default: pair of fours. Trips always settles from the player's hand, even when the dealer does not qualify.</p>
-          <p class="settings-modal__hint">Warnings use made hands only. Draws do not trigger a confirmation.</p>
-        </div>
-        <div class="modal__footer">
-          <button class="modal__button modal__button--secondary" type="button" data-settings-cancel>Cancel</button>
-          <button class="modal__button modal__button--primary" type="submit">Save Settings</button>
+        <p class="tool-hint">Paying a winning ante means 1 to 1 when you beat the dealer; blind and play still come back. Trips always pays by your own hand.</p>
+        <h3>Raise before the flop</h3>
+        <label class="tool-field"><span>Size</span><select name="preflopRaiseMode">${options([['THREE_ONLY', '3 times the ante'], ['THREE_OR_FOUR', '3 or 4 times the ante']], settings.preflopRaiseMode === 'THREE_ONLY' ? 'THREE_ONLY' : 'THREE_OR_FOUR')}</select></label>
+        <h3>Warnings</h3>
+        ${toggle('enabled', 'Ask before I give up a good hand', settings.handWarningEnabled)}
+        <label class="tool-field"><span>A good hand is</span><select name="threshold">${options(HAND_WARNING_OPTIONS, settings.handWarningThreshold, ' or better')}</select></label>
+        ${toggle('warnOnCheck', 'Ask before checking', settings.warnOnCheck)}
+        ${toggle('warnOnFold', 'Ask before folding', settings.warnOnFold)}
+        <p class="tool-hint">Only finished hands count, not a chance of a straight or flush.</p>
+        <h3>Testing</h3>
+        ${toggle('debugRevealDealerCards', "Show the dealer's cards", settings.debugRevealDealerCards)}
+        <div class="tool-row dialog-foot">
+          <button type="button" data-settings-cancel data-close>Cancel</button>
+          <button type="submit" class="primary">Save settings</button>
         </div>
       </form>
-    `;
+    `);
 
-    const close = () => this.hideModal();
-    modal.querySelector('.modal__header-close')?.addEventListener('click', close);
-    modal.querySelector('[data-settings-cancel]')?.addEventListener('click', close);
-    modal.querySelector('form')?.addEventListener('submit', (event) => {
+    modal.querySelector('form').addEventListener('submit', (event) => {
       event.preventDefault();
       const formData = new FormData(event.currentTarget);
       state.set({
@@ -1574,9 +1438,8 @@ export class UIController {
           ? 3
           : state.get('selectedPlayMultiplier'),
       });
-      close();
+      modal.close();
     });
-    modalContainer.appendChild(modal);
   }
 
   /**
@@ -1590,7 +1453,7 @@ export class UIController {
     const suit = suitSymbol[card.suit] || '';
 
     return `
-      <div class="card ${faceDown ? 'card--face-down' : 'card--face-up'} card--${card.suit} ${dimmed ? 'card--dimmed' : ''}" data-card-id="${card.id}">
+      <div class="card ${this.#isNewCard(card, !faceDown) ? 'card--new' : ''} ${faceDown ? 'card--face-down' : 'card--face-up'} card--${card.suit} ${dimmed ? 'card--dimmed' : ''}" data-card-id="${card.id}">
         <div class="card__front">
           <div class="card__corner">
             <span class="card__rank">${rank}</span>
@@ -1607,19 +1470,8 @@ export class UIController {
     `;
   }
 
-  /**
-   * Render a two-line casino-style action button label.
-   */
-  #setActionButtonContent(button, icon, label, subtitle = null) {
-    if (!button) return;
-
-    button.innerHTML = `
-      <span class="action-btn__icon" aria-hidden="true">${icon}</span>
-      <span class="action-btn__content">
-        <span class="action-btn__label">${label}</span>
-        ${subtitle ? `<span class="action-btn__subtitle">${subtitle}</span>` : ''}
-      </span>
-    `;
+  #setActionButtonContent(button, icon, label, subtitle = '') {
+    button.innerHTML = `<i class="bi bi-${icon}" aria-hidden="true"></i>${label}${subtitle ? `<span class="action-btn__amount">${subtitle}</span>` : ''}`;
   }
 
   /**
@@ -1660,6 +1512,7 @@ export class UIController {
       `;
     }
 
+    this.#shownCards.clear();
     // Reset community card counter for incremental rendering
     this.#_prevCommunityCount = 0;
     this.#playerBestCardIds.clear();

@@ -13,13 +13,13 @@ an emergency, or use it to keep combos going.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Move | ← → or A D | ◀ ▶, or swipe sideways on the board |
-| Rotate | ↑ X W (right), Z Ctrl (left) | ⟳ ⟲, or tap the board |
-| Soft drop | ↓ or S | ▼ (hold) |
+| Move | ← → or A D | Arrow buttons, or swipe sideways on the board |
+| Rotate | ↑ X W (right), Z Ctrl (left) | Rotate buttons, or tap the board |
+| Soft drop | ↓ or S | Down button (hold) |
 | Hard drop | Space | Drop, or swipe down on the board |
 | Hold piece | C or Shift | Hold |
 | Unleash rage | R | Rage |
-| Pause | P or Esc | Sidebar button |
+| Pause | P or Esc | Pause button |
 | Start | Enter | Play button |
 
 The game pauses on its own when the tab is hidden. The best score, sound
@@ -28,7 +28,7 @@ and landing-preview settings are kept in this browser's local storage.
 ## Code layout
 
 - `js/config.js`: tuning values (speed curve, scoring, rage).
-- `js/pieces.js`: piece shapes, colours, rotation, 7-piece bag.
+- `js/pieces.js`: piece shapes, colors, rotation, 7-piece bag.
 - `js/board.js`: the well grid, collisions, line clears, rage burn.
 - `js/game.js`: rules and state, no DOM access; reports events.
 - `js/renderer.js`: canvas drawing and effects.

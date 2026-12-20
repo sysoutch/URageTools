@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <script src="../../shared/dashboard-theme.js"></script>
-  <link rel="stylesheet" href="style.css">
+    <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <title>Audio Recorder | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/audio/audio-recorder/">
 <meta name="description" content="Record microphone or shared system audio, mix audio sources, and save your recording.">
@@ -22,46 +22,61 @@
 <meta name="twitter:image" content="https://urage.net/tools/audio/audio-recorder/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <main class="recorder-shell">
-    <section class="hero-card">
-      <p class="eyebrow">Audio Tool</p>
-      <h1>Audio Recorder</h1>
-      <p class="subtitle">Record microphone input, PC/system audio from a shared screen/tab, or mix both into one exportable file.</p>
-    </section>
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Audio Recorder</h1>
+        <p>Record your microphone, the sound of a tab or screen, or both together.</p>
+      </div>
+    </header>
+    <div class="tool-editor">
+      <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Recorder Controls">
+        <div class="tool-side-scroll">
+          <section class="tool-section" aria-labelledby="inputTitle">
+            <h2 id="inputTitle">Input</h2>
+            <label class="tool-field" for="audio-source-select"><span>Record</span>
+              <select id="audio-source-select">
+                <option value="mic">Microphone</option>
+                <option value="system">Computer or tab sound</option>
+                <option value="mixed">Microphone and computer sound</option>
+              </select>
+            </label>
+            <p class="tool-hint" id="source-hint" hidden>Your browser asks what to share. Pick a tab or screen and turn on "Share audio".</p>
+            <div class="tool-field" id="device-field">
+              <label for="audio-device-select">Microphone</label>
+              <div class="rec-device">
+                <select id="audio-device-select"></select>
+                <button id="refresh-devices-button" class="icon" type="button" aria-label="Look for microphones again" title="Look for microphones again"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+              </div>
+            </div>
+          </section>
+          <section class="tool-section" aria-labelledby="listTitle">
+            <h2 id="listTitle">Recordings</h2>
+            <p class="tool-hint" id="list-empty">Your recordings show up here until you close the tool.</p>
+            <div class="rec-list" id="recording-list"></div>
+          </section>
+        </div>
+      </aside>
 
-    <section class="control-card" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Recorder Controls">
-      <div class="field-grid">
-        <label>
-          <span>Source</span>
-          <select id="audio-source-select">
-            <option value="mic">Microphone</option>
-            <option value="system">PC Sound / Tab Audio</option>
-            <option value="mixed">Mic + PC Sound</option>
-          </select>
-        </label>
-        <label>
-          <span>Microphone</span>
-          <select id="audio-device-select"></select>
-        </label>
-      </div>
-      <div class="button-row">
-        <button id="refresh-devices-button" type="button">Refresh Devices</button>
-        <button id="start-recording-button" type="button">Start Recording</button>
-        <button id="stop-recording-button" class="danger hidden" type="button">Stop</button>
-      </div>
-      <p id="status-output" class="status-line">Ready.</p>
-    </section>
-
-    <section class="output-card">
-      <div>
-        <p class="eyebrow">Current Output</p>
-        <h2 id="recording-title">No recording yet</h2>
-      </div>
-      <audio id="recording-preview" controls></audio>
-      <a id="download-link" class="download-link hidden" download="audio-recording.webm">Download Recording</a>
-    </section>
-  </main>
+      <main class="tool-stage">
+        <div class="rec-stage" id="rec-stage">
+          <canvas id="level-canvas" aria-hidden="true"></canvas>
+          <div class="rec-center">
+            <p class="rec-time" id="recording-time" role="timer">0:00</p>
+            <button id="start-recording-button" class="rec-button" type="button"><i class="bi bi-record-fill" aria-hidden="true"></i>Start recording</button>
+            <button id="stop-recording-button" class="rec-button" type="button" hidden><i class="bi bi-stop-fill" aria-hidden="true"></i>Stop</button>
+            <p id="status-output" class="tool-status" role="status" aria-live="polite">Ready.</p>
+          </div>
+        </div>
+        <section class="rec-result" id="recording-result" aria-label="Current recording" hidden>
+          <h2 id="recording-title">No recording yet</h2>
+          <audio id="recording-preview" controls></audio>
+          <a id="download-link" class="btn primary" download="audio-recording.webm"><i class="bi bi-download" aria-hidden="true"></i>Download</a>
+        </section>
+      </main>
+    </div>
+  </div>
   <script src="script.js"></script>
-  <script src="/tools/shared/dashboard-current-output-autodescribe.js"></script>
+  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

@@ -1,11 +1,10 @@
 import {
+    CAN_REACH_OLLAMA,
     CUSTOM_MODEL_VALUE,
     DEFAULT_AI_MODEL,
     DEFAULT_WORD_MODEL,
     OLLAMA_TAGS_PATH
 } from '../shared.js';
-
-const hasWordleServerProxy = !window.location.pathname.startsWith('/tools/');
 
 export function installGameManagerModelUIMethods(GameManager) {
     class ModelUIMethods {
@@ -32,7 +31,7 @@ export function installGameManagerModelUIMethods(GameManager) {
 
         toggleCustomModelElements(modelSelect, customModelInput) {
             if (!modelSelect || !customModelInput) return;
-            customModelInput.classList.toggle('hidden', modelSelect.value !== CUSTOM_MODEL_VALUE);
+            customModelInput.hidden = modelSelect.value !== CUSTOM_MODEL_VALUE;
         }
 
         getSelectedModel(selectId, inputId, defaultModel) {
@@ -65,7 +64,7 @@ export function installGameManagerModelUIMethods(GameManager) {
 
             const customOption = document.createElement('option');
             customOption.value = CUSTOM_MODEL_VALUE;
-            customOption.textContent = 'Custom...';
+            customOption.textContent = 'Another model';
             selectElement.appendChild(customOption);
 
             if (availableModels.includes(previousModel)) {
@@ -118,14 +117,11 @@ export function installGameManagerModelUIMethods(GameManager) {
 
             for (let index = 0; index < aiCount; index++) {
                 const entry = document.createElement('div');
-                entry.className = 'ai-model-entry';
+                entry.className = 'tool-field';
 
-                const heading = document.createElement('div');
-                heading.className = 'ai-model-entry-heading';
+                const heading = document.createElement('label');
+                heading.htmlFor = `ai-model-${index}`;
                 heading.textContent = `AI ${index + 1}`;
-
-                const controls = document.createElement('div');
-                controls.className = 'ai-model-entry-controls';
 
                 const select = document.createElement('select');
                 select.id = `ai-model-${index}`;
@@ -133,22 +129,20 @@ export function installGameManagerModelUIMethods(GameManager) {
                 const customInput = document.createElement('input');
                 customInput.type = 'text';
                 customInput.id = `custom-ai-model-${index}`;
-                customInput.className = 'hidden';
-                customInput.placeholder = `Enter model for AI ${index + 1}`;
+                customInput.hidden = true;
+                customInput.placeholder = 'Model name';
+                customInput.setAttribute('aria-label', `Model name of AI ${index + 1}`);
 
                 this.configureModelSelect(
                     select,
                     customInput,
-                    modelsToKeep[index] || DEFAULT_AI_MODEL,
+                    modelsToKeep[index] || this.getAvailableModelNames()[0],
                     DEFAULT_AI_MODEL
                 );
 
                 select.onchange = () => this.toggleCustomModelInput(select.id, customInput.id);
 
-                controls.appendChild(select);
-                controls.appendChild(customInput);
-                entry.appendChild(heading);
-                entry.appendChild(controls);
+                entry.append(heading, select, customInput);
                 container.appendChild(entry);
             }
         }
@@ -159,37 +153,36 @@ export function installGameManagerModelUIMethods(GameManager) {
             const previousWordModel = this.getSelectedModel('word-model', 'custom-word-model', DEFAULT_WORD_MODEL);
             const previousAIModels = this.getSelectedAIModels();
 
-            if (!hasWordleServerProxy) {
-                this.availableModelNames = this.getFallbackModelNames();
-                this.configureModelSelect(wordModelSelect, wordCustomInput, previousWordModel, DEFAULT_WORD_MODEL);
-                this.toggleCustomModelInput('word-model', 'custom-word-model');
-                this.renderAIModelControls(previousAIModels);
-                return;
-            }
-
+            this.setOllamaStatus('', 'Looking for Ollama...');
             try {
-                const response = await fetch(OLLAMA_TAGS_PATH);
-                if (!response.ok) {
-                    throw new Error(`Could not fetch models (${response.status})`);
-                }
+                if (!CAN_REACH_OLLAMA) throw new Error('Ollama can only be used in the local app.');
+                const response = await fetch(OLLAMA_TAGS_PATH, { signal: AbortSignal.timeout(4000) });
+                if (!response.ok) throw new Error(`Ollama answered ${response.status}.`);
+                const models = ((await response.json()).models || []).map(model => model?.name).filter(Boolean);
+                if (models.length === 0) throw new Error('Ollama has no models yet.');
 
-                const data = await response.json();
-                const models = (data.models || [])
-                    .map(model => model.name)
-                    .filter(name => typeof name === 'string' && name.length > 0);
-
-                if (models.length === 0) {
-                    return;
-                }
-
+                this.ollamaReady = true;
                 this.availableModelNames = [...new Set(models)];
-                this.configureModelSelect(wordModelSelect, wordCustomInput, previousWordModel, DEFAULT_WORD_MODEL);
+                this.setOllamaStatus('success', `Ollama is ready with ${models.length} ${models.length === 1 ? 'model' : 'models'}.`);
             } catch (error) {
-                console.warn('Could not load Ollama model list from /api/tags. Using defaults.', error);
-            } finally {
-                this.toggleCustomModelInput('word-model', 'custom-word-model');
-                this.renderAIModelControls(previousAIModels);
+                this.ollamaReady = false;
+                const reason = /^Ollama/.test(error.message) ? error.message : 'Ollama is not running.';
+                this.setOllamaStatus('', `${reason} Built-in words and computer players still work.`);
             }
+            const pick = model => this.ollamaReady && !this.availableModelNames.includes(model) && this.getFallbackModelNames().includes(model)
+                ? this.availableModelNames[0]
+                : model;
+            this.configureModelSelect(wordModelSelect, wordCustomInput, pick(previousWordModel), DEFAULT_WORD_MODEL);
+            this.renderAIModelControls(previousAIModels.map(pick));
+            const backend = document.getElementById('ai-backend');
+            if (!this.backendChosen) backend.value = this.ollamaReady ? 'llm' : 'computer';
+            this.updateAIOptionsVisibility();
+        }
+
+        setOllamaStatus(tone, text) {
+            const element = document.getElementById('ollama-status');
+            element.dataset.tone = tone;
+            element.textContent = text;
         }
     }
 

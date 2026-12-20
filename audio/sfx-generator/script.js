@@ -1,11 +1,28 @@
 let waveType = 'square';
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-const canvas = document.getElementById('canvas');
+const $ = id => document.getElementById(id);
+const canvas = $('canvas');
 const canvasCtx = canvas.getContext('2d');
 const waveButtons = document.querySelectorAll('#waveSelectors [data-wave]');
-const analyser = audioCtx.createAnalyser();
-analyser.fftSize = 2048;
-analyser.connect(audioCtx.destination);
+const SLIDERS = {
+    freq: value => `${Math.round(value)} Hz`,
+    slide: value => `${value > 0 ? '+' : ''}${value} Hz`,
+    duration: value => `${value.toFixed(2)} s`,
+    attack: value => `${value.toFixed(2)} s`,
+    decay: value => `${value.toFixed(2)} s`
+};
+
+function setStatus(text, tone) {
+    $('status').textContent = text;
+    if (tone) $('status').dataset.tone = tone; else delete $('status').dataset.tone;
+}
+
+/* Shows the values and redraws the sound after any change. */
+function refresh() {
+    for (const id in SLIDERS) $(id + 'Value').textContent = SLIDERS[id](parseFloat($(id).value));
+    void drawSound();
+}
+for (const id in SLIDERS) $(id).addEventListener('input', refresh);
 
 function setWave(type) {
     waveType = type;
@@ -13,7 +30,9 @@ function setWave(type) {
         const selected = button.dataset.wave === type;
         button.classList.toggle('active', selected);
         button.setAttribute('aria-pressed', String(selected));
+        if (selected) $('waveValue').textContent = button.title;
     });
+    refresh();
 }
 
 function applyPreset(type) {
@@ -50,12 +69,7 @@ function toggleLock(btn) {
     const locked = btn.classList.toggle('locked');
     btn.setAttribute('aria-pressed', String(locked));
     
-    // Only the waveform lock button shows text, others show emojis
-    if (btn.id === 'lock-wave') {
-        btn.innerText = locked ? '🔒 Lock waveform' : '🔓 Lock waveform';
-    } else {
-        btn.innerText = locked ? '🔒' : '🔓';
-    }
+    btn.firstElementChild.className = `bi bi-${locked ? 'lock-fill' : 'unlock'}`;
 }
 
 function randomize() {
@@ -87,110 +101,116 @@ function randomize() {
         const randomWave = waveButtons[Math.floor(Math.random() * waveButtons.length)].dataset.wave;
         setWave(randomWave);
     }
+    refresh();
 
     playSFX();
+}
+
+function readPresets() {
+    try {
+        const presets = JSON.parse(localStorage.getItem('sfxPresets') || '[]');
+        return Array.isArray(presets) ? presets.filter(preset => preset && preset.params) : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function writePresets(presets) {
+    try {
+        localStorage.setItem('sfxPresets', JSON.stringify(presets));
+    } catch (_) {
+        setStatus('The sound could not be saved: the browser storage is full or blocked.', 'error');
+    }
+    updatePresetDisplay();
 }
 
 function savePreset() {
     const { attack, decay, ...params } = getParams();
-    const wave = waveType;
-    
-    // Get preset name from user
-    const name = prompt("Enter a name for this preset:", "My Preset");
-    if (!name) return;
-    
-    // Load existing presets
-    let presets = JSON.parse(localStorage.getItem('sfxPresets') || '[]');
-    
-    // Create preset object
-    const preset = {
-        name: name,
-        params: params,
-        wave: wave,
-        attack: attack,
-        decay: decay,
-        timestamp: new Date().toISOString()
-    };
-    
-    // Add to presets
-    presets.push(preset);
-    
-    // Save back to localStorage
-    localStorage.setItem('sfxPresets', JSON.stringify(presets));
-    
-    // Update the preset display
-    updatePresetDisplay();
+    const presets = readPresets();
+    const name = $('presetName').value.trim() || `Sound ${presets.length + 1}`;
+    presets.push({ name, params, wave: waveType, attack, decay, timestamp: new Date().toISOString() });
+    $('presetName').value = '';
+    $('undoRow').hidden = true;
+    writePresets(presets);
 }
+$('saveForm').addEventListener('submit', event => { event.preventDefault(); savePreset(); });
 
 function loadPresets() {
     updatePresetDisplay();
-    document.getElementById('savedPresetsHeading').focus();
+    $('savedPresetsHeading').focus();
 }
 
 function updatePresetDisplay() {
-    const presets = JSON.parse(localStorage.getItem('sfxPresets') || '[]');
-    const presetsContainer = document.getElementById('presets-container');
-    
-    if (presets.length === 0) {
-        presetsContainer.innerHTML = '<p>No saved presets. Save some presets to see them here!</p>';
+    const presets = readPresets();
+    const list = $('presets-container');
+    if (!presets.length) {
+        const hint = document.createElement('p');
+        hint.className = 'tool-hint';
+        hint.textContent = 'Nothing saved yet. Saved sounds stay in this browser.';
+        list.replaceChildren(hint);
         return;
     }
-    
-    let html = '<div class="presets-list">';
-    presets.forEach((preset, index) => {
-        const date = new Date(preset.timestamp).toLocaleDateString();
-        html += `
-            <div class="preset-item">
-                <button class="btn-load-preset" onclick="loadPresetFromObject(${index})">
-                    ${preset.name}
-                </button>
-                <span class="preset-date">${date}</span>
-                <button class="btn-delete-preset" onclick="deletePreset(${index})">🗑️</button>
-            </div>
-        `;
-    });
-    html += '</div>';
-    
-    presetsContainer.innerHTML = html;
+    list.replaceChildren(...presets.map((preset, index) => {
+        const row = document.createElement('div'), load = document.createElement('button'), remove = document.createElement('button');
+        row.className = 'preset-item';
+        load.type = remove.type = 'button';
+        load.className = 'btn-load-preset';
+        load.textContent = preset.name;
+        load.title = `${preset.name}, saved ${new Date(preset.timestamp).toLocaleDateString()}`;
+        load.onclick = () => loadPresetFromObject(index);
+        remove.className = 'btn-delete-preset icon ghost';
+        remove.title = `Delete ${preset.name}`;
+        remove.setAttribute('aria-label', remove.title);
+        remove.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
+        remove.onclick = () => deletePreset(index);
+        row.append(load, remove);
+        return row;
+    }));
 }
 
 function loadPresetFromObject(index) {
-    const presets = JSON.parse(localStorage.getItem('sfxPresets') || '[]');
-    const preset = presets[index];
-    
-    const f = document.getElementById('freq');
-    const d = document.getElementById('duration');
-    const s = document.getElementById('slide');
-    const a = document.getElementById('attack');
-    const dec = document.getElementById('decay');
-    
-    f.value = preset.params.startFreq;
-    d.value = preset.params.duration;
-    s.value = preset.params.slide;
-    a.value = preset.attack;
-    dec.value = preset.decay;
+    const preset = readPresets()[index];
+    if (!preset) return;
+    $('freq').value = preset.params.startFreq;
+    $('duration').value = preset.params.duration;
+    $('slide').value = preset.params.slide;
+    $('attack').value = preset.attack;
+    $('decay').value = preset.decay;
     setWave(preset.wave);
-    
     playSFX();
-    updatePresetDisplay();
 }
 
+let deleted = null;
 function deletePreset(index) {
-    let presets = JSON.parse(localStorage.getItem('sfxPresets') || '[]');
-    presets.splice(index, 1);
-    localStorage.setItem('sfxPresets', JSON.stringify(presets));
-    updatePresetDisplay();
+    const presets = readPresets();
+    deleted = { index, preset: presets.splice(index, 1)[0] };
+    $('undoRow').firstElementChild.textContent = `Deleted ${deleted.preset.name}.`;
+    $('undoRow').hidden = false;
+    writePresets(presets);
 }
-
-// Initialize preset display when page loads
-window.addEventListener('load', function() {
-    updatePresetDisplay();
+$('undoDelete').addEventListener('click', () => {
+    const presets = readPresets();
+    presets.splice(deleted.index, 0, deleted.preset);
+    $('undoRow').hidden = true;
+    writePresets(presets);
 });
+
+let playing = null, startedAt = 0;
 
 function playSFX() {
     if (audioCtx.state === 'suspended') audioCtx.resume();
-    scheduleSfx(audioCtx, analyser, getParams(), audioCtx.currentTime);
+    if (playing) { playing.onended = null; playing.stop(); }
+    const source = scheduleSfx(audioCtx, audioCtx.destination, getParams(), audioCtx.currentTime);
+    playing = source;
+    startedAt = audioCtx.currentTime;
+    source.onended = () => { if (playing === source) playing = null; };
+    requestAnimationFrame(animate);
 }
+window.addEventListener('keydown', event => {
+    if (event.code !== 'Space' || event.target.matches('button, input')) return;
+    event.preventDefault();
+    playSFX();
+});
 
 async function downloadSFX() {
     const blob = await renderSfxBlob();
@@ -200,6 +220,7 @@ async function downloadSFX() {
     link.download = `sfx-${Date.now()}.wav`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus(`Saved ${link.download}.`, 'success');
 }
 
 function scheduleSfx(context, destination, p, start) {
@@ -222,15 +243,20 @@ function scheduleSfx(context, destination, p, start) {
     gain.connect(destination);
     osc.start(start);
     osc.stop(end);
+    return osc;
 }
 
-async function renderSfxBlob() {
+async function renderSfx() {
     const p = getParams();
     const sampleRate = 44100;
     const frameCount = Math.round(sampleRate * (p.duration + p.attack + p.decay));
     const offlineCtx = new OfflineAudioContext(1, frameCount, sampleRate);
     scheduleSfx(offlineCtx, offlineCtx.destination, p, 0);
-    const buffer = await offlineCtx.startRendering();
+    return offlineCtx.startRendering();
+}
+
+async function renderSfxBlob() {
+    const buffer = await renderSfx();
     return bufferToWave(buffer, buffer.length);
 }
 
@@ -287,32 +313,86 @@ function bufferToWave(abuffer, len) {
     return new Blob([buffer], {type: "audio/wav"});
 }
 
-const dataArray = new Uint8Array(analyser.frequencyBinCount);
+/* ---------- Picture of the sound ---------- */
+let shown = null, request = 0, colors = {};
+
+async function drawSound() {
+    const id = ++request, buffer = await renderSfx();
+    if (id !== request) return; // a newer change is on its way
+    shown = { buffer, params: getParams() };
+    draw();
+}
+
+function animate() {
+    draw();
+    if (playing) requestAnimationFrame(animate);
+}
 
 function draw() {
-    requestAnimationFrame(draw);
-    const bufferLength = dataArray.length;
-    analyser.getByteTimeDomainData(dataArray);
+    const ratio = window.devicePixelRatio || 1, width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!shown || !width || !height) return;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    canvasCtx.scale(ratio, ratio);
+    const { buffer, params } = shown, data = buffer.getChannelData(0), total = buffer.duration;
+    const top = 44, bottom = height - 34, middle = (top + bottom) / 2, amp = (bottom - top) / 2 / .3;
+    const progress = playing ? (audioCtx.currentTime - startedAt) / total : 0;
 
-    canvasCtx.fillStyle = 'rgba(15, 15, 26, 0.2)';
-    canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
-    canvasCtx.lineWidth = 2;
-    canvasCtx.strokeStyle = '#ff8a00';
-    canvasCtx.beginPath();
-
-    const sliceWidth = canvas.width * 1.0 / bufferLength;
-    let x = 0;
-    for (let i = 0; i < bufferLength; i++) {
-        const v = dataArray[i] / 128.0;
-        const y = v * canvas.height / 2;
-        if (i === 0) canvasCtx.moveTo(x, y);
-        else canvasCtx.lineTo(x, y);
-        x += sliceWidth;
+    canvasCtx.font = `12.5px ${getComputedStyle(document.body).fontFamily}`;
+    const step = [.05, .1, .2, .5, 1].find(value => value / total * width > 64) || 1;
+    for (let t = 0; t <= total; t += step) {
+        const x = Math.round(t / total * width);
+        canvasCtx.fillStyle = colors.line;
+        canvasCtx.fillRect(x, top, 1, bottom - top);
+        canvasCtx.fillStyle = colors.muted;
+        if (x < width - 40) canvasCtx.fillText(`${+t.toFixed(2)} s`, x + (x ? 0 : 8), height - 12);
     }
-    canvasCtx.lineTo(canvas.width, canvas.height / 2);
+
+    for (let x = 0; x < width; x++) {
+        let peak = 0;
+        const from = Math.floor(x / width * data.length), to = Math.min(data.length, Math.ceil((x + 1) / width * data.length));
+        for (let i = from; i < to; i++) peak = Math.max(peak, Math.abs(data[i]));
+        const size = Math.max(1, peak * amp);
+        canvasCtx.globalAlpha = x / width < progress ? 1 : .5;
+        canvasCtx.fillStyle = colors.accent;
+        canvasCtx.fillRect(x, middle - size, 1, size * 2);
+    }
+    canvasCtx.globalAlpha = 1;
+
+    const low = params.startFreq, high = Math.max(1, params.startFreq + params.slide);
+    const pitchY = hz => bottom - Math.log2(Math.max(1, hz / 20)) / Math.log2(150) * (bottom - top);
+    const pitchAt = t => low * (high / low) ** Math.min(1, t / params.duration);
+    canvasCtx.strokeStyle = colors.text;
+    canvasCtx.lineWidth = 2.5;
+    canvasCtx.beginPath();
+    for (let x = 0; x <= width; x += 4) canvasCtx.lineTo(x, pitchY(pitchAt(x / width * total)));
     canvasCtx.stroke();
+    canvasCtx.fillStyle = colors.text;
+    const label = (hz, align, x) => {
+        canvasCtx.textAlign = align;
+        canvasCtx.fillText(`${Math.round(hz)} Hz`, x, pitchY(hz) < top + 22 ? pitchY(hz) + 20 : pitchY(hz) - 10);
+    };
+    label(low, 'left', 8);
+    label(high, 'right', width - 8);
+    canvasCtx.textAlign = 'left';
+    if (playing) canvasCtx.fillRect(Math.min(1, progress) * width - 1, top, 2, bottom - top);
 }
-draw();
+
+function readColors() {
+    const probe = document.createElement('i');
+    document.body.append(probe);
+    for (const [name, value] of [['accent', '--ui-tick'], ['text', '--ui-text'], ['muted', '--ui-muted'], ['line', '--ui-line']]) {
+        probe.style.color = `var(${value})`;
+        colors[name] = getComputedStyle(probe).color;
+    }
+    probe.remove();
+    draw();
+}
+new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-dashboard-theme', 'style'] });
+new ResizeObserver(draw).observe(canvas);
+readColors();
+updatePresetDisplay();
+refresh();
 
 window.__urageToolDescribeCurrentAsset = describeCurrentAsset;
 window.__urageToolDescribeCurrentAssets = async () => [await describeCurrentAsset()];

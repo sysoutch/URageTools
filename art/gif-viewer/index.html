@@ -1,13 +1,12 @@
-<!doctype html>
-<html lang="en" data-dashboard-theme="fire">
+<!DOCTYPE html>
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-  <script src="../../shared/dashboard-theme.js"></script>
-  <script src="../../shared/dashboard-tool-bridge.js"></script>
-  <link rel="stylesheet" href="/tools/shared/css/components/upload-card.css">
-  <link rel="stylesheet" href="style.css" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<script src="../../shared/dashboard-tool-bridge.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css">
 <title>Gif Viewer | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/gif-viewer/">
 <meta name="description" content="Open animated GIFs, inspect individual frames, and control playback in your browser.">
@@ -24,90 +23,95 @@
 <meta name="twitter:image" content="https://urage.net/tools/art/gif-viewer/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <section class="gif-player" id="gifPlayer">
-    <header class="gif-player__head">
-      <div>
-        <div class="gif-player__kicker">HTML5 tool</div>
-        <h1 class="gif-player__title">GIF Viewer</h1>
+<div class="tool-app" id="gifPlayer">
+  <header class="tool-head">
+    <div class="tool-title">
+      <h1>GIF Viewer</h1>
+      <p>Step through a GIF frame by frame, cut it, change its speed or direction and save the result.</p>
+    </div>
+  </header>
+  <div class="tool-editor">
+    <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="GIF settings">
+      <div class="tool-side-scroll">
+        <section class="tool-section" id="gif-upload-wrapper">
+          <label class="tool-drop compact" for="gifFile">
+            <input id="gifFile" class="visually-hidden" type="file" accept="image/gif">
+            <i class="bi bi-filetype-gif" aria-hidden="true"></i>
+            <strong>Open a GIF</strong>
+          </label>
+        </section>
+        <section class="tool-section" aria-labelledby="rangeTitle">
+          <div class="tool-panel-head">
+            <h2 id="rangeTitle">Cut</h2>
+            <button class="small ghost" id="clearMarkers" type="button" data-needs-gif>Use all frames</button>
+          </div>
+          <div class="tool-grid">
+            <div class="tool-fields">
+              <label class="tool-field" for="startFrame"><span>First frame</span><input id="startFrame" type="number" min="1" value="1" data-needs-gif></label>
+              <button class="small" id="setStart" type="button" data-needs-gif>Start here</button>
+            </div>
+            <div class="tool-fields">
+              <label class="tool-field" for="endFrame"><span>Last frame</span><input id="endFrame" type="number" min="1" value="1" data-needs-gif></label>
+              <button class="small" id="setEnd" type="button" data-needs-gif>End here</button>
+            </div>
+          </div>
+        </section>
+        <section class="tool-section" aria-labelledby="orderTitle">
+          <h2 id="orderTitle">Frame order</h2>
+          <button id="flipFrames" type="button" data-needs-gif><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Reverse the frames</button>
+          <div class="tool-field">
+            <label for="mirrorPosition">Add a reversed copy</label>
+            <div class="gif-mirror">
+              <select id="mirrorPosition" data-needs-gif>
+                <option value="after" selected>After the frames</option>
+                <option value="before">Before the frames</option>
+              </select>
+              <button id="mirrorFrames" type="button" data-needs-gif>Add</button>
+            </div>
+          </div>
+        </section>
+        <section class="tool-section" aria-label="Keys">
+          <p class="tool-hint"><kbd>Space</kbd> plays, <kbd>←</kbd> <kbd>→</kbd> or the mouse wheel step one frame, <kbd>Home</kbd> <kbd>End</kbd> jump to the cut.</p>
+        </section>
       </div>
-      <div class="gif-player__meta" id="gifMeta">0 frames</div>
-    </header>
-
-    <div class="gif-player__toolbar">
-      <div id="gif-upload-wrapper">
-        <label class="upload-card" for="gifFile">
-          <span class="upload-card-icon arrow-icon">&#8595;</span>
-          <strong>Open a GIF</strong>
-          <span>or drag it here.</span>
-          <input id="gifFile" type="file" accept="image/gif" hidden />
-        </label>
+      <div class="tool-side-foot">
+        <button id="downloadFrames" type="button" data-needs-gif title="Save the chosen frames as PNG files in a ZIP"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>Frames</button>
+        <button class="primary" id="downloadGif" type="button" data-needs-gif><i class="bi bi-download" aria-hidden="true"></i>Download GIF</button>
       </div>
-      <button class="gif-player__button" id="downloadGif" type="button">Download GIF</button>
-      <button class="gif-player__button" id="downloadFrames" type="button">Download Frames ZIP</button>
-    </div>
-
-    <div class="gif-player__stage">
-      <canvas id="gifCanvas"></canvas>
-      <div class="gif-player__empty">Open a GIF to inspect frames.</div>
-    </div>
-
-    <div class="gif-player__playback">
-      <button class="gif-player__button gif-player__button--primary" id="playPause" type="button">Play</button>
-      <button class="gif-player__button" id="restart" type="button">Restart</button>
-      <input class="gif-player__range" id="scrubber" type="range" min="0" max="0" value="0" />
-
-      <select class="gif-player__speed" id="speed" aria-label="Playback speed">
-        <option value="0.25">0.25×</option>
-        <option value="0.5">0.5×</option>
-        <option value="1" selected>1×</option>
-        <option value="1.5">1.5×</option>
-        <option value="2">2×</option>
-        <option value="4">4×</option>
-      </select>
-
-      <button class="gif-player__button" id="flipFrames" type="button">
-        Flip Frames
-      </button>
-
-      <select class="gif-player__speed" id="mirrorPosition" aria-label="Mirror insert position">
-        <option value="after" selected>Mirror After</option>
-        <option value="before">Mirror Before</option>
-      </select>
-
-      <button class="gif-player__button" id="mirrorFrames" type="button">
-        Mirror Frames
-      </button>
-
-      <label class="gif-player__toggle">
-        <input id="pingpong" type="checkbox" />
-        <span>Pingpong</span>
-      </label>
-    </div>
-
-    <div class="gif-player__markers">
-      <label class="gif-player__field">
-        <span>Start</span>
-        <input id="startFrame" type="number" min="0" value="0" />
-      </label>
-      <label class="gif-player__field">
-        <span>End</span>
-        <input id="endFrame" type="number" min="0" value="0" />
-      </label>
-      <button class="gif-player__button" id="setStart" type="button">Set Start Here</button>
-      <button class="gif-player__button" id="setEnd" type="button">Set End Here</button>
-      <button class="gif-player__button" id="clearMarkers" type="button">Full Range</button>
-    </div>
-
-    <div class="gif-player__timeline-card">
-      <div class="gif-player__section-label">Frames</div>
-      <div class="gif-player__timeline-wrap">
-        <div class="gif-player__timeline" id="frameTimeline"></div>
+    </aside>
+    <main class="tool-stage">
+      <div class="tool-stage-bar">
+        <p class="tool-status" id="gifMeta" role="status">Open a GIF to start.</p>
       </div>
-    </div>
-  </section>
-
-  <script src="script.js"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+      <div class="tool-canvas tool-checker gif-canvas">
+        <canvas id="gifCanvas" width="0" height="0" aria-label="Current frame"></canvas>
+      </div>
+      <label class="tool-empty gif-empty" for="gifFile">
+        <i class="bi bi-film" aria-hidden="true"></i>
+        <strong>Drop, paste or choose a GIF</strong>
+        <span>It opens as single frames and stays on your computer.</span>
+      </label>
+      <div class="gif-transport" role="group" aria-label="Playback">
+        <button class="primary icon" id="playPause" type="button" aria-label="Play" title="Play" data-needs-gif><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+        <button class="icon" id="restart" type="button" aria-label="Play from the start" title="Play from the start" data-needs-gif><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
+        <input id="scrubber" type="range" min="0" max="0" value="0" aria-label="Frame" data-needs-gif>
+        <output class="gif-count" id="frameCount">0 / 0</output>
+        <select id="speed" aria-label="Speed" title="Speed, also used for the download">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+        <label class="tool-check" title="Forward, then backward"><input id="pingpong" type="checkbox"> Back and forth</label>
+      </div>
+      <div class="gif-timeline" id="frameTimeline" role="group" aria-label="Frames"></div>
+    </main>
+  </div>
+</div>
+<script src="../../shared/zip-writer.js"></script>
+<script src="script.js"></script>
+<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

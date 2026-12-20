@@ -5,7 +5,8 @@ import {
     clampWordLength,
     createWordMask,
     extractOllamaText,
-    generateWithOllama
+    generateWithOllama,
+    getBuiltinWords
 } from '../shared.js';
 import { ComputerAI, OllamaAI, PlayerBoard } from '../players.js';
 
@@ -52,6 +53,7 @@ export function installGameManagerRoundFlowMethods(GameManager) {
 
             let review = { accepted: false, yesVotes: 0, noVotes: 0, reviewers: [], reviewApplied: false };
             let languageAccepted = false;
+            const token = this.matchToken;
             try {
                 review = await this.reviewCandidateWithModels(candidate, language);
                 languageAccepted = review.accepted ? await this.verifyWordLanguage(candidate, language) : false;
@@ -59,32 +61,20 @@ export function installGameManagerRoundFlowMethods(GameManager) {
                 console.warn(`AI reveal review failed for "${candidate}"`, error);
             }
 
+            if (token !== this.matchToken || player.gameOver) return { handled: false, note: '' };
             const accepted = review.accepted && languageAccepted;
             let penaltyPoints = 0;
             if (accepted) {
                 penaltyPoints = this.applyPenaltyPoints(
                     player,
                     this.getAIRevealPenaltyPoints(),
-                    `-${this.getAIRevealPenaltyPoints()} pts for revealing a valid solution while stuck`
+                    `Looked at the word, minus ${this.getAIRevealPenaltyPoints()} points.`
                 );
             }
 
-            const reviewSummary = review.reviewApplied
-                ? `${review.yesVotes} yes / ${review.noVotes} no`
-                : 'review skipped';
-            const reasonNote = payload.reason ? ` Reason: ${payload.reason}.` : '';
-            const statusMessage = accepted
-                ? `${player.name} revealed the solution (${candidate}) after repeated failed turns.${reasonNote} Valid word confirmed (${reviewSummary}); penalty -${penaltyPoints} pts.`
-                : `${player.name} revealed the solution (${candidate}) after repeated failed turns.${reasonNote} Validation did not confirm a valid ${language} word (${reviewSummary}); no penalty.`;
-
-            player.markSkipped(
-                accepted
-                    ? `Revealed valid solution ${candidate}; penalty -${penaltyPoints} pts.`
-                    : `Revealed ${candidate}; validation did not confirm validity, no penalty.`
-            );
-            player.roundNote = accepted
-                ? `Revealed valid solution; penalty -${penaltyPoints} pts.`
-                : 'Revealed solution, but validity was not confirmed.';
+            const statusMessage = `${player.name} gave up and saw the word.`;
+            player.markSkipped(accepted ? `Looked at the word, minus ${penaltyPoints} points.` : 'Looked at the word.');
+            player.roundNote = player.lastRoundSummary?.text || '';
             player.updateUI();
 
             this.updateRoundStatus(statusMessage);
@@ -152,13 +142,15 @@ export function installGameManagerRoundFlowMethods(GameManager) {
         updateEliminationRoundStatus(prefix = '') {
             const activePlayers = this.getActivePlayers();
             if (activePlayers.length === 0) {
-                this.updateRoundStatus(prefix || 'Elimination round complete.');
+                this.updateRoundStatus(prefix || 'Everyone is out.');
                 return;
             }
             const checkpointNumber = Math.min(this.eliminationCheckpointIndex + 1, this.eliminationCheckpointRequirements.length);
             const requirement = this.eliminationCheckpointRequirements[this.eliminationCheckpointIndex] || this.wordLength;
             const safeCount = activePlayers.filter(player => player.status === 'won').length;
-            const baseText = `Round ${this.roundNumber}: checkpoint ${checkpointNumber}/${this.eliminationCheckpointRequirements.length} needs ${this.describeGreenRequirement(requirement)}. ${safeCount}/${activePlayers.length} safe. ${this.timeLeft}s left.`;
+            const elapsed = this.eliminationRoundTimeLimit - this.timeLeft;
+            const secondsLeft = Math.max(0, (this.eliminationCheckpointTimes[this.eliminationCheckpointIndex] || 0) - elapsed);
+            const baseText = `Checkpoint ${checkpointNumber} of ${this.eliminationCheckpointRequirements.length} in ${secondsLeft} s: ${this.describeGreenRequirement(requirement)}. ${safeCount} of ${activePlayers.length} solved.`;
             this.updateRoundStatus(prefix ? `${prefix} ${baseText}` : baseText);
         }
 
@@ -177,33 +169,33 @@ export function installGameManagerRoundFlowMethods(GameManager) {
                 const greenCount = this.getPlayerLockedGreenCount(player);
                 if (greenCount >= requirement) {
                     if (!player.gameOver) {
-                        player.roundNote = `Checkpoint ${checkpointNumber}/${totalCheckpoints} cleared with ${greenCount}/${this.wordLength} greens.`;
+                        player.roundNote = `Checkpoint ${checkpointNumber} passed with ${greenCount} green.`;
                         player.updateUI();
                     }
                     return;
                 }
-                player.markLost(`Checkpoint ${checkpointNumber}/${totalCheckpoints} failed. Needed ${this.describeGreenRequirement(requirement)}, reached ${greenCount}.`);
+                player.markLost(`Out at checkpoint ${checkpointNumber}: ${greenCount} of ${this.describeGreenRequirement(requirement)}.`);
             });
 
             this.eliminationCheckpointIndex = checkpointIndex + 1;
             const survivors = this.getActivePlayers();
             if (survivors.length === 0) {
                 this.clearEliminationRoundTimer();
-                this.endGame('All players were eliminated. No winner this match.');
+                this.endGame(this.players.length === 1 ? `Out after ${this.players[0].stats.passed} solved` : 'Everyone is out, nobody wins');
                 return;
             }
-            if (survivors.length === 1) {
+            if (survivors.length === 1 && this.players.length > 1) {
                 this.clearEliminationRoundTimer();
-                this.endGame(`${survivors[0].name} survived the checkpoints and wins!`);
+                this.endGame(`${this.verb(survivors[0], 'win', 'wins')}, everyone else is out`);
                 return;
             }
             if (isFinalCheckpoint) {
                 this.clearEliminationRoundTimer();
-                await this.queueNextRound(`${survivors.length} players cleared the final checkpoint.`);
+                await this.queueNextRound('Last checkpoint passed.');
                 return;
             }
 
-            this.updateEliminationRoundStatus(`Checkpoint ${checkpointNumber}/${totalCheckpoints} resolved.`);
+            this.updateEliminationRoundStatus();
         }
 
         getSharedGuessContext(forPlayerId) {
@@ -224,16 +216,17 @@ export function installGameManagerRoundFlowMethods(GameManager) {
             if (this.gameEnded || this.roundTransitioning) return;
             this.roundTransitioning = true;
             this.clearEliminationRoundTimer();
-            this.updateRoundStatus(`${reason} Next round starts soon...`);
+            this.updateRoundStatus(`${reason} Next word in a moment...`);
+            const token = this.matchToken;
             await this.sleep(ROUND_TRANSITION_DELAY_MS);
-            if (this.gameEnded) return;
+            if (this.gameEnded || token !== this.matchToken) return;
             await this.nextRound();
         }
 
         markUnfinishedPlayersAsSkipped() {
             this.getActivePlayers().forEach(player => {
                 if (player.gameOver) return;
-                player.markSkipped('Time expired before this board finished.');
+                player.markSkipped('Time is up.');
             });
         }
 
@@ -251,53 +244,53 @@ export function installGameManagerRoundFlowMethods(GameManager) {
                 const guessCount = detail.guessesUsed || player.guesses.length;
                 const points = this.awardSolvePoints(player, guessCount);
                 const stepLabel = this.describeSteps(guessCount);
-                const language = this.getSelectedLanguage();
-
-                if (this.shouldAutoCloseRoundOnSolve()) {
-                    if (this.mode === 'standard') {
-                        this.markRemainingPlayersSkipped(player.id, `${player.name} solved first and closed the match.`);
-                        const solvedWordReview = await this.reviewSolvedWordForRound(player.solution, language);
-                        const reviewSuffix = solvedWordReview.accepted ? '' : ' Word flagged invalid for future rounds.';
-                        this.endGame(`${player.name} solved it in ${stepLabel} and wins with ${player.stats.points} pts.${reviewSuffix}`);
-                        return;
-                    }
-
-                    if (this.mode === 'timed') {
-                        this.markRemainingPlayersSkipped(player.id, `${player.name} solved first and the round moved on.`);
-                        const solvedWordReview = await this.reviewSolvedWordForRound(player.solution, language);
-                        const reviewSuffix = solvedWordReview.accepted ? '' : ' Word flagged invalid for future rounds.';
-                        if (this.gamesToWin > 0 && player.stats.passed >= this.gamesToWin) {
-                            this.endGame(`${player.name} reached the goal in ${stepLabel} and finished on ${player.stats.points} pts.${reviewSuffix}`);
-                        } else {
-                            this.queueNextRound(`${player.name} solved in ${stepLabel} for +${points} pts.${reviewSuffix}`);
-                        }
-                        return;
-                    }
+                const token = this.matchToken;
+                const closesRound = this.shouldAutoCloseRoundOnSolve();
+                if (closesRound) {
+                    this.markRemainingPlayersSkipped(player.id, `${this.verb(player, 'were', 'was')} first.`);
+                    this.timedRoundActive = false;
                 }
 
-                const solvedWordReview = await this.reviewSolvedWordForRound(player.solution, language);
-                const reviewSuffix = solvedWordReview.accepted ? '' : ' Word flagged invalid for future rounds.';
+                const review = await this.reviewSolvedWordForRound(player.solution, this.getSelectedLanguage());
+                if (this.gameEnded || token !== this.matchToken) return;
+                const reviewNote = review.accepted ? '' : ' The models do not know this word, it will not come again.';
 
-                if (this.mode === 'elimination') {
-                    const activePlayers = this.getActivePlayers();
-                    const safeCount = activePlayers.filter(currentPlayer => currentPlayer.status === 'won').length;
-                    this.updateEliminationRoundStatus(`${player.name} solved in ${stepLabel} for +${points} pts.${reviewSuffix}`);
-                    if (!this.roundTransitioning && safeCount === activePlayers.length) {
-                        this.clearEliminationRoundTimer();
-                        this.queueNextRound(`${activePlayers.length} players solved before the next checkpoint.`);
-                        return;
+                if (closesRound && this.mode === 'standard') {
+                    this.endGame(this.players.length === 1 ? `Solved in ${stepLabel}` : `${this.verb(player, 'win', 'wins')} in ${stepLabel}`);
+                    return;
+                }
+                if (closesRound) {
+                    if (this.gamesToWin > 0 && player.stats.passed >= this.gamesToWin) {
+                        this.endGame(`${player.name} solved ${player.stats.passed} and ${player.name === 'You' ? 'win' : 'wins'}`);
+                    } else {
+                        this.queueNextRound(`${player.name} solved it in ${stepLabel}, ${points} points.${reviewNote}`);
                     }
-                } else if (!this.roundTransitioning) {
-                    const activePlayers = this.getActivePlayers();
-                    const safeCount = activePlayers.filter(currentPlayer => currentPlayer.status === 'won').length;
-                    this.updateRoundStatus(`${player.name} solved in ${stepLabel} for +${points} pts.${reviewSuffix} ${safeCount}/${activePlayers.length} boards are safe.`);
+                    return;
+                }
+
+                if (this.mode === 'elimination' && !this.roundTransitioning && this.getActivePlayers().every(other => other.status === 'won')) {
+                    this.clearEliminationRoundTimer();
+                    this.queueNextRound('Everyone solved it.');
+                    return;
                 }
             }
 
             this.checkGameStatus();
         }
 
+        stopPlayers() {
+            this.matchToken++;
+            clearInterval(this.timerInterval);
+            this.players.forEach(player => {
+                player.roundActionToken++;
+                player.clearPendingMoveTimer();
+                player.gameOver = true;
+                player.kbElement.remove();
+            });
+        }
+
         showSetup() {
+            this.stopPlayers();
             this.gameEnded = false;
             this.roundTransitioning = false;
             this.roundNumber = 0;
@@ -320,12 +313,7 @@ export function installGameManagerRoundFlowMethods(GameManager) {
             this.setTimerVisibility(false);
             this.refreshWordSourceState();
             this.updateAIOptionsVisibility();
-            this.updateSetupWizard();
             document.getElementById('time-left').textContent = '0';
-            document.getElementById('setup-screen').classList.remove('hidden');
-            document.getElementById('players-wrapper').classList.add('hidden');
-            document.getElementById('team-panel').classList.add('hidden');
-            document.getElementById('stats-screen').classList.add('hidden');
             this.setViewState('setup');
             document.body.dataset.peekMode = this.peekMode;
             document.body.dataset.playerCount = '0';
@@ -336,10 +324,24 @@ export function installGameManagerRoundFlowMethods(GameManager) {
         }
 
         async startGame() {
+            this.stopPlayers();
+            this.setSetupMessage('');
             const humanPlayerCount = this.getSelectedHumanPlayerCount();
             const aiPlayerCount = this.getSelectedAIPlayerCount();
             const tactic = document.getElementById('ai-tactic').value;
             const language = this.getSelectedLanguage();
+            const problem = humanPlayerCount + aiPlayerCount <= 0 ? ['basics', 'Add at least one person or AI.']
+                : !language ? ['basics', 'Type the name of the language.']
+                : this.isUploadedWordsEnabled() && !this.getUploadedWordsForLanguage(language, this.getSelectedWordLength(), this.getWordStyleOptions(true)).length
+                    ? ['sources', `Your own list has no ${language} words with ${this.getSelectedWordLength()} letters.`]
+                : aiPlayerCount > 0 && this.getSelectedAIBackend() === 'llm' && this.ollamaReady === false
+                    ? ['ai', 'Ollama is not running. Start it and check again, or let the computer play.'] : null;
+            if (problem) {
+                if (document.body.dataset.view !== 'setup') this.showSetup();
+                this.setSetupWizardStep(problem[0]);
+                this.setSetupMessage(problem[1]);
+                return;
+            }
             this.wordLength = this.getSelectedWordLength();
             this.wordPoolSize = this.getSelectedWordPoolSize();
             this.wordStyleOptions = this.getWordStyleOptions(true);
@@ -355,7 +357,7 @@ export function installGameManagerRoundFlowMethods(GameManager) {
                 : Array.from({ length: aiPlayerCount }, () => 'computer');
             const aiPlayerNames = this.aiBackend === 'llm'
                 ? this.buildAIPlayerNames(selectedAIModels)
-                : Array.from({ length: aiPlayerCount }, (_, index) => `Computer AI ${index + 1}`);
+                : Array.from({ length: aiPlayerCount }, (_, index) => aiPlayerCount === 1 ? 'Computer' : `Computer ${index + 1}`);
             this.aiModel = selectedAIModels[0] || DEFAULT_AI_MODEL;
 
             this.mode = document.getElementById('game-mode').value;
@@ -381,18 +383,13 @@ export function installGameManagerRoundFlowMethods(GameManager) {
             this.updateRoundNumber(0);
             this.updateRoundStatus('Preparing match...');
 
-            if (humanPlayerCount + aiPlayerCount <= 0) {
-                this.updateRoundStatus('Add at least one human or AI player.');
-                return;
-            }
-
-            document.getElementById('setup-screen').classList.add('hidden');
             const wrapper = document.getElementById('players-wrapper');
             wrapper.innerHTML = '';
-            wrapper.classList.remove('hidden');
+            const keyboardContainer = document.getElementById('keyboard-dock');
+            this.players = [];
             this.resetTeamState();
-            document.getElementById('stats-screen').classList.add('hidden');
             this.setViewState('match');
+            document.body.dataset.mode = this.mode;
             document.body.dataset.peekMode = this.peekMode;
             document.body.dataset.playerCount = String(humanPlayerCount + aiPlayerCount);
 
@@ -400,12 +397,14 @@ export function installGameManagerRoundFlowMethods(GameManager) {
             for (let index = 0; index < humanPlayerCount; index++) {
                 this.players.push(new PlayerBoard(
                     index,
-                    `Player ${index + 1}`,
+                    humanPlayerCount === 1 ? 'You' : `Player ${index + 1}`,
                     wrapper,
                     false,
                     this.wordLength,
                     this.wordStyleOptions,
                     {
+                        keyboardContainer,
+                        language,
                         guessValidatorProvider: guess => this.validateSubmittedGuess(guess, language, this.wordLength, this.wordStyleOptions)
                     }
                 ));
@@ -438,6 +437,7 @@ export function installGameManagerRoundFlowMethods(GameManager) {
                             aiPlayerId,
                             selectedAIModels[index] || DEFAULT_AI_MODEL
                         ),
+                        knownWordsProvider: () => this.getAIWordUniverse(language, this.wordLength, this.wordStyleOptions),
                         openingGuessProvider: (lang, wordLength, styleOptions, playerId, model) => this.getAIOpeningGuess(
                             lang,
                             wordLength,
@@ -475,17 +475,12 @@ export function installGameManagerRoundFlowMethods(GameManager) {
                 const firstHuman = this.players.find(player => !player.isAI);
                 this.setFocusedPlayer((firstHuman || this.players[0]).id);
             }
-            if (this.teamModeEnabled) {
-                for (let teamId = 0; teamId < this.teamCount; teamId++) {
-                    this.addTeamChatMessage(teamId, 'System', `${this.getTeamName(teamId)} channel ready. Share short clue hints here.`, 'system');
-                }
-            }
             this.applyPeekModePresentation();
             this.renderTeamPanel();
 
             clearInterval(this.timerInterval);
             if (this.mode === 'timed') {
-                this.timeLeft = parseInt(document.getElementById('time-limit').value, 10);
+                this.timeLeft = Math.max(10, parseInt(document.getElementById('time-limit').value, 10) || 300);
                 this.gamesToWin = Math.max(0, parseInt(document.getElementById('target-games').value, 10) || 0);
                 this.setTimerVisibility(true);
                 this.startTimer();
@@ -500,12 +495,8 @@ export function installGameManagerRoundFlowMethods(GameManager) {
             }
 
             document.getElementById('current-mode').textContent = this.mode === 'timed'
-                ? this.gamesToWin > 0
-                    ? `Timed · first to ${this.gamesToWin}`
-                    : 'Timed · unlimited rounds'
-                : this.mode === 'elimination'
-                    ? `Elimination · ${this.eliminationCheckpointCount} checkpoints`
-                    : 'Standard · first solve wins';
+                ? this.gamesToWin > 0 ? `First to ${this.gamesToWin} words` : 'As many words as you can'
+                : this.mode === 'elimination' ? 'Elimination' : this.players.length > 1 ? 'First to solve wins' : 'One word';
             await this.nextRound();
         }
 
@@ -519,7 +510,7 @@ export function installGameManagerRoundFlowMethods(GameManager) {
                 if (this.timeLeft <= 0) {
                     clearInterval(this.timerInterval);
                     this.markUnfinishedPlayersAsSkipped();
-                    this.endGame("Time's Up!");
+                    this.endGame('Time is up');
                 }
             }, 1000);
         }
@@ -568,10 +559,12 @@ export function installGameManagerRoundFlowMethods(GameManager) {
             this.currentRoundAIKnowledgeSamples = {};
             this.currentRoundAIOpeningGuesses = {};
             this.updateRoundNumber(this.roundNumber);
-            this.updateRoundStatus(`Generating ${this.wordLength}-letter word for round ${this.roundNumber}...`);
+            this.updateRoundStatus('Looking for a word...');
 
+            const token = this.matchToken;
             const language = this.getSelectedLanguage();
             const styleOptions = this.wordStyleOptions;
+            this.roundWordSource = this.roundWordSource === 'builtin' && this.currentMatchCandidatePool.length ? 'builtin' : 'model';
             const targetPoolSize = this.wordPoolSize;
             const storedMemoryWords = this.getRoundMemoryWords(language, this.wordLength, styleOptions);
             const promptMemoryWords = this.getPromptMemoryWords(storedMemoryWords);
@@ -592,7 +585,6 @@ export function installGameManagerRoundFlowMethods(GameManager) {
                     .filter(candidate => !rejectedWordsThisRound.has(candidate));
                 if (reusablePool.length > 0) {
                     this.currentRoundCandidatePool = [...reusablePool];
-                    this.updateRoundStatus(`Round ${this.roundNumber}: reusing the match pool and picking a fresh random word...`);
                     solution = this.pickRandomRoundSolution(reusablePool, language, this.wordLength, styleOptions, rejectedWordsThisRound);
                 }
             }
@@ -602,19 +594,11 @@ export function installGameManagerRoundFlowMethods(GameManager) {
                 if (uploadedWords.length > 0) {
                     this.currentRoundCandidatePool = [...uploadedWords];
                     this.currentMatchCandidatePool = [...uploadedWords];
-                    this.updateRoundStatus(`Round ${this.roundNumber}: picking a random reusable ${this.wordLength}-letter word (${language}).`);
                     solution = this.pickRandomRoundSolution(uploadedWords, language, this.wordLength, styleOptions, rejectedWordsThisRound);
-                    if (solution) {
-                        console.log(`[Round ${this.roundNumber}] Uploaded solution picked (${language}, len ${this.wordLength}): ${solution}`);
-                    } else {
-                        this.updateRoundStatus(`No reusable ${this.wordLength}-letter words passed review for ${language}; using LLM generation.`);
-                    }
-                } else {
-                    this.updateRoundStatus(`No reusable ${this.wordLength}-letter words found for ${language}; using LLM generation.`);
                 }
             }
 
-            while (solution.length !== this.wordLength && attempts < maxAttempts) {
+            while (this.ollamaReady !== false && solution.length !== this.wordLength && attempts < maxAttempts) {
                 attempts++;
                 try {
                     const memoryHint = promptMemoryWords.length
@@ -636,7 +620,6 @@ ${ruleLines.join('\n')}
                     if (memoryHint) promptParts.push(memoryHint);
                     if (rejectionHint) promptParts.push(rejectionHint);
                     const prompt = promptParts.join('\n');
-                    console.log('[Word Generator Prompt]', prompt);
 
                     const data = await generateWithOllama({
                         model: this.wordModel,
@@ -679,7 +662,6 @@ Rules:
 ${ruleLines.join('\n')}
 ${retryRejectionHint}
 - Do not output anything except valid JSON.`;
-                        console.log('[Word Generator Retry Prompt]', retryPrompt);
                         const retryData = await generateWithOllama({
                             model: this.wordModel,
                             prompt: retryPrompt,
@@ -718,32 +700,33 @@ ${retryRejectionHint}
                     if (candidatePool.length > 0) {
                         this.currentRoundCandidatePool = [...candidatePool];
                         this.currentMatchCandidatePool = [...candidatePool];
-                        console.log(`[Round ${this.roundNumber}] Candidate pool (${candidatePool.length})`, candidatePool);
-                        this.updateRoundStatus(`Round ${this.roundNumber}: picking a random word from ${candidatePool.length} candidates...`);
                         solution = this.pickRandomRoundSolution(candidatePool, language, this.wordLength, styleOptions, rejectedWordsThisRound);
                     }
                 } catch (error) {
-                    console.error(`Ollama error generating solution (attempt ${attempts}/${maxAttempts})`, error);
+                    console.warn(`Ollama error generating solution (attempt ${attempts}/${maxAttempts})`, error);
                 }
+                if (token !== this.matchToken || this.gameEnded) return;
             }
 
             if (solution.length !== this.wordLength) {
-                console.warn(`No valid ${this.wordLength}-letter ${language} word received after ${maxAttempts} attempts. Retrying round generation...`);
-                this.roundNumber--;
-                this.updateRoundNumber(this.roundNumber);
-                this.roundTransitioning = false;
-                this.updateRoundStatus(`No valid ${this.wordLength}-letter ${language} word from model. Retrying...`);
-                await this.sleep(1500);
-                if (!this.gameEnded) {
-                    await this.nextRound();
-                }
+                const builtinWords = getBuiltinWords(language, this.wordLength, styleOptions);
+                this.currentRoundCandidatePool = [...builtinWords];
+                this.currentMatchCandidatePool = [...builtinWords];
+                this.roundWordSource = 'builtin';
+                solution = this.pickRandomRoundSolution(builtinWords, language, this.wordLength, styleOptions);
+            }
+
+            if (solution.length !== this.wordLength) {
+                this.showSetup();
+                this.setSetupMessage(this.ollamaReady === false
+                    ? `There are no built-in ${language} words with ${this.wordLength} letters. Start Ollama, load your own list or change the length.`
+                    : `The model found no ${language} word with ${this.wordLength} letters. Try another model, length or word list.`);
                 return;
             }
 
             this.clearRejectedGenerationWords(language, this.wordLength, styleOptions);
             this.markUsedRoundSolution(language, solution, this.wordLength, styleOptions);
             this.rememberModelWord(this.wordModel, language, solution, this.wordLength, styleOptions, 'word');
-            console.log(`[Round ${this.roundNumber}] Final solution (${language}, len ${this.wordLength}): ${solution}`);
 
             this.players.forEach(player => {
                 if (this.mode === 'elimination' && player.status === 'lost') return;
@@ -752,17 +735,18 @@ ${retryRejectionHint}
 
             const activePlayers = this.getActivePlayers();
             if (activePlayers.length === 0) {
-                this.endGame('All players were eliminated. No winner this match.');
+                this.endGame(this.players.length === 1 ? `Out after ${this.players[0].stats.passed} solved` : 'Everyone is out, nobody wins');
                 return;
             }
 
             this.ensureFocusedPlayer();
+            this.updateTypingBar();
             this.roundTransitioning = false;
             this.timedRoundActive = this.mode === 'timed';
             if (this.mode === 'elimination') {
                 this.startEliminationRoundTimer();
             } else {
-                this.updateRoundStatus(`Round ${this.roundNumber}: 0/${activePlayers.length} finished`);
+                this.updateRoundStatus('');
             }
             this.triggerAITurns();
         }
@@ -775,18 +759,28 @@ ${retryRejectionHint}
             });
         }
 
+        verb(player, forYou, forOthers) {
+            return `${player.name} ${player.name === 'You' ? forYou : forOthers}`;
+        }
+
+        describeWinners(winners) {
+            const best = Math.max(...winners.map(player => player.stats.points));
+            const first = winners.filter(player => player.stats.points === best);
+            return first.length === 1 ? `${this.verb(first[0], 'win', 'wins')} with ${best} points` : `Draw between ${first.map(player => player.name).join(' and ')}`;
+        }
+
         checkGameStatus() {
             if (this.gameEnded) return;
 
             const activePlayers = this.getActivePlayers();
             const finishedCount = activePlayers.filter(player => player.gameOver).length;
             this.ensureFocusedPlayer();
+            this.updateTypingBar();
             if (!this.roundTransitioning && activePlayers.length > 0) {
-                const safeCount = activePlayers.filter(player => player.status === 'won').length;
                 if (this.mode === 'elimination') {
                     this.updateEliminationRoundStatus();
                 } else {
-                    this.updateRoundStatus(`Round ${this.roundNumber}: ${finishedCount}/${activePlayers.length} finished`);
+                    this.updateRoundStatus(finishedCount ? `${finishedCount} of ${activePlayers.length} finished` : '');
                 }
             }
 
@@ -794,11 +788,11 @@ ${retryRejectionHint}
                 if (activePlayers.length > 0 && finishedCount === activePlayers.length) {
                     const winners = activePlayers.filter(player => player.status === 'won');
                     if (winners.length === 1) {
-                        this.endGame(`${winners[0].name} wins!`);
+                        this.endGame(this.players.length === 1 ? `Solved in ${this.describeSteps(winners[0].guesses.length)}` : this.verb(winners[0], 'win', 'wins'));
                     } else if (winners.length > 1) {
-                        this.endGame(`Draw: ${winners.map(player => player.name).join(', ')} solved the word.`);
+                        this.endGame(this.describeWinners(winners));
                     } else {
-                        this.endGame('Round complete: no one solved the word.');
+                        this.endGame('Nobody found the word');
                     }
                 }
             } else if (this.mode === 'timed') {
@@ -806,18 +800,18 @@ ${retryRejectionHint}
                     ? this.players.find(player => player.stats.passed >= this.gamesToWin)
                     : null;
                 if (winner) {
-                    this.endGame(`${winner.name} Reached Goal!`);
+                    this.endGame(`${winner.name} solved ${winner.stats.passed} and ${winner.name === 'You' ? 'win' : 'wins'}`);
                 } else if (activePlayers.length > 0 && finishedCount === activePlayers.length) {
-                    this.queueNextRound('Round complete.');
+                    this.queueNextRound('Round over.');
                 }
             } else if (this.mode === 'elimination') {
                 if (activePlayers.length === 0) {
-                    this.endGame('All players were eliminated. No winner this match.');
-                } else if (activePlayers.length === 1) {
-                    this.endGame(`${activePlayers[0].name} is the Winner!`);
+                    this.endGame(this.players.length === 1 ? `Out after ${this.players[0].stats.passed} solved` : 'Everyone is out, nobody wins');
+                } else if (activePlayers.length === 1 && this.players.length > 1) {
+                    this.endGame(`${this.verb(activePlayers[0], 'win', 'wins')}, everyone else is out`);
                 } else if (finishedCount === activePlayers.length) {
                     this.clearEliminationRoundTimer();
-                    this.queueNextRound(`${activePlayers.length} players remain.`);
+                    this.queueNextRound(`${activePlayers.length} ${activePlayers.length === 1 ? 'player is' : 'players are'} still in.`);
                 }
             }
         }

@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css?v=3">
 <title>Game Idea Generator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/plan/game-idea-generator/">
 <meta name="description" content="This tool helps generate creative game ideas and concepts. It&#39;s perfect for game developers, designers, or anyone looking for inspiration for their next project.">
@@ -22,33 +22,65 @@
 <meta name="twitter:image" content="https://urage.net/tools/plan/game-idea-generator/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-    <div class="app-wrapper">
-    <div class="container">
-	<h1>Game Idea Generator</h1>		
-        <div class="game-idea">
-            <div class="idea-type">Adventure Game</div>
-            <div class="idea-text">A time-traveling detective solving mysteries in different historical eras</div>
+    <div class="tool-app ideas">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>Game Idea Generator</h1>
+                <p>Roll an idea, then click a highlighted part to swap only that part.</p>
+            </div>
+        </header>
+        <div class="tool-editor">
+            <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Idea Controls">
+                <div class="tool-side-scroll">
+                    <section class="tool-section" aria-labelledby="limitsTitle">
+                        <h2 id="limitsTitle">Limit the idea</h2>
+                        <div class="tool-grid">
+                            <label class="tool-field" for="pickGenre"><span>Genre</span><select id="pickGenre" data-pick="genre"></select></label>
+                            <label class="tool-field" for="pickTheme"><span>Theme</span><select id="pickTheme" data-pick="theme"></select></label>
+                            <label class="tool-field" for="pickSetting"><span>Setting</span><select id="pickSetting" data-pick="setting"></select></label>
+                            <label class="tool-field" for="pickMechanic"><span>Mechanic</span><select id="pickMechanic" data-pick="mechanic1"></select></label>
+                            <label class="tool-field" for="pickPlatform"><span>Platform</span><select id="pickPlatform" data-pick="platform"></select></label>
+                        </div>
+                    </section>
+                    <section class="tool-section" aria-labelledby="listTitle">
+                        <div class="tool-panel-head">
+                            <h2 id="listTitle">Ideas</h2>
+                            <div class="tool-segments" role="group" aria-label="Which ideas">
+                                <button type="button" data-list="recent" aria-pressed="true">Recent</button>
+                                <button type="button" data-list="saved" aria-pressed="false">Saved</button>
+                            </div>
+                        </div>
+                        <ul class="idea-list" id="ideaList"></ul>
+                        <p class="tool-hint" id="listHint"></p>
+                    </section>
+                </div>
+                <div class="tool-side-foot">
+                    <button class="primary generate-btn" id="generateBtn" type="button"><i class="bi bi-dice-5" aria-hidden="true"></i>Generate new idea</button>
+                </div>
+            </aside>
+
+            <main class="tool-stage">
+                <div class="tool-canvas">
+                    <article class="game-idea">
+                        <p class="idea-type tool-badge"></p>
+                        <p class="idea-text" aria-live="polite"></p>
+                        <div class="idea-details">
+                            <ul></ul>
+                        </div>
+                    </article>
+                </div>
+                <div class="tool-stage-bar">
+                    <p class="tool-status" id="status" role="status">Click a highlighted part to swap it.</p>
+                    <div class="tool-row">
+                        <button id="saveButton" type="button" aria-pressed="false" aria-label="Save"><i class="bi bi-bookmark" aria-hidden="true"></i><span class="wide-only">Save</span></button>
+                        <button id="copyButton" type="button" aria-label="Copy"><i class="bi bi-copy" aria-hidden="true"></i><span class="wide-only">Copy</span></button>
+                    </div>
+                </div>
+            </main>
         </div>
-        <button class="generate-btn" id="generateBtn" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Idea Controls">Generate New Idea</button>
-
-	<div class="idea-details">
-		<h3>Game Concept Details</h3>
-		<ul>
-			<li>Genre: Adventure</li>
-			<li>Setting: Historical time periods</li>
-			<li>Core Mechanics: Puzzle-solving, Investigation</li>
-			<li>Target Platform: PC/Console</li>
-		</ul>
-	</div>
     </div>
-    </div>
-    
-    <footer>
-        <p>Perfect for game jams, brainstorming sessions, or just getting inspired!</p>
-    </footer>
 
-    <script src="script.js"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+    <script src="script.js?v=3"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

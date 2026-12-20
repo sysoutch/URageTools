@@ -1,17 +1,17 @@
 (function() {
   var isoBehaviorOptions = [
-    { value: "surface", label: "Fit To Iso Surface" },
-    { value: "billboard", label: "Stand Upright" },
-    { value: "flat", label: "Flat 2D" },
-    { value: "hidden", label: "Hide In Iso" }
+    { value: "surface", label: "Lie on the tile" },
+    { value: "billboard", label: "Stand upright" },
+    { value: "flat", label: "Flat" },
+    { value: "hidden", label: "Hidden" }
   ];
 
   var placementOptions = [
     { value: "anywhere", label: "Anywhere" },
-    { value: "surface", label: "Surface Only" },
-    { value: "platform", label: "Only On Platforms" },
-    { value: "hole", label: "Only Inside Holes" },
-    { value: "empty", label: "Only On Empty Tiles" }
+    { value: "surface", label: "On top of tiles" },
+    { value: "platform", label: "Only on platforms" },
+    { value: "hole", label: "Only in holes" },
+    { value: "empty", label: "Only on empty tiles" }
   ];
 
   function escapeHtml(value) {
@@ -52,15 +52,19 @@
     var options = placementOptions.map(function(option) {
       return "<option value=\"" + option.value + "\"" + (type.placement === option.value ? " selected" : "") + ">" + option.label + "</option>";
     }).join("");
-    return ""
-      + "<div class=\"field-group\">"
-      + "<div class=\"field-label\"><span>Placement Rule</span><span>" + escapeHtml(readablePlacement(type.placement)) + "</span></div>"
-      + "<small class=\"field-help\">Control whether this sprite appears on platform tops, holes, or free empty space.</small>"
-      + "<div class=\"settings-grid\">"
-      + "<label>Placement<select onchange=\"setSpritePlacementRule('" + escapeHtml(type.id) + "', this.value)\">" + options + "</select></label>"
-      + "</div>"
-      + "<label class=\"toggle-row\"><input type=\"checkbox\"" + (type.placeAboveSupport !== false ? " checked" : "") + " onchange=\"setSpritePlaceAboveSupport('" + escapeHtml(type.id) + "', this.checked)\"> Require visible support below</label>"
-      + "</div>";
+    var id = escapeHtml(type.id);
+    return "<label class=\"tool-field\"><span>Where it goes</span><select onchange=\"setSpritePlacementRule('" + id + "', this.value)\">" + options + "</select></label>"
+      + check(type.placeAboveSupport !== false, "setSpritePlaceAboveSupport('" + id + "', this.checked)", "Needs a tile below it");
+  }
+
+  function check(on, action, label) {
+    return "<label class=\"tool-check\"><input type=\"checkbox\"" + (on ? " checked" : "") + " onchange=\"" + action + "\"> " + label + "</label>";
+  }
+
+  function scaleField(type, label, prop, min, max, action) {
+    var value = Math.round(type[prop] * 100);
+    var id = escapeHtml(type.id) + "-" + prop;
+    return "<label class=\"tool-field\" for=\"" + id + "\"><span>" + label + " <output>" + value + "%</output></span><input id=\"" + id + "\" type=\"range\" min=\"" + min + "\" max=\"" + max + "\" value=\"" + value + "\" oninput=\"this.previousElementSibling.lastElementChild.textContent = this.value + '%'; " + action + "('" + escapeHtml(type.id) + "', this.value)\"></label>";
   }
 
   function buildIsoBehaviorControlsHtml(type) {
@@ -70,34 +74,26 @@
       return "<option value=\"" + option.value + "\"" + (type.isoBehavior === option.value ? " selected" : "") + ">" + option.label + "</option>";
     }).join("");
     var color = normalizeHexColor(type.isoColor, "#8fd36a");
-    var html = ""
-      + "<div class=\"field-group\">"
-      + "<div class=\"field-label\"><span>Isometric Render</span><span>" + escapeHtml(readableIsoBehavior(type.isoBehavior)) + "</span></div>"
-      + "<small class=\"field-help\">Choose how this sprite is drawn in isometric mode. Solid colors can be sampled from the sprite or set manually.</small>"
-      + "<div class=\"settings-grid\">"
-      + "<label>Behavior<select onchange=\"setSpriteIsoBehavior('" + escapeHtml(type.id) + "', this.value)\">" + options + "</select></label>"
-      + "<label>Surface Size<input type=\"range\" min=\"10\" max=\"140\" value=\"" + Math.round(type.isoSurfaceScale * 100) + "\" oninput=\"setSpriteIsoSurfaceScale('" + escapeHtml(type.id) + "', this.value)\"></label>"
-      + "<label>Width Scale<input type=\"range\" min=\"10\" max=\"160\" value=\"" + Math.round(type.isoWidthScale * 100) + "\" oninput=\"setSpriteIsoWidthScale('" + escapeHtml(type.id) + "', this.value)\"></label>"
-      + "<label>Height Scale<input type=\"range\" min=\"10\" max=\"160\" value=\"" + Math.round(type.isoHeightScale * 100) + "\" oninput=\"setSpriteIsoHeightScale('" + escapeHtml(type.id) + "', this.value)\"></label>"
+    var id = escapeHtml(type.id);
+    return "<fieldset class=\"iso-options\"><legend>In isometric maps</legend>"
+      + "<label class=\"tool-field\"><span>Drawn as</span><select onchange=\"setSpriteIsoBehavior('" + id + "', this.value)\">" + options + "</select></label>"
+      + "<div class=\"tool-grid\">"
+      + scaleField(type, "Size on tile", "isoSurfaceScale", 10, 140, "setSpriteIsoSurfaceScale")
+      + scaleField(type, "Width", "isoWidthScale", 10, 160, "setSpriteIsoWidthScale")
+      + scaleField(type, "Height", "isoHeightScale", 10, 160, "setSpriteIsoHeightScale")
+      + (type.role === "item" ? scaleField(type, "Block height", "isoBlockHeightScale", 5, 250, "setSpriteIsoBlockHeightScale") : "")
       + "</div>"
-      + "<label class=\"toggle-row\"><input type=\"checkbox\"" + (type.isoSolidSurface ? " checked" : "") + " onchange=\"setSpriteIsoSolidSurface('" + escapeHtml(type.id) + "', this.checked)\"> Use single-color isometric surface</label>"
-      + "<label class=\"toggle-row\"><input type=\"checkbox\"" + (type.isoUseCustomColor ? " checked" : "") + " onchange=\"setSpriteIsoUseCustomColor('" + escapeHtml(type.id) + "', this.checked)\"> Override sampled color</label>"
-      + "<div class=\"settings-grid\">"
-      + "<label>Iso Color<input type=\"color\" value=\"" + color + "\" onchange=\"setSpriteIsoColor('" + escapeHtml(type.id) + "', this.value)\"></label>"
-      + "</div>";
-    if (type.role === "item") {
-      html += ""
-        + "<label class=\"toggle-row\"><input type=\"checkbox\"" + (type.isoCreateBlock ? " checked" : "") + " onchange=\"setSpriteIsoCreateBlock('" + escapeHtml(type.id) + "', this.checked)\"> Create isometric block underneath</label>"
-        + "<div class=\"settings-grid\">"
-        + "<label>Block Height<input type=\"range\" min=\"5\" max=\"250\" value=\"" + Math.round(type.isoBlockHeightScale * 100) + "\" oninput=\"setSpriteIsoBlockHeightScale('" + escapeHtml(type.id) + "', this.value)\"></label>"
-        + "</div>";
-    }
-    return html + "</div>";
+      + "<div>"
+      + (type.role === "item" ? check(type.isoCreateBlock, "setSpriteIsoCreateBlock('" + id + "', this.checked)", "Put a block under it") : "")
+      + check(type.isoSolidSurface, "setSpriteIsoSolidSurface('" + id + "', this.checked)", "Fill the tile with one color")
+      + "<div class=\"count-row\">" + check(type.isoUseCustomColor, "setSpriteIsoUseCustomColor('" + id + "', this.checked)", "Use my own color")
+      + "<input type=\"color\" value=\"" + color + "\" aria-label=\"Block color\" title=\"Block color\" onchange=\"setSpriteIsoColor('" + id + "', this.value)\"></div>"
+      + "</div></fieldset>";
   }
 
   function readableIsoBehavior(value) {
     for (var i = 0; i < isoBehaviorOptions.length; i++) if (isoBehaviorOptions[i].value === value) return isoBehaviorOptions[i].label;
-    return "Stand Upright";
+    return "Stand upright";
   }
 
   function readablePlacement(value) {
@@ -259,6 +255,7 @@
     buildPlacementControlsHtml: buildPlacementControlsHtml,
     buildIsoBehaviorControlsHtml: buildIsoBehaviorControlsHtml,
     normalizeType: normalizeType,
+    escapeHtml: escapeHtml,
     pickSpriteForCell: pickSpriteForCell,
     readablePlacement: readablePlacement,
     readableIsoBehavior: readableIsoBehavior

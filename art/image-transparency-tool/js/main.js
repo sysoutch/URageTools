@@ -1,7 +1,7 @@
-import { bindDashboardBridge } from "./bridge.js?v=2";
-import { loadDashboardPayload, loadFile } from "./imageLoader.js?v=2";
-import { applyDashboardTheme, exportCanvasToBlob, exportImagePayload, renderProcessedImage, setStatus, updateControls } from "./processing.js?v=2";
-import { createToolState, getDomElements } from "./state.js?v=2";
+import { bindDashboardBridge } from "./bridge.js?v=3";
+import { loadDashboardPayload, loadFile } from "./imageLoader.js?v=3";
+import { exportCanvasToBlob, exportImagePayload, renderProcessedImage, setStatus, updateControls } from "./processing.js?v=3";
+import { createToolState, getDomElements } from "./state.js?v=3";
 
 function registerDashboardApi(elements, state) {
   window.__imageTransparencyToolReady = false;
@@ -29,38 +29,48 @@ function bindUploadEvents(elements, state) {
       elements.upload.value = "";
     }
   });
-  if (!elements.dropZone) {
-    return;
-  }
-  elements.dropZone.addEventListener("dragover", event => {
-    event.preventDefault();
-    elements.dropZone.classList.add("is-dragging");
-  });
-  elements.dropZone.addEventListener("dragleave", () => {
-    elements.dropZone.classList.remove("is-dragging");
-  });
-  elements.dropZone.addEventListener("drop", async event => {
-    event.preventDefault();
-    elements.dropZone.classList.remove("is-dragging");
+  const open = async file => {
+    if (!file) return;
     try {
-      await loadFile(event.dataTransfer?.files?.[0], elements, state);
+      await loadFile(file, elements, state);
     } catch (error) {
       setStatus(elements, error?.message || "Failed to load image.", "error");
     }
+  };
+  const highlight = active => elements.dropZone.classList.toggle("is-dragging", active);
+  document.addEventListener("dragover", event => {
+    event.preventDefault();
+    highlight(true);
   });
+  document.addEventListener("dragleave", event => {
+    if (!event.relatedTarget) highlight(false);
+  });
+  document.addEventListener("drop", event => {
+    event.preventDefault();
+    highlight(false);
+    void open(event.dataTransfer?.files?.[0]);
+  });
+  document.addEventListener("paste", event => void open(event.clipboardData?.files?.[0]));
+}
+
+function bindBackdrop(elements) {
+  const buttons = [...document.querySelectorAll("button[data-backdrop]")];
+  buttons.forEach(button => button.addEventListener("click", () => {
+    elements.canvasWrap.dataset.backdrop = button.dataset.backdrop;
+    buttons.forEach(other => {
+      other.classList.toggle("active", other === button);
+      other.setAttribute("aria-pressed", String(other === button));
+    });
+  }));
 }
 
 function bindControlEvents(elements, state) {
   [elements.opacityRange, elements.alphaThreshold, elements.cleanupMode, elements.replacementColor].forEach(control => {
     control.addEventListener("input", () => {
+      updateControls(elements);
       void renderProcessedImage(elements, state).catch(error => {
         setStatus(elements, error?.message || "Failed to process image.", "error");
       });
-    });
-  });
-  elements.cleanupMode.addEventListener("change", () => {
-    void renderProcessedImage(elements, state).catch(error => {
-      setStatus(elements, error?.message || "Failed to process image.", "error");
     });
   });
 }
@@ -79,7 +89,7 @@ function bindDownload(elements, state) {
       link.href = objectUrl;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      setStatus(elements, `Downloaded ${link.download}`, "ok");
+      setStatus(elements, `Downloaded ${link.download}.`, "ok");
     } catch (error) {
       setStatus(elements, error?.message || "Failed to download image.", "error");
     }
@@ -93,10 +103,10 @@ export function initTransparencyTool() {
   state.processedContext = state.processedCanvas.getContext("2d", { willReadFrequently: true });
   updateControls(elements);
   elements.downloadBtn.disabled = true;
-  setStatus(elements, "Ready. Load an image to begin.", "idle");
-  applyDashboardTheme(document.body.getAttribute("data-dashboard-theme") || "fire");
+  setStatus(elements, "Open an image to start.", "idle");
   bindUploadEvents(elements, state);
   bindControlEvents(elements, state);
+  bindBackdrop(elements);
   bindDownload(elements, state);
   bindDashboardBridge(elements, state);
   registerDashboardApi(elements, state);

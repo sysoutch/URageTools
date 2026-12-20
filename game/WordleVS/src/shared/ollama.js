@@ -16,7 +16,7 @@ export async function generateWithOllama(payload) {
         } catch {
             details = '';
         }
-        throw new Error(`Ollama proxy request failed (${response.status}): ${details || response.statusText}`);
+        throw new Error(`Ollama answered ${response.status}: ${details || response.statusText}`);
     }
 
     return response.json();

@@ -58,9 +58,11 @@ A retro Snake game with multiple AI strategies ranging from simple greedy behavi
 
 ## 🎯 Controls
 
-- Arrow keys → control snake
-- 🤖 AI Mode → toggle AI
-- MODE button → switch AI behavior
+- Arrow keys or WASD: steer
+- Space or P: pause
+- Touch: swipe the board or use the arrow buttons
+- Let the AI play: hand the snake to the AI
+- Strategy: how the AI plays
 
 ---
 

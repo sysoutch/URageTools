@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="style.css?v=workspace">
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css?v=3">
 <title>Kanban | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/plan/kanban/">
 <meta name="description" content="A simple, privacy-focused Kanban board for managing your tasks and projects.">
@@ -22,59 +22,75 @@
 <meta name="twitter:image" content="https://urage.net/tools/plan/kanban/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-
-    <div class="app-wrapper">
-    <nav>
-        <div class="nav-logo">FlowState Pro</div>
-        <div class="nav-section">
-            <div class="nav-label">Workspace</div>
-            <div id="sidebar-list"></div>
-            <button class="add-board-btn" onclick="addBoard()">+ New Board</button>
-        </div>
-    </nav>
-
-    <main>
-        <header>
-            <div class="search-container">
-                <span class="search-icon">🔍</span>
-                <input type="text" class="search-input" id="searchBar" placeholder="Search tasks..." oninput="filterCards()">
+    <div class="tool-app kanban">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>Kanban</h1>
+                <p>Drag cards from column to column. Saved in this browser only.</p>
             </div>
-            <div class="toolbar">
-                <button class="btn btn-primary" onclick="addColumn()">+ Add Column</button>
+            <div class="tool-actions kan-boards">
+                <div class="tool-segments" id="sidebar-list" role="group" aria-label="Boards"></div>
+                <button class="ghost icon" id="edit-board" type="button" title="Rename or delete this board" aria-label="Rename or delete this board"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                <button class="ghost" id="add-board" type="button" aria-label="New board" title="New board"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="kan-wide">New board</span></button>
+            </div>
+            <div class="tool-actions kan-tools">
+                <label class="kan-search" for="searchBar">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" id="searchBar" placeholder="Search cards" aria-label="Search cards">
+                </label>
+                <button id="add-column" type="button" aria-label="Add column" title="Add column"><i class="bi bi-layout-three-columns" aria-hidden="true"></i><span class="wide-only">Add column</span></button>
+                <button class="primary" id="add-card" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add card</button>
             </div>
         </header>
 
-        <div class="board-canvas" id="canvas" ondragover="handleCanvasDragOver(event)"></div>
-    </main>
+        <main class="board-canvas" id="canvas" aria-label="Board"></main>
+        <p class="visually-hidden" id="status" role="status"></p>
     </div>
 
-    <dialog class="task-dialog" id="task-dialog" aria-labelledby="task-dialog-title">
-        <form id="task-form">
-            <h2 id="task-dialog-title" tabindex="-1" autofocus>Task Details</h2>
-            <div class="task-dialog-fields">
-                <label for="m-title">Title</label>
-                <input type="text" id="m-title">
-                <label for="m-priority">Priority</label>
-                <select id="m-priority">
-                    <option value="low">Low</option>
-                    <option value="med">Medium</option>
-                    <option value="high">High</option>
-                </select>
-                <label for="m-tag">Tag</label>
-                <input type="text" id="m-tag">
-                <label for="m-date">Due date</label>
-                <input type="date" id="m-date">
+    <dialog class="tool-dialog" id="task-dialog" aria-labelledby="task-dialog-title">
+        <form id="task-form" class="tool-fields">
+            <h2 id="task-dialog-title">Edit card</h2>
+            <label class="tool-field" for="m-title"><span>Title</span><input type="text" id="m-title" required autocomplete="off"></label>
+            <div class="tool-grid">
+                <label class="tool-field" for="m-column"><span>Column</span><select id="m-column"></select></label>
+                <label class="tool-field" for="m-priority"><span>Priority</span>
+                    <select id="m-priority">
+                        <option value="low">Low</option>
+                        <option value="med">Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </label>
             </div>
-            <div class="task-dialog-actions">
-                <button class="btn task-delete" type="button" onclick="deleteTask()">Delete</button>
-                <button class="btn" type="button" onclick="closeModal()">Cancel</button>
-                <button class="btn btn-primary" type="submit">Save Task</button>
+            <div class="tool-grid">
+                <label class="tool-field" for="m-tag"><span>Tag</span><input type="text" id="m-tag" autocomplete="off"></label>
+                <label class="tool-field" for="m-date"><span>Due date</span><input type="date" id="m-date"></label>
+            </div>
+            <div class="kan-dialog-foot">
+                <button class="danger" id="m-delete" type="button"><i class="bi bi-trash" aria-hidden="true"></i>Delete</button>
+                <button id="m-cancel" type="button">Cancel</button>
+                <button class="primary" type="submit">Save card</button>
             </div>
         </form>
     </dialog>
 
-    <script src="script.js?v=workspace"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
+    <dialog class="tool-dialog" id="name-dialog" aria-labelledby="name-dialog-title">
+        <form id="name-form" class="tool-fields">
+            <h2 id="name-dialog-title"></h2>
+            <label class="tool-field" for="n-name"><span>Name</span><input type="text" id="n-name" required autocomplete="off"></label>
+            <div class="tool-row fill" id="n-move">
+                <button id="n-left" type="button"><i class="bi bi-arrow-left" aria-hidden="true"></i>Move left</button>
+                <button id="n-right" type="button">Move right<i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+            </div>
+            <p class="tool-status" id="n-warning" data-tone="error" role="alert"></p>
+            <div class="kan-dialog-foot">
+                <button class="danger" id="n-delete" type="button"><i class="bi bi-trash" aria-hidden="true"></i><span>Delete</span></button>
+                <button id="n-cancel" type="button">Cancel</button>
+                <button class="primary" type="submit">Save</button>
+            </div>
+        </form>
+    </dialog>
 
+    <script src="script.js?v=3"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

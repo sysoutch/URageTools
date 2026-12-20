@@ -1,28 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<link href="vendor/prismjs-1.30.0/themes/prism-tomorrow.min.css" rel="stylesheet"/>
     <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="../../shared/css/upload-btn.css">
-    <link rel="stylesheet" href="style.css?v=2">
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <title>Html Separator And Combiner | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/html-separator-and-combiner/">
 <meta name="description" content="A tool that allows you to separate HTML elements into individual files and combine them back into a single HTML document.">
@@ -39,25 +22,27 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/html-separator-and-combiner/thumbnail.png">
 </head>
 <body class="html-tool" data-dashboard-theme="fire">
+    <div class="tool-app">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>HTML Separator and Combiner</h1>
+                <p>Split one HTML file into HTML, CSS and JavaScript, or put the three back into one.</p>
+            </div>
+            <div class="tool-segments" role="tablist" aria-label="What to do">
+                <button id="tab-sep" type="button" role="tab" aria-controls="separator" aria-selected="true" onclick="switchTab('separator')">Split into files</button>
+                <button id="tab-comb" type="button" role="tab" aria-controls="combiner" aria-selected="false" onclick="switchTab('combiner')">Combine into one</button>
+            </div>
+        </header>
 
-<div class="app-wrapper">
-<div class="container">
-    <header>
-        <h1>HTML Separator & Combiner</h1>
-        <div class="tabs">
-            <button class="tab-btn active" id="tab-sep" onclick="switchTab('separator')">SEPARATE FILES</button>
-            <button class="tab-btn" id="tab-comb" onclick="switchTab('combiner')">COMBINE INTO ONE</button>
-        </div>
-    </header>
-    
-    <div id="separator" class="mode-section active">
-        <div class="card">
-            <label class="upload-btn" for="fileInput" id="dropArea">
-                <span class="upload-btn-icon">📄</span>
-                <span class="upload-btn-text">Drag & Drop HTML file or click to upload</span>
-                <input type="file" id="fileInput" accept=".html,.htm" hidden>
-            </label>
-            <textarea id="sepInput" placeholder="Paste full HTML here...">
+        <main class="tool-split" id="separator" role="tabpanel" aria-labelledby="tab-sep">
+            <section class="tool-panel">
+                <label class="tool-drop compact" for="fileInput" id="dropArea">
+                    <input type="file" id="fileInput" class="visually-hidden" accept=".html,.htm">
+                    <i class="bi bi-filetype-html" aria-hidden="true"></i>
+                    <strong>Open an HTML file</strong>
+                </label>
+                <label class="code-field" for="sepInput"><span>Or paste the whole page</span>
+                    <textarea class="tool-code" id="sepInput" spellcheck="false" autocapitalize="off" placeholder="&lt;!DOCTYPE html&gt;">
 &lt;!DOCTYPE html&gt;
 &lt;html lang=&quot;en&quot;&gt;
 &lt;head&gt;
@@ -131,47 +116,90 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 &lt;/script&gt;
 &lt;/body&gt;
-&lt;/html&gt;</textarea>
-            <button class="btn btn-action" onclick="runSeparator()">Separate Components</button>
-        </div>
+&lt;/html&gt;</textarea></label>
+                <div class="action-row">
+                    <p class="tool-status" id="sepStatus" role="status" aria-live="polite"></p>
+                    <button class="primary" type="button" onclick="runSeparator()"><i class="bi bi-scissors" aria-hidden="true"></i>Split page</button>
+                </div>
+            </section>
+            <section class="tool-panel" aria-label="Files">
+                <div class="tool-empty" id="sepEmpty">
+                    <i class="bi bi-files" aria-hidden="true"></i>
+                    <strong>Three files come out here</strong>
+                    <span>Press Split page. Styles move to style.css, scripts to script.js, and index.html links to both.</span>
+                </div>
+                <div class="output-grid" id="sepOutput" hidden>
+                    <div class="code-box">
+                        <div class="tool-panel-head">
+                            <h2>index.html</h2>
+                            <div class="tool-row">
+                                <button class="small" type="button" aria-label="Copy index.html" onclick="copy('html', this)" disabled><i class="bi bi-copy" aria-hidden="true"></i><span class="wide-only">Copy</span></button>
+                                <button class="small" type="button" aria-label="Download index.html" onclick="download('html')" disabled><i class="bi bi-download" aria-hidden="true"></i><span class="wide-only">Download</span></button>
+                            </div>
+                        </div>
+                        <pre class="tool-code" tabindex="0"><code class="language-markup" id="outHtml"></code></pre>
+                    </div>
+                    <div class="code-box">
+                        <div class="tool-panel-head">
+                            <h2>style.css</h2>
+                            <div class="tool-row">
+                                <button class="small" type="button" aria-label="Copy style.css" onclick="copy('css', this)" disabled><i class="bi bi-copy" aria-hidden="true"></i><span class="wide-only">Copy</span></button>
+                                <button class="small" type="button" aria-label="Download style.css" onclick="download('css')" disabled><i class="bi bi-download" aria-hidden="true"></i><span class="wide-only">Download</span></button>
+                            </div>
+                        </div>
+                        <pre class="tool-code" tabindex="0"><code class="language-css" id="outCss"></code></pre>
+                    </div>
+                    <div class="code-box">
+                        <div class="tool-panel-head">
+                            <h2>script.js</h2>
+                            <div class="tool-row">
+                                <button class="small" type="button" aria-label="Copy script.js" onclick="copy('js', this)" disabled><i class="bi bi-copy" aria-hidden="true"></i><span class="wide-only">Copy</span></button>
+                                <button class="small" type="button" aria-label="Download script.js" onclick="download('js')" disabled><i class="bi bi-download" aria-hidden="true"></i><span class="wide-only">Download</span></button>
+                            </div>
+                        </div>
+                        <pre class="tool-code" tabindex="0"><code class="language-javascript" id="outJs"></code></pre>
+                    </div>
+                </div>
+            </section>
+        </main>
 
-        <div class="output-grid">
-            <div class="code-box">
-                <div class="code-header"><span>index.html</span><div class="header-btns"><button class="btn btn-copy" onclick="copy('html', this)">Copy</button><button class="btn btn-download" onclick="download('html')">Download</button></div></div>
-                <pre><code class="language-markup" id="outHtml"></code></pre>
-            </div>
-            <div class="code-box">
-                <div class="code-header"><span>style.css</span><div class="header-btns"><button class="btn btn-copy" onclick="copy('css', this)">Copy</button><button class="btn btn-download" onclick="download('css')">Download</button></div></div>
-                <pre><code class="language-css" id="outCss"></code></pre>
-            </div>
-            <div class="code-box">
-                <div class="code-header"><span>script.js</span><div class="header-btns"><button class="btn btn-copy" onclick="copy('js', this)">Copy</button><button class="btn btn-download" onclick="download('js')">Download</button></div></div>
-                <pre><code class="language-javascript" id="outJs"></code></pre>
-            </div>
-        </div>
+        <main class="tool-split" id="combiner" role="tabpanel" aria-labelledby="tab-comb" hidden>
+            <section class="tool-panel">
+                <label class="code-field" for="combHtml"><span>HTML</span>
+                    <textarea class="tool-code" id="combHtml" spellcheck="false" autocapitalize="off" placeholder="Paste index.html. Leave empty for a blank page."></textarea></label>
+                <label class="code-field" for="combCss"><span>CSS</span>
+                    <textarea class="tool-code" id="combCss" spellcheck="false" autocapitalize="off" placeholder="Paste style.css"></textarea></label>
+                <label class="code-field" for="combJs"><span>JavaScript</span>
+                    <textarea class="tool-code" id="combJs" spellcheck="false" autocapitalize="off" placeholder="Paste script.js"></textarea></label>
+                <div class="action-row">
+                    <p class="tool-status" id="combStatus" role="status" aria-live="polite"></p>
+                    <button class="primary" type="button" onclick="runCombiner()"><i class="bi bi-union" aria-hidden="true"></i>Combine</button>
+                </div>
+            </section>
+            <section class="tool-panel" aria-label="Combined file">
+                <div class="tool-empty" id="combEmpty">
+                    <i class="bi bi-file-earmark-code" aria-hidden="true"></i>
+                    <strong>One file comes out here</strong>
+                    <span>Paste your code and press Combine. Links to style.css and script.js are replaced by the code itself.</span>
+                </div>
+                <div class="output-grid" id="combOutput" hidden>
+                    <div class="code-box">
+                        <div class="tool-panel-head">
+                            <h2>project-single.html</h2>
+                            <div class="tool-row">
+                                <button class="small" type="button" aria-label="Copy project-single.html" onclick="copy('combined', this)" disabled><i class="bi bi-copy" aria-hidden="true"></i><span class="wide-only">Copy</span></button>
+                                <button class="small" type="button" aria-label="Download project-single.html" onclick="download('combined')" disabled><i class="bi bi-download" aria-hidden="true"></i><span class="wide-only">Download</span></button>
+                            </div>
+                        </div>
+                        <pre class="tool-code" tabindex="0"><code class="language-markup" id="outCombined"></code></pre>
+                    </div>
+                </div>
+            </section>
+        </main>
     </div>
 
-    <div id="combiner" class="mode-section">
-        <div class="card">
-            <div class="combiner-grid">
-                <textarea id="combHtml" placeholder="Paste HTML structure..."></textarea>
-                <textarea id="combCss" placeholder="Paste CSS..."></textarea>
-                <textarea id="combJs" placeholder="Paste Javascript..."></textarea>
-            </div>
-            <button class="btn btn-action" onclick="runCombiner()">Merge into Single File</button>
-        </div>
-        <div class="code-box" style="max-width: 1100px; margin: auto;">
-            <div class="code-header"><span>Project-Single.html</span><div class="header-btns"><button class="btn btn-copy" onclick="copy('combined', this)">Copy</button><button class="btn btn-download" onclick="download('combined')">Download</button></div></div>
-            <pre><code class="language-markup" id="outCombined"></code></pre>
-        </div>
-    </div>
-</div>
-
-<script src="vendor/prismjs-1.30.0/prism.js"></script>
-
-</div>
-<script src="script.js?v=2"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+    <script src="vendor/prismjs-1.30.0/prism.js"></script>
+    <script src="script.js?v=3"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

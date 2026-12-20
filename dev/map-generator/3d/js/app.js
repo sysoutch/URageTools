@@ -1,9 +1,9 @@
 import { generateMap } from "./generator.js";
-import { getModelAssets, importModelFiles } from "./model-assets.js";
-import { exportRendererPng, getSceneStats, renderMap, setupScrollZoom } from "./renderer.js";
-import { state, syncStateFromControls } from "./state.js";
+import { getModelAssets, importModelFiles, removeModelAsset } from "./model-assets.js";
+import { exportRendererPng, getSceneStats, renderMap, resizeView, setupScrollZoom } from "./renderer.js";
+import { readNumber, state, syncStateFromControls } from "./state.js";
 import { registerToolTheme } from "./theme.js";
-import { setCanvasReference, exportZip as doExportZip, buildZipBlob } from "./export-zip.js";
+import { setCanvasReference, exportZip as doExportZip, buildZipBlob, buildMapJsonPayload } from "./export-zip.js";
 
 const canvas = document.getElementById("mapCanvas");
 const statsNode = document.getElementById("mapStats");
@@ -20,6 +20,7 @@ function getControl(id) {
 function updateButtons(selector, valueAttr, value) {
   document.querySelectorAll(selector).forEach(button => {
     button.classList.toggle("active", button.getAttribute(valueAttr) === value);
+    button.setAttribute("aria-pressed", String(button.getAttribute(valueAttr) === value));
   });
 }
 
@@ -27,17 +28,38 @@ function updateUiText() {
   const modeLabel = state.mode === "sidescroller" ? "Side Scroller" : state.mode === "isometric" ? "Isometric" : "Topdown";
   const projectionLabel = state.projection === "perspective" ? "Perspective" : "Orthographic";
   titleNode.textContent = `${modeLabel} ${projectionLabel} Blockout`;
-  const tiles = state.map.flat().filter(tile => tile && tile.kind !== "empty").length;
+  const blocks = state.map.flat().filter(tile => tile && (tile.kind === "block" || tile.kind === "path")).length;
   const sprites = (state.spriteLayers || []).length;
-  statsNode.textContent = `${tiles} solid tiles${sprites ? ` · ${sprites} sprites` : ""}`;
+  const rows = state.map.length;
+  const stats = [[`${Math.max(0, ...state.map.map(row => row.length))} × ${rows}`, "tiles"], [blocks, "blocks"]];
+  if (sprites) stats.push([sprites, "sprites"]);
+  statsNode.replaceChildren(...stats.map(([value, label]) => {
+    const node = document.createElement("span");
+    node.append(Object.assign(document.createElement("strong"), { textContent: value }), ` ${label}`);
+    return node;
+  }));
+  const side = state.mode === "sidescroller";
+  setLabel("depthInput", side ? "Tiles up" : "Tiles down");
+  setLabel("heightInput", side ? "Hills" : "Block height");
+  setLabel("pathWidthInput", side ? "Platform width" : "Path width");
+  getControl("gapInput").closest(".tool-field").hidden = !side;
+  getControl("angleFields").hidden = state.mode !== "isometric";
+  ["mirrorRepeatXInput", "mirrorRepeatYInput"].forEach((id, index) => {
+    getControl(id).disabled = !(state.mirrorPattern === "xy" || state.mirrorPattern === "xy"[index]);
+  });
+  getControl("propDensityInput").disabled = !getModelAssets().some(asset => asset.role === "prop");
+  getControl("sharedMapNote").hidden = !state.shared;
+  document.querySelectorAll("output[data-for]").forEach(node => {
+    node.textContent = getControl(node.dataset.for).value + node.dataset.suffix;
+  });
+}
+
+function setLabel(id, text) {
+  getControl(`${id}Label`).textContent = text;
 }
 
 function updateAssetList() {
   const assets = getModelAssets();
-  if (!assets.length) {
-    assetListNode.textContent = "No imported models.";
-    return;
-  }
   assetListNode.innerHTML = "";
   assets.forEach(asset => {
     const row = document.createElement("div");
@@ -45,9 +67,21 @@ function updateAssetList() {
     const name = document.createElement("strong");
     name.textContent = asset.name;
     const role = document.createElement("span");
-    role.className = "asset-pill";
-    role.textContent = asset.role === "tile" ? "blocks" : "objects";
-    row.append(name, role);
+    role.className = "tool-badge";
+    role.textContent = asset.role === "tile" ? "Blocks" : "Objects";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "ghost small icon";
+    remove.title = `Remove ${asset.name}`;
+    remove.setAttribute("aria-label", remove.title);
+    remove.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
+    remove.addEventListener("click", () => {
+      removeModelAsset(asset.id);
+      updateAssetList();
+      refreshView();
+    });
+    name.title = asset.name;
+    row.append(name, role, remove);
     assetListNode.appendChild(row);
   });
 }
@@ -84,18 +118,32 @@ function refresh(options = {}) {
   }
   lastControlSignature = controlSignature();
   state.map = generateMap(state);
+  state.shared = false;
+  state.spriteLayers = [];
   renderMap(canvas, state);
   updateUiText();
 }
 
-function queueRefresh() {
+// Camera, color and model changes keep the map, which may have come from the 2D view.
+function refreshView() {
+  const { width, depth } = state;
+  syncStateFromControls();
+  if (state.shared) Object.assign(state, { width, depth });
+  lastControlSignature = controlSignature();
+  renderMap(canvas, state);
+  updateUiText();
+}
+
+const VIEW_CONTROLS = ["zoomInput", "yawInput", "pitchInput", "propDensityInput"];
+
+function queueRefresh(update = refresh) {
   if (refreshQueued) return;
   refreshQueued = true;
   requestAnimationFrame(() => {
     refreshQueued = false;
     const signature = controlSignature();
     if (signature !== lastControlSignature) {
-      refresh();
+      update();
     }
   });
 }
@@ -120,16 +168,6 @@ function exportJson() {
 
 function buildMapFileName(extension) {
   return `3d-game-map-${state.mode === "topdown-flat" ? "topdown" : state.mode}-${state.seed}${extension}`;
-}
-
-function buildMapJsonPayload() {
-  return {
-    tool: "map-generator",
-    version: 2,
-    mode: "3d",
-    settings: { ...state, map: undefined },
-    map: state.map
-  };
 }
 
 // Register canvas reference for export-zip module
@@ -200,29 +238,30 @@ function bindControls() {
     if (button.matches("[data-mode]")) {
       state.mode = button.getAttribute("data-mode") || "topdown-flat";
       updateButtons("[data-mode]", "data-mode", state.mode);
-      refresh();
+      if (state.shared) refreshView();
+      else refresh();
       return;
     }
     if (button.matches("[data-projection]")) {
       state.projection = button.getAttribute("data-projection") || "orthographic";
       updateButtons("[data-projection]", "data-projection", state.projection);
-      refresh();
+      refreshView();
       return;
     }
     if (button.matches("[data-palette]")) {
       state.palette = button.getAttribute("data-palette") || "ruins";
       updateButtons("[data-palette]", "data-palette", state.palette);
-      refresh();
+      refreshView();
       return;
     }
     if (button.id === "generateButton") {
-      state.spriteLayers = [];
       refresh();
+      publishMap();
       return;
     }
     if (button.id === "randomizeSeedButton") {
-      state.spriteLayers = [];
       refresh({ forceNewSeed: true });
+      publishMap();
       return;
     }
     if (button.id === "exportPngButton") {
@@ -240,7 +279,7 @@ function bindControls() {
   });
 
   document.addEventListener("input", event => {
-    if (event.target.matches("input, select")) queueRefresh();
+    if (event.target.matches("input[type='range']")) queueRefresh(VIEW_CONTROLS.includes(event.target.id) ? refreshView : refresh);
   });
   document.addEventListener("change", event => {
     if (!event.target.matches("input, select")) return;
@@ -251,6 +290,12 @@ function bindControls() {
       updateUiText();
       return;
     }
+    if (VIEW_CONTROLS.includes(event.target.id) || event.target.id === "modelRoleInput" || event.target.id === "modelScaleInput") {
+      refreshView();
+      return;
+    }
+    if (event.target.type === "number") event.target.value = readNumber(event.target.id, event.target.defaultValue);
+    if (event.target.type === "range" && controlSignature() === lastControlSignature) return;
     refresh();
   });
 
@@ -272,14 +317,14 @@ function bindControls() {
       }
     }
     if (failed.length) {
-      status.textContent = "Could not import " + failed.join(", ") + ". Try a self-contained model file.";
+      status.textContent = "Could not import " + failed.join(", ") + ". Use an OBJ, GLB or FBX file that has everything inside.";
       status.hidden = false;
     }
     updateAssetList();
-    refresh();
+    refreshView();
   });
 
-  window.addEventListener("resize", () => renderMap(canvas, state));
+  new ResizeObserver(() => resizeView(canvas)).observe(canvas);
 }
 
 setupScrollZoom(canvas);
@@ -307,7 +352,7 @@ if (typeof window.registerDashboardToolBridge === "function") {
 }
 
 function sharedSnapshot() {
-  return { version: 1, mode: state.mode, seed: String(state.seed), map: state.map.map(row => row.map(tile => tile && tile.kind === "block" ? "platform" : "hole")), items: [], players: [], sprites: [] };
+  return { version: 1, mode: state.mode, seed: String(state.seed), map: state.map.map(row => row.map(tile => tile && (tile.kind === "block" || state.mode === "sidescroller" && tile.kind === "path") ? "platform" : "hole")), items: [], players: [], sprites: [] };
 }
 
 function resolveSpriteSrc(sprite) {
@@ -316,7 +361,11 @@ function resolveSpriteSrc(sprite) {
 
 function applySharedMap(snapshot) {
   if (!snapshot || !Array.isArray(snapshot.map)) return;
+  // The 2D side view counts its rows from the ground up.
+  const flip = snapshot.mode === "sidescroller";
   const rows = snapshot.map.filter(Array.isArray);
+  if (flip) rows.reverse();
+  const rowOf = z => flip ? rows.length - 1 - z : z;
   const width = Math.max(1, ...rows.map(row => row.length));
   const spritesById = new Map((snapshot.sprites || []).filter(sprite => sprite && sprite.id).map(sprite => [sprite.id, sprite]));
   state.mode = snapshot.mode === "sidescroller" ? "sidescroller" : snapshot.mode === "isometric" ? "isometric" : "topdown-flat";
@@ -325,13 +374,14 @@ function applySharedMap(snapshot) {
   state.depth = Math.max(1, rows.length);
   state.map = rows.map((row, z) => Array.from({ length: width }, (_, x) => ({ x, z, y: 0, height: row[x] === "platform" ? 1 : 0.04, kind: row[x] === "platform" ? "block" : "ground" })));
   // Sprites + players from the shared map, drawn as upright game-space billboards.
+  state.shared = true;
   state.spriteLayers = [];
-  (snapshot.items || []).forEach((row, z) => (row || []).forEach((itemId, x) => { const src = resolveSpriteSrc(spritesById.get(itemId)); if (src) state.spriteLayers.push({ x, z, src }); }));
+  (snapshot.items || []).forEach((row, z) => (row || []).forEach((itemId, x) => { const src = resolveSpriteSrc(spritesById.get(itemId)); if (src) state.spriteLayers.push({ x, z: rowOf(z), src, sprite: itemId }); }));
   const playerSprites = Array.isArray(snapshot.playerSprites) ? snapshot.playerSprites : [];
   (snapshot.players || []).forEach(player => {
     const sprite = playerSprites.length ? playerSprites[(player.variantIndex || 0) % playerSprites.length] : null;
     const src = resolveSpriteSrc(sprite) || resolveSpriteSrc({ src: snapshot.playerSprite });
-    if (src) state.spriteLayers.push({ x: player.col, z: player.row, src, player: true });
+    if (src) state.spriteLayers.push({ x: player.col, z: rowOf(player.row), src, sprite: `player-${(player.variantIndex || 0) + 1}`, player: true });
   });
   ["seedInput", "widthInput", "depthInput"].forEach((id, index) => { const control = getControl(id); if (control) control.value = String([state.seed, state.width, state.depth][index]); });
   updateButtons("[data-mode]", "data-mode", state.mode);
@@ -342,15 +392,21 @@ function applySharedMap(snapshot) {
 
 window.__urageGetSharedMap = sharedSnapshot;
 window.__urageApplySharedMap = applySharedMap;
-window.__urageMapGeneratorBecameVisible = () => renderMap(canvas, state);
+let seenOnce = false;
+window.__urageMapGeneratorBecameVisible = () => {
+  if (seenOnce) resizeView(canvas);
+  else renderMap(canvas, state);
+  seenOnce = true;
+};
 
-const existingGenerateButton = getControl("generateButton");
-existingGenerateButton?.addEventListener("click", () => {
-  requestAnimationFrame(() => window.parent.postMessage({ type: "urage-map-generator-snapshot", source: "3d", snapshot: sharedSnapshot() }, "*"));
+function publishMap() {
+  window.parent.postMessage({ type: "urage-map-generator-snapshot", source: "3d", snapshot: sharedSnapshot() }, "*");
+}
+
+getControl("resetViewButton")?.addEventListener("click", () => {
+  VIEW_CONTROLS.slice(0, 3).forEach(id => { getControl(id).value = getControl(id).defaultValue; });
+  refreshView();
 });
-
-// Reset the orbit camera back to the configured yaw/pitch/zoom by re-rendering.
-getControl("resetViewButton")?.addEventListener("click", () => renderMap(canvas, state));
 
 // Debug/verification accessor (used by automated checks). Reports what the live scene
 // actually contains when available, falling back to pending state before first render.

@@ -3,8 +3,8 @@ export function installGameManagerScoringMethods(GameManager, constants = {}) {
 
     class ScoringMethods {
         describeSteps(steps) {
-            if (!steps || steps <= 0) return '0 steps';
-            return `${steps} ${steps === 1 ? 'step' : 'steps'}`;
+            if (!steps || steps <= 0) return '0 guesses';
+            return `${steps} ${steps === 1 ? 'guess' : 'guesses'}`;
         }
 
         calculateSolvePoints(guessCount, isFirstSolver = false) {
@@ -25,9 +25,7 @@ export function installGameManagerScoringMethods(GameManager, constants = {}) {
             this.roundScoredPlayerIds.add(player.id);
             player.awardSolvePoints(
                 points,
-                isFirstSolver
-                    ? `+${points} pts including first-solve bonus`
-                    : `+${points} pts for solving this round`
+                `${points} points${isFirstSolver && this.players.length > 1 ? `, ${FIRST_SOLVE_BONUS} of them for being first` : ''}.`
             );
             return points;
         }
@@ -43,11 +41,11 @@ export function installGameManagerScoringMethods(GameManager, constants = {}) {
             if (penalty <= 0) return 0;
 
             if (typeof player.applyPointDelta === 'function') {
-                player.applyPointDelta(-penalty, note || `-${penalty} pts penalty`);
+                player.applyPointDelta(-penalty, note || `Minus ${penalty} points.`);
             } else {
                 player.stats.points = (player.stats.points || 0) - penalty;
                 if (player.lastRoundSummary) {
-                    player.lastRoundSummary.text = note || `-${penalty} pts penalty`;
+                    player.lastRoundSummary.text = note || `Minus ${penalty} points.`;
                 }
                 if (typeof player.updateUI === 'function') {
                     player.updateUI();
@@ -67,29 +65,25 @@ export function installGameManagerScoringMethods(GameManager, constants = {}) {
 
         renderStatsGuessRows(player) {
             if (!Array.isArray(player?.guesses) || player.guesses.length === 0) {
-                return '<div class="stats-empty-guesses">No guesses recorded in the final round.</div>';
+                return '<p class="tool-hint">No guesses.</p>';
             }
 
             return player.guesses.map(guess => {
                 const letters = String(guess.word || '').split('');
                 const result = Array.isArray(guess.result) ? guess.result : [];
                 const tiles = letters.map((letter, index) =>
-                    `<span class="stats-tile" data-state="${this.escapeHTML(result[index] || 'empty')}">${this.escapeHTML(letter)}</span>`
+                    `<span class="tile" data-state="${this.escapeHTML(result[index] || 'empty')}">${this.escapeHTML(letter)}</span>`
                 ).join('');
                 return `<div class="stats-guess-row">${tiles}</div>`;
             }).join('');
         }
 
         renderPlayerRoundRecap(player) {
-            return `<article class="stats-recap-card">
-            <div class="stats-recap-header">
-                <div>
-                    <h4>${this.escapeHTML(player.name)}</h4>
-                    <p>${this.escapeHTML(player.lastRoundSummary?.title || player.roundNote || 'Round recap')}</p>
-                </div>
-                <span class="stats-recap-status" data-status="${this.escapeHTML(player.status)}">${this.escapeHTML(player.status)}</span>
-            </div>
+            const label = player.status === 'won' ? this.describeSteps(player.guesses.length) : player.status === 'lost' ? 'Missed' : 'Not finished';
+            return `<article class="stats-recap">
+            <header><strong title="${this.escapeHTML(player.name)}">${this.escapeHTML(player.name)}</strong><span class="tool-badge">${label}</span></header>
             <div class="stats-recap-grid">${this.renderStatsGuessRows(player)}</div>
+            <p class="tool-hint">${this.escapeHTML(player.lastRoundSummary?.text || '')}</p>
         </article>`;
         }
 
@@ -103,14 +97,10 @@ export function installGameManagerScoringMethods(GameManager, constants = {}) {
                 const members = this.players.filter(player => player.teamId === teamId);
                 const points = members.reduce((sum, player) => sum + (player.stats.points || 0), 0);
                 const solved = members.reduce((sum, player) => sum + (player.stats.passed || 0), 0);
-                return `<article class="stats-highlight">
-                    <span>${this.escapeHTML(teamName)}</span>
-                    <strong>${points} pts</strong>
-                    <em>${solved} solves</em>
-                </article>`;
+                return `<div><dt>${this.escapeHTML(teamName)}, ${solved} solved</dt><dd>${points} points</dd></div>`;
             }).join('');
 
-            return `<div class="stats-highlights stats-team-highlights">${cards}</div>`;
+            return `<dl class="tool-stats stats-teams">${cards}</dl>`;
         }
 
         endGame(message) {
@@ -119,11 +109,8 @@ export function installGameManagerScoringMethods(GameManager, constants = {}) {
             this.roundTransitioning = false;
             clearInterval(this.timerInterval);
             this.updateRoundStatus(message);
+            this.matchToken++;
             this.setViewState('stats');
-            document.getElementById('players-wrapper').classList.add('hidden');
-            document.getElementById('team-panel').classList.add('hidden');
-            const statsScreen = document.getElementById('stats-screen');
-            statsScreen.classList.remove('hidden');
 
             const rankedPlayers = [...this.players].sort((left, right) =>
                 (right.stats.points - left.stats.points)
@@ -131,46 +118,24 @@ export function installGameManagerScoringMethods(GameManager, constants = {}) {
                 || ((left.stats.bestSolveSteps ?? Infinity) - (right.stats.bestSolveSteps ?? Infinity))
                 || left.name.localeCompare(right.name)
             );
-            const leader = rankedPlayers[0];
-            const leaderBest = leader && leader.stats.bestSolveSteps !== null
-                ? this.describeSteps(leader.stats.bestSolveSteps)
-                : '\u2014';
-            const finalSolution = this.players.find(player => typeof player.solution === 'string' && player.solution.length === this.wordLength)?.solution || '';
-            const recapCards = rankedPlayers.map(player => this.renderPlayerRoundRecap(player)).join('');
-            const averageOf = player => player.stats.passed > 0
-                ? (player.stats.totalSolveSteps / player.stats.passed).toFixed(1)
-                : '\u2014';
-            const reviewNote = this.latestSolvedWordReview?.word === finalSolution
-                ? this.latestSolvedWordReview.note
-                : '';
+            const solution = this.players.find(player => player.solution)?.solution || '';
+            const review = this.latestSolvedWordReview;
+            const note = review?.word === solution && review.reviewApplied ? ` ${review.note}` : '';
+            const best = player => player.stats.bestSolveSteps ?? '-';
+            const average = player => player.stats.passed > 0 ? (player.stats.totalSolveSteps / player.stats.passed).toFixed(1) : '-';
+            const word = solution.split('').map(letter => `<span class="tile" data-state="correct">${this.escapeHTML(letter)}</span>`).join('');
 
-            let statsHTML = `<div class="result-banner"><p class="eyebrow">Match Complete</p><h3>${message}</h3><p>Rounds played: ${this.roundNumber}</p></div>
-            <div class="stats-highlights">
-                <div class="stats-highlight"><span>Leader</span><strong>${leader ? leader.name : '—'}</strong></div>
-                <div class="stats-highlight"><span>Top Score</span><strong>${leader ? leader.stats.points : 0}</strong></div>
-                <div class="stats-highlight"><span>Best Solve</span><strong>${leaderBest}</strong></div>
-            </div>
+            const statsHTML = `<header class="stats-head">
+                <h2>${this.escapeHTML(message)}</h2>
+                ${solution ? `<p class="visually-hidden">The word was ${this.escapeHTML(solution)}</p><div class="stats-word" aria-hidden="true">${word}</div>` : ''}
+                <p class="tool-hint">${this.roundNumber} ${this.roundNumber === 1 ? 'word' : 'words'} played.${this.escapeHTML(note)}</p>
+            </header>
             ${this.renderTeamSummary()}
-            <div class="stats-recap-panel">
-                <div class="stats-recap-intro">
-                    <div>
-                        <p class="eyebrow">Final Round</p>
-                        <h3>Round recap</h3>
-                        ${reviewNote ? `<p class="stats-review-note">${this.escapeHTML(reviewNote)}</p>` : ''}
-                    </div>
-                    <div class="stats-solution-chip">Solution <strong>${this.escapeHTML(finalSolution || 'Hidden')}</strong></div>
-                </div>
-                <div class="stats-recap-list">${recapCards}</div>
-            </div>
-            <table class="stats-table">
-            <thead><tr><th>Player</th><th>Score</th><th>Solved</th><th>Best</th><th>Avg Steps</th><th>Failed</th><th>Skipped</th></tr></thead>
-            <tbody>`;
-
-            rankedPlayers.forEach(player => {
-                statsHTML += `<tr><td>${player.name}</td><td>${player.stats.points}</td><td>${player.stats.passed}</td><td>${player.stats.bestSolveSteps === null ? '—' : this.describeSteps(player.stats.bestSolveSteps)}</td><td>${averageOf(player)}</td><td>${player.stats.failed}</td><td>${player.stats.skipped}</td></tr>`;
-            });
-
-            statsHTML += '</tbody></table>';
+            <div class="stats-recaps">${rankedPlayers.map(player => this.renderPlayerRoundRecap(player)).join('')}</div>
+            <div class="tool-table-wrap"><table class="tool-table">
+            <thead><tr><th>Player</th><th>Points</th><th>Solved</th><th>Best</th><th>Average</th><th>Missed</th><th>Not finished</th></tr></thead>
+            <tbody>${rankedPlayers.map(player => `<tr><td>${this.escapeHTML(player.name)}</td><td>${player.stats.points}</td><td>${player.stats.passed}</td><td>${best(player)}</td><td>${average(player)}</td><td>${player.stats.failed}</td><td>${player.stats.skipped}</td></tr>`).join('')}</tbody>
+            </table></div>`;
             document.getElementById('stats-content').innerHTML = statsHTML;
         }
     }

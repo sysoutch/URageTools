@@ -1,18 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
   <meta charset="UTF-8">
   <title>Map Generator - 3D</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="x-ua-compatible" content="ie=edge">
 
-  <!-- Shared libs -->
-  <link rel="stylesheet" href="../../../shared/libs/fontawesome/css/fontawesome.css">
-  <link rel="stylesheet" href="../../../shared/libs/fontawesome/css/brands.css">
-  <link rel="stylesheet" href="../../../shared/libs/fontawesome/css/solid.css">
-
-  <!-- 3D Game Map Generator styles -->
-   <link rel="stylesheet" href="./css/styles.css">
+  <script src="../../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="../style.css">
 
   <!-- ES module import map for Three.js -->
   <script type="importmap">
@@ -25,173 +21,120 @@
   </script>
 </head>
 <body data-dashboard-theme="fire">
-  <div class="app-shell">
-    <aside class="side-panel" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="3D Map Controls">
-      <header class="tool-header">
-        <div>
-          <p class="eyebrow">Dev Tool</p>
-          <h1>3D Map Generator</h1>
+  <h1 class="visually-hidden">3D map generator</h1>
+  <div class="tool-app">
+    <div class="tool-editor">
+    <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="3D Map Controls">
+      <div class="side-top">
+        <div class="tool-segments" role="group" aria-label="Map type">
+          <button class="active" data-mode="topdown-flat" type="button"><i class="bi bi-grid-3x3" aria-hidden="true"></i>Topdown</button>
+          <button data-mode="isometric" type="button"><i class="bi bi-box" aria-hidden="true"></i>Isometric</button>
+          <button data-mode="sidescroller" type="button"><i class="bi bi-bar-chart-steps" aria-hidden="true"></i>Side view</button>
         </div>
-        <button id="randomizeSeedButton" type="button" title="Randomize seed">Seed</button>
-      </header>
-
-      <section class="panel">
-        <div class="mode-tabs" aria-label="Map type">
-          <button class="mode-tab active" data-mode="topdown-flat" type="button">Topdown</button>
-          <button class="mode-tab" data-mode="isometric" type="button">Isometric</button>
-          <button class="mode-tab" data-mode="sidescroller" type="button">Side Scroller</button>
+      </div>
+      <div class="tool-side-scroll">
+      <section class="tool-section">
+        <h2>Map</h2>
+        <p class="tool-hint" id="sharedMapNote" hidden>This map comes from the 2D view. Changing a map option replaces it with a new one.</p>
+        <div class="tool-grid">
+          <label class="tool-field"><span id="widthInputLabel">Tiles across</span><input id="widthInput" type="number" min="6" max="80" value="24"></label>
+          <label class="tool-field"><span id="depthInputLabel">Tiles down</span><input id="depthInput" type="number" min="6" max="60" value="18"></label>
         </div>
-        <div class="mode-tabs" aria-label="Projection">
-          <button class="mode-tab active" data-projection="orthographic" type="button">Orthographic</button>
-          <button class="mode-tab" data-projection="perspective" type="button">Perspective</button>
+        <div class="tool-grid">
+          <label class="tool-field" for="densityInput"><span><span id="densityInputLabel">Density</span> <output data-for="densityInput" data-suffix="%">42%</output></span><input id="densityInput" type="range" min="0" max="100" value="42"></label>
+          <label class="tool-field" for="heightInput"><span><span id="heightInputLabel">Block height</span> <output data-for="heightInput" data-suffix="">4</output></span><input id="heightInput" type="range" min="1" max="8" value="4"></label>
         </div>
-      </section>
-
-      <section class="panel">
-        <h2>Map Shape</h2>
-        <label class="field">
-          <span>Seed</span>
-          <input id="seedInput" type="number" min="1" max="999999" value="1337">
-        </label>
-        <div class="field-grid">
-          <label class="field">
-            <span>Width</span>
-            <input id="widthInput" type="number" min="6" max="80" value="24">
-          </label>
-          <label class="field">
-            <span>Depth / Height</span>
-            <input id="depthInput" type="number" min="6" max="60" value="18">
-          </label>
-        </div>
-        <div class="field-grid">
-          <label class="field">
-            <span>Density</span>
-            <input id="densityInput" type="range" min="0" max="100" value="42">
-          </label>
-          <label class="field">
-            <span>Height</span>
-            <input id="heightInput" type="range" min="1" max="8" value="4">
-          </label>
-        </div>
-        <div class="field-grid">
-          <label class="field">
-            <span>Path Width</span>
-            <input id="pathWidthInput" type="number" min="1" max="8" value="3">
-          </label>
-          <label class="field">
-            <span>Platform Gap</span>
-            <input id="gapInput" type="number" min="1" max="10" value="3">
-          </label>
+        <div class="tool-grid">
+          <label class="tool-field"><span id="pathWidthInputLabel">Path width</span><input id="pathWidthInput" type="number" min="1" max="8" value="3"></label>
+          <label class="tool-field"><span id="gapInputLabel">Platform gap</span><input id="gapInput" type="number" min="1" max="10" value="3"></label>
         </div>
       </section>
 
-      <section class="panel">
-        <h2>Mirror</h2>
-        <label class="field">
-          <span>Pattern</span>
+      <section class="tool-section">
+        <h2>Mirroring</h2>
+        <label class="tool-field"><span>Pattern</span>
           <select id="mirrorPatternInput">
-            <option value="none">None</option>
-            <option value="x">Horizontal</option>
-            <option value="y">Vertical</option>
-            <option value="xy">Both Axes</option>
+            <option value="none">No mirroring</option>
+            <option value="x">Left and right</option>
+            <option value="y">Top and bottom</option>
+            <option value="xy">Both axes</option>
           </select>
         </label>
-        <div class="field-grid">
-          <label class="field">
-            <span>Repeat X</span>
-            <input id="mirrorRepeatXInput" type="number" min="0" max="6" value="0">
-          </label>
-          <label class="field">
-            <span>Repeat Y</span>
-            <input id="mirrorRepeatYInput" type="number" min="0" max="6" value="0">
-          </label>
+        <div class="tool-grid">
+          <label class="tool-field"><span id="mirrorRepeatXInputLabel">Copies sideways</span><input id="mirrorRepeatXInput" type="number" min="0" max="6" value="0"></label>
+          <label class="tool-field"><span id="mirrorRepeatYInputLabel">Copies down</span><input id="mirrorRepeatYInput" type="number" min="0" max="6" value="0"></label>
         </div>
       </section>
 
-      <section class="panel">
-        <h2>Camera</h2>
-        <div class="field-grid">
-          <label class="field">
-            <span>Yaw</span>
-            <input id="yawInput" type="range" min="-70" max="70" value="38">
-          </label>
-          <label class="field">
-            <span>Pitch</span>
-            <input id="pitchInput" type="range" min="18" max="68" value="42">
-          </label>
+      <section class="tool-section">
+        <div class="tool-panel-head"><h2>Camera</h2><button id="resetViewButton" class="small" type="button"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Reset view</button></div>
+        <div class="tool-segments" role="group" aria-label="Projection">
+          <button class="active" data-projection="orthographic" type="button">Orthographic</button>
+          <button data-projection="perspective" type="button">Perspective</button>
         </div>
-        <label class="field">
-          <span>Zoom</span>
-          <input id="zoomInput" type="range" min="45" max="130" value="82">
-        </label>
-        <button id="resetViewButton" type="button">Reset View</button>
+        <label class="tool-field" for="zoomInput"><span><span id="zoomInputLabel">Zoom</span> <output data-for="zoomInput" data-suffix="%">82%</output></span><input id="zoomInput" type="range" min="45" max="130" value="82"></label>
+        <div class="tool-grid" id="angleFields">
+          <label class="tool-field" for="yawInput"><span><span id="yawInputLabel">Turn</span> <output data-for="yawInput" data-suffix="°">45°</output></span><input id="yawInput" type="range" min="-70" max="70" value="45"></label>
+          <label class="tool-field" for="pitchInput"><span><span id="pitchInputLabel">Tilt</span> <output data-for="pitchInput" data-suffix="°">35°</output></span><input id="pitchInput" type="range" min="18" max="68" value="35"></label>
+        </div>
       </section>
 
-      <section class="panel">
-        <h2>Models</h2>
-        <p class="field-help">2D map sprites appear here as upright game-space sprites by default.</p>
-        <label class="field-check">
-          <input id="spriteToggleInput" type="checkbox" checked>
-          <span>Show 2D sprites</span>
+      <section class="tool-section">
+        <h2>Sprites and models</h2>
+        <label class="tool-check"><input id="spriteToggleInput" type="checkbox" checked> Show the sprites of the 2D map</label>
+        <label class="tool-drop compact" for="modelFileInput">
+          <input id="modelFileInput" class="visually-hidden" type="file" accept=".obj,.glb,.gltf,.fbx,model/obj,model/gltf-binary,model/gltf+json" multiple>
+          <i class="bi bi-box-seam" aria-hidden="true"></i><strong>Add models</strong><small>OBJ, GLB, FBX</small>
         </label>
-        <label class="field">
-          <span>Import OBJ / GLB / FBX</span>
-          <input id="modelFileInput" type="file" accept=".obj,.glb,.gltf,.fbx,model/obj,model/gltf-binary,model/gltf+json" multiple>
-          <p id="modelImportStatus" role="status" hidden></p>
-        </label>
-        <div class="field-grid">
-          <label class="field">
-            <span>Use As</span>
+        <p id="modelImportStatus" class="tool-status" data-tone="error" role="status" hidden></p>
+        <div class="tool-grid">
+          <label class="tool-field"><span>Use new models as</span>
             <select id="modelRoleInput">
-              <option value="tile">Replace Blocks</option>
-              <option value="prop">Add Objects</option>
+              <option value="tile">Blocks</option>
+              <option value="prop">Objects</option>
             </select>
           </label>
-          <label class="field">
-            <span>Scale</span>
-            <input id="modelScaleInput" type="number" min="0.1" max="8" step="0.1" value="1">
-          </label>
+          <label class="tool-field"><span id="modelScaleInputLabel">Model size</span><input id="modelScaleInput" type="number" min="0.1" max="8" step="0.1" value="1"></label>
         </div>
-        <label class="field">
-          <span>Object Density</span>
-          <input id="propDensityInput" type="range" min="0" max="100" value="18">
-        </label>
-        <div id="modelAssetList" class="asset-list">No imported models.</div>
+        <label class="tool-field" for="propDensityInput"><span><span id="propDensityInputLabel">How many objects</span> <output data-for="propDensityInput" data-suffix="%">18%</output></span><input id="propDensityInput" type="range" min="0" max="100" value="18"></label>
+        <div id="modelAssetList" class="asset-list"></div>
       </section>
 
-      <section class="panel">
-        <h2>Theme</h2>
-        <div class="swatch-grid" aria-label="Palette">
+      <section class="tool-section">
+        <h2>Colors</h2>
+        <div class="swatch-grid" role="group" aria-label="Colors">
           <button class="swatch active" data-palette="ruins" style="--swatch-a:#c7b98b;--swatch-b:#56513e" type="button">Ruins</button>
-          <button class="swatch" data-palette="forest" style="--swatch-a:#67e8a5;--swatch-b:#276749" type="button">Forest</button>
-          <button class="swatch" data-palette="lava" style="--swatch-a:#ffb86b;--swatch-b:#e23b3b" type="button">Lava</button>
+          <button class="swatch" data-palette="forest" style="--swatch-a:#91f0b8;--swatch-b:#26583c" type="button">Forest</button>
+          <button class="swatch" data-palette="lava" style="--swatch-a:#ffb86b;--swatch-b:#59302a" type="button">Lava</button>
         </div>
       </section>
-
-      <section class="panel action-panel">
-        <button id="generateButton" class="primary" type="button">Generate Map</button>
-        <button id="exportZipButton" type="button"><i class="fas fa-file-archive"></i> Export ZIP</button>
-        <span id="zipStatus" role="status" hidden></span>
-        <div class="action-separator"></div>
-        <button id="exportPngButton" type="button">Export PNG</button>
-        <button id="exportJsonButton" type="button">Export JSON</button>
-      </section>
+      </div>
+      <div class="tool-side-foot">
+        <div class="seed-row">
+          <label class="tool-field"><span>Seed</span><input id="seedInput" type="number" min="1" max="999999" value="1337"></label>
+          <button id="generateButton" type="button" title="Build the map of this seed and show it in 2D too">Build this seed</button>
+        </div>
+        <div class="generate-row"><button id="randomizeSeedButton" class="primary" type="button"><i class="bi bi-magic" aria-hidden="true"></i>Generate map</button></div>
+      </div>
     </aside>
 
-    <main class="preview-panel">
-      <div class="preview-toolbar">
-        <div>
-          <p class="eyebrow">Preview</p>
-          <h2 id="previewTitle">Topdown Orthographic Blockout</h2>
+    <main class="tool-stage">
+      <div class="tool-stage-bar">
+        <div class="preview-stats"><span id="previewTitle" class="visually-hidden">Topdown Orthographic Blockout</span><output id="mapStats">0 tiles</output></div>
+        <span id="zipStatus" class="tool-status" data-tone="error" role="status" hidden></span>
+        <div class="tool-actions">
+          <button id="exportJsonButton" class="small" type="button" title="Download the map data" aria-label="Download the map data as JSON"><i class="bi bi-filetype-json" aria-hidden="true"></i><span class="wide-only">JSON</span></button>
+          <button id="exportZipButton" class="small" type="button" title="Map data, settings, models and preview in one file" aria-label="Download everything as ZIP"><i class="bi bi-file-zip" aria-hidden="true"></i><span class="wide-only">ZIP</span></button>
+          <button id="exportPngButton" class="small" type="button" aria-label="Save image as PNG"><i class="bi bi-download" aria-hidden="true"></i><span class="wide-only">Save image</span></button>
         </div>
-        <output id="mapStats">0 tiles</output>
       </div>
-      <canvas id="mapCanvas" width="1280" height="820"></canvas>
+      <div class="map-view">
+        <canvas id="mapCanvas" width="1280" height="820" aria-label="3D map preview"></canvas>
+        <p class="map-help">Drag to turn, scroll to zoom, right-click to move</p>
+      </div>
     </main>
+    </div>
   </div>
-
-  <!-- Shared dashboard theme -->
-  <script src="../../../shared/dashboard-theme.js"></script>
 
   <!-- Shared auto-describe bridge -->
   <script src="../../../shared/dashboard-current-output-autodescribe.js"></script>

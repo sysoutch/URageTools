@@ -17,8 +17,8 @@ This tool allows you to split images into smaller pieces and combine them back t
 1. Upload an image to split or combine
 2. Configure the grid settings (rows and columns)
 3. Adjust quality settings if needed
-4. Click "Split" or "Combine" to process the image
-5. Download the resulting image
+4. Check the result in the Grid, Tiles, Sheet or Animation view
+5. Download the tiles, the sheet, a GIF or the PNG frames
 6. In the dashboard, use **Send Resource → LazyDev** to import every split tile as separate Image Studio assets or 3D MultiView sources
 
 ## Technical Details

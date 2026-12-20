@@ -58,22 +58,20 @@ function updateDeck() {
   if (!deck.play) return;
   const p = currentPattern(), playing = state.isPlaying;
   if (deck.play.getAttribute('aria-label') !== (playing ? 'Pause' : 'Play')) {
-    deck.play.innerHTML = icon(playing ? 'fa-pause' : 'fa-play');
+    deck.play.innerHTML = icon(playing ? 'bi-pause-fill' : 'bi-play-fill');
     deck.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
   }
   deck.play.classList.toggle('playing', playing);
   deck.preset.textContent = p.name || 'Custom beat';
   deck.preset.title = deck.preset.textContent;
-  deck.a.classList.toggle('on', state.activePattern === 'A');
-  deck.b.classList.toggle('on', state.activePattern === 'B');
   deck.a.setAttribute('aria-pressed', state.activePattern === 'A');
   deck.b.setAttribute('aria-pressed', state.activePattern === 'B');
   deck.bpm.textContent = p.bpm;
   const party = p.party !== false;
-  deck.party.classList.toggle('on', party);
   if (deck.party.getAttribute('aria-pressed') !== String(party)) {
     deck.party.setAttribute('aria-pressed', party);
-    deck.party.innerHTML = party ? icon('fa-glass-cheers') + ' Party mode' : icon('fa-redo') + ' Plain loop';
+    deck.party.setAttribute('aria-label', 'Party mode');
+    deck.party.innerHTML = party ? icon('bi-stars') + '<span>Party mode</span>' : icon('bi-repeat') + '<span>Plain loop</span>';
   }
   deck.phrase.classList.toggle('off', !party);
   const bar = playing && party ? transport.renderedBar % 16 : -1;

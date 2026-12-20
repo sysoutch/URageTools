@@ -1,4 +1,4 @@
-﻿import { makeSeamless, tileAxes } from './texture.js';
+import { makeSeamless, tileAxes } from './texture.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('main-canvas');
@@ -9,13 +9,15 @@ const originalCanvas = $('original-canvas');
 const container = $('three-container');
 const status = $('preview-status');
 const shapeButtons = [...document.querySelectorAll('[data-shape]')];
-const viewButtons = [...document.querySelectorAll('[data-view]')];
+const viewButtons = [...document.querySelectorAll('button[data-view]')];
 const axisHelp = {
     both: 'Match left/right and top/bottom edges.',
     x: 'Match left and right edges.',
     y: 'Match top and bottom edges.'
 };
 const imageInfo = $('source-info');
+const stage = $('stage');
+const wide = matchMedia('(min-width: 1100px)');
 const rotate = $('rotate-preview');
 let source;
 let sourceName = '';
@@ -26,6 +28,7 @@ let selectedShape = 'plane';
 let previewStarted = false;
 let threeFrame = 0;
 let previousTime = 0;
+let spin = 0;
 let THREE, scene, camera, renderer, mesh, material, texture;
 
 window.registerDashboardThemeSync?.();
@@ -57,13 +60,15 @@ function updateControls() {
 function sizeCanvas(target, width, height) {
     target.width = width;
     target.height = height;
-    target.style.setProperty('--canvas-aspect', width / height);
+    target.style.setProperty('--aspect', width / height);
+    target.classList.toggle('pixels', Math.max(width, height) <= 256);
 }
 
 function updateViews() {
     const ready = Boolean(source);
     $('preview-empty').hidden = ready;
-    canvas.hidden = !ready || selectedView !== 'output';
+    stage.dataset.view = selectedView;
+    canvas.hidden = !ready || selectedView === 'repeat' || selectedView === 'original';
     repeatCanvas.hidden = !ready || selectedView !== 'repeat';
     originalCanvas.hidden = !ready || selectedView !== 'original';
 
@@ -120,7 +125,9 @@ function request3DFrame() {
 function draw3D(time) {
     threeFrame = 0;
     if (rotate.checked && mesh && previousTime) {
-        mesh.rotation.y += Math.min(50, time - previousTime) * 0.00035;
+        spin += Math.min(50, time - previousTime) * 0.00035;
+        // A plane only swings, so it never shows its edge.
+        mesh.rotation.y = selectedShape === 'plane' ? Math.sin(spin * 2) * 0.7 : spin;
     }
     previousTime = time;
     renderer.render(scene, camera);
@@ -134,7 +141,8 @@ async function init3D() {
         THREE = await import('../../shared/libs/three-0.170.0/build/three.module.min.js');
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     } catch {
-        status.textContent = '3D preview unavailable. Use Repeat in the 2D preview.';
+        status.textContent = 'The 3D preview needs WebGL, which is off here. Use Repeat instead.';
+        status.hidden = false;
         shapeButtons.forEach(button => { button.disabled = true; });
         rotate.disabled = true;
         return;
@@ -142,18 +150,17 @@ async function init3D() {
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.domElement.setAttribute('aria-label', '3D preview');
     container.appendChild(renderer.domElement);
-    status.hidden = true;
     new ResizeObserver(([entry]) => {
         const { width, height } = entry.contentRect;
         if (!width || !height) return;
         renderer.setSize(width, height);
         camera.aspect = width / height;
-        camera.position.z = 3.7 / Math.min(1, camera.aspect);
+        camera.position.z = 3.4 / Math.min(1, camera.aspect);
         camera.updateProjectionMatrix();
         request3DFrame();
     }).observe(container);
-    camera.position.z = 3.7;
     material = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true });
     const key = new THREE.DirectionalLight(0xffffff, 1.25);
     key.position.set(-3, 4, 5);
@@ -203,9 +210,14 @@ function updatePreviewTexture(updatePixels = false) {
     request3DFrame();
 }
 
+function setInfo(text, tone = '') {
+    imageInfo.textContent = text;
+    imageInfo.dataset.tone = tone;
+}
+
 async function loadImage(url, name, isObjectUrl = false) {
     const version = ++loadVersion;
-    imageInfo.textContent = 'Loading image…';
+    setInfo('Loading…');
     try {
         const image = new Image();
         image.crossOrigin = 'anonymous';
@@ -214,8 +226,7 @@ async function loadImage(url, name, isObjectUrl = false) {
         if (version !== loadVersion) return;
         source = image;
         sourceName = name || '';
-        document.body.classList.add('texture-loaded');
-        imageInfo.textContent = image.naturalWidth + ' × ' + image.naturalHeight + ' px';
+        setInfo(image.naturalWidth + ' × ' + image.naturalHeight + ' px');
         imageInfo.title = sourceName;
         const scale = Math.min(1, 1280 / image.naturalWidth, 960 / image.naturalHeight);
         sizeCanvas(originalCanvas, Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
@@ -223,7 +234,7 @@ async function loadImage(url, name, isObjectUrl = false) {
         scheduleOutput();
         void init3D();
     } catch {
-        if (version === loadVersion) imageInfo.textContent = 'Could not open this image. Try a PNG, JPEG, or WebP.';
+        if (version === loadVersion) setInfo('Could not open this image. Try a PNG, JPEG or WebP.', 'error');
     } finally {
         if (isObjectUrl) URL.revokeObjectURL(url);
     }
@@ -246,7 +257,7 @@ function download() {
     const name = fileName();
     canvas.toBlob(blob => {
         if (!blob) {
-            imageInfo.textContent = 'Could not create the PNG.';
+            setInfo('Could not create the PNG.', 'error');
             return;
         }
         const url = URL.createObjectURL(blob);
@@ -287,12 +298,15 @@ $('tile-scale').addEventListener('input', () => {
     updatePreviewTexture();
 });
 shapeButtons.forEach(button => button.addEventListener('click', () => setShape(button.dataset.shape)));
-viewButtons.forEach(button => button.addEventListener('click', () => {
-    selectedView = button.dataset.view;
-    viewButtons.forEach(view => view.setAttribute('aria-pressed', String(view === button)));
+function showView(view) {
+    selectedView = view;
+    viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
     flushOutput();
     updateViews();
-}));
+}
+viewButtons.forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
+// Wide windows always show the 3D view, so its own tab is only there on small ones.
+wide.addEventListener('change', () => { if (wide.matches && selectedView === '3d') showView('output'); });
 rotate.checked = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 rotate.addEventListener('change', () => {
     previousTime = 0;
@@ -303,16 +317,18 @@ $('img-upload').addEventListener('change', event => {
     loadFile(event.currentTarget.files[0]);
     event.currentTarget.value = '';
 });
-const dropZone = $('upload-zone');
-dropZone.addEventListener('dragover', event => {
+stage.addEventListener('dragover', event => {
     event.preventDefault();
-    dropZone.classList.add('is-dragging');
+    stage.classList.add('dragging');
 });
-dropZone.addEventListener('dragleave', () => dropZone.classList.remove('is-dragging'));
-dropZone.addEventListener('drop', event => {
+stage.addEventListener('dragleave', () => stage.classList.remove('dragging'));
+stage.addEventListener('drop', event => {
     event.preventDefault();
-    dropZone.classList.remove('is-dragging');
+    stage.classList.remove('dragging');
     loadFile(event.dataTransfer.files[0]);
+});
+window.addEventListener('paste', event => {
+    loadFile([...(event.clipboardData?.files || [])].find(file => file.type.startsWith('image/')));
 });
 
 window.__urageToolDescribeCurrentAsset = describeCurrentAsset;

@@ -1,8 +1,7 @@
 import { applyBrushMirror, flipBrushTiles, getBrushSize, normalizeBrushTiles } from "./js/brushTransforms.js";
-import { drawOrderCells, gridModeLabel, gridNodePoint, mapPixelSize, normalizeGridMode, pointToCell, tileDrawRect, traceCellPath } from "./js/gridProjection.js";
+import { drawOrderCells, gridNodePoint, mapPixelSize, normalizeGridMode, pointToCell, tileDrawRect, traceCellPath } from "./js/gridProjection.js";
 import { renderLayerPanel } from "./js/layerPanel.js";
 import { normalizePaintSourceMode, paintOptionsLabel, pickPaintTile, selectedPaintTiles } from "./js/paintOptions.js";
-import { renderSmartActionSvg } from "./js/smartActionIcons.js";
 import { getTilesetEntriesFromPayload, restoreTilesetsFromPayload as restoreTilesetsFromEntries, serializeTilesetsForExport } from "./js/tilesetPersistence.js";
 import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tilesetUploads.js";
 
@@ -14,15 +13,13 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     tilesets: [], activeTilesetIndex: 0,
     selectedTile: 0, brushTiles: [[0]], mirrorX: false, mirrorY: false, brushMirrorX: false, brushMirrorY: false, tilesetSelectMode: "single", tilesetDrag: null, tilesetHovered: false,
     smartBrush: { enabled: false, activeProfileId: "default", profiles: [{ id: "default", name: "Brush 1", roles: {} }], paintToken: 0 },
+    tilesetZoom: 1, selectedRole: "cross", autoFit: true, pointerOver: false, strokeChanged: false, layerBefore: null, touches: new Map(), pinch: null,
     layers: [], layerMeta: [], currentLayer: 0, brushMode: "paint", mapShapeMode: "single", gridMode: "orthogonal", showGrid: true,
     paintOptions: { sourceMode: "stamp", sequenceIndex: 0, lastCellKey: "", lastTile: -1 },
     scale: 1, offsetX: 0, offsetY: 0, drawing: false, panning: false,
     lastX: 0, lastY: 0, hoverX: -1, hoverY: -1, dragStartCell: null, lineAnchor: null, mapSelection: null, moveDrag: null,
     history: [], historyIndex: -1, maxHistory: 80,
-    imagePools: [], recentImages: [], mediaTrayTab: "pools",
-    trayDrag: { active: false, startX: 0, startY: 0, origLeft: 0, origTop: 0, pointerId: null, handle: null },
-    overlayDrag: { active: false, panel: null, key: "", startX: 0, startY: 0, origLeft: 0, origTop: 0, pointerId: null, handle: null },
-    overlayZ: 10
+    imagePools: [], recentImages: [], mediaTrayTab: "pools"
   };
 
   const els = {
@@ -30,8 +27,9 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     createGridButton: $("createGridButton"), layerSelect: $("layerSelect"), addLayerButton: $("addLayerButton"), duplicateLayerButton: $("duplicateLayerButton"), clearLayerButton: $("clearLayerButton"), clearAllButton: $("clearAllButton"), resetViewButton: $("resetViewButton"), fitViewButton: $("fitViewButton"),
     importJsonButton: $("importJsonButton"), importJsonInput: $("importJsonInput"), exportJsonButton: $("exportJsonButton"), exportTiledButton: $("exportTiledButton"), exportPngButton: $("exportPngButton"),
     mapCanvas: $("mapCanvas"), tilesetCanvas: $("tilesetCanvas"), canvasStage: $("canvasStage"), statusOutput: $("statusOutput"),
-    tilesetStats: $("tilesetStats"), tilesetTabs: $("tilesetTabs"), activeTilesetTileSizeInput: $("activeTilesetTileSizeInput"), duplicateTilesetButton: $("duplicateTilesetButton"), tilesetTabPreview: $("tilesetTabPreview"), layerStats: $("layerStats"), layerList: $("layerList"), toggleTilesetPanelButton: $("toggleTilesetPanelButton"),
-    toggleLayersPanelButton: $("toggleLayersPanelButton"), toggleSmartWallPanelButton: $("toggleSmartWallPanelButton"), smartWallPanel: document.querySelector(".smart-wall-panel"), tilesetPanel: document.querySelector(".tileset-panel"), layersPanel: document.querySelector(".layers-panel"), openMediaTrayButton: $("openMediaTrayButton"), closeMediaTrayButton: $("closeMediaTrayButton"),
+    tilesetStats: $("tilesetStats"), tilesetTabs: $("tilesetTabs"), activeTilesetTileSizeInput: $("activeTilesetTileSizeInput"), duplicateTilesetButton: $("duplicateTilesetButton"), tilesetTabPreview: $("tilesetTabPreview"), layerStats: $("layerStats"), layerList: $("layerList"),
+    tilesetView: $("tilesetView"), tilesetEmpty: $("tilesetEmpty"), removeTilesetButton: $("removeTilesetButton"), matchMapSizeButton: $("matchMapSizeButton"), mapEmpty: $("mapEmpty"), mapStats: $("mapStats"), undoButton: $("undoButton"), redoButton: $("redoButton"), smartRoleDetail: $("smartRoleDetail"), mediaStatus: $("mediaStatus"),
+    openMediaTrayButton: $("openMediaTrayButton"), closeMediaTrayButton: $("closeMediaTrayButton"),
     refreshDashboardMediaButton: $("refreshDashboardMediaButton"), floatingMediaTray: $("floatingMediaTray"), imagePoolSelect: $("imagePoolSelect"),
     imagePoolList: $("imagePoolList"), recentMediaList: $("recentMediaList"),
     mirrorXInput: $("mirrorXInput"), mirrorYInput: $("mirrorYInput"), brushMirrorXInput: $("brushMirrorXInput"), brushMirrorYInput: $("brushMirrorYInput"), showGridInput: $("showGridInput"), smartBrushEnabledInput: $("smartBrushEnabledInput"), smartBrushMirrorXInput: $("smartBrushMirrorXInput"), smartBrushMirrorYInput: $("smartBrushMirrorYInput"),
@@ -42,12 +40,44 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   };
   const mapCtx = els.mapCanvas.getContext("2d");
   const tilesetCtx = els.tilesetCanvas.getContext("2d");
-
+  const MIN_SCALE = 0.02, MAX_SCALE = 8;
+  const colors = {};
+  const icon = name => "<i class='bi bi-" + name + "' aria-hidden='true'></i>";
 
   function activeTileset() { return state.tilesets[state.activeTilesetIndex] || null; }
 
+  // Runs a change to the tilesets, then points every painted tile, undo step and wall role at the same picture again.
+  function changeTilesets(change) {
+    const before = state.tilesets.map(tileset => ({ tileset, first: tileset.firstTile, count: tileset.tileCount, columns: tileset.columns, size: tileset.tileSize }));
+    change();
+    recalcTilesetOffsets();
+    remapTiles(tile => {
+      const old = before.find(entry => tile >= entry.first && tile < entry.first + entry.count);
+      if (!old) return tile;
+      const { tileset } = old, local = tile - old.first;
+      if (!state.tilesets.includes(tileset)) return -1;
+      if (tileset.tileSize === old.size) return tileset.firstTile + local;
+      const column = Math.min(tileset.columns - 1, Math.floor((local % old.columns) * old.size / tileset.tileSize));
+      const row = Math.min(tileset.rows - 1, Math.floor(Math.floor(local / old.columns) * old.size / tileset.tileSize));
+      return tileset.firstTile + row * tileset.columns + column;
+    });
+  }
+
+  function remapTiles(convert) {
+    const known = new Map([[-1, -1]]);
+    const next = tile => {
+      if (!known.has(tile)) known.set(tile, convert(tile));
+      return known.get(tile);
+    };
+    [state.layers, ...state.history.map(step => step.layers)].forEach(layers => layers.forEach(layer => layer.forEach(row => row.forEach((tile, x) => { row[x] = next(tile); }))));
+    state.smartBrush.profiles.forEach(profile => Object.keys(profile.roles).forEach(role => {
+      const tiles = normalizeSmartRoleTiles(normalizeSmartRoleTiles(profile.roles[role]).map(next));
+      if (tiles.length) profile.roles[role] = tiles.length === 1 ? tiles[0] : tiles; else delete profile.roles[role];
+    }));
+  }
+
   function tilesetTileSize(tileset) {
-    return clampNumber(tileset && tileset.tileSize, 1, 4096, state.tileSize);
+    return tileset ? clampNumber(tileset.tileSize, 1, 4096, state.tileSize) : state.tileSize;
   }
 
   function tileGridSpan(tile) {
@@ -61,7 +91,11 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   }
 
   function syncActiveTilesetTileSizeInput() {
-    if (els.activeTilesetTileSizeInput) els.activeTilesetTileSizeInput.value = activeTilesetTileSize();
+    const size = activeTilesetTileSize(), tileset = activeTileset();
+    els.activeTilesetTileSizeInput.value = size;
+    els.matchMapSizeButton.hidden = !tileset || size === state.tileSize || size < 4 || size > 256;
+    els.matchMapSizeButton.textContent = "Map cells are " + state.tileSize + " px. Use " + size + " px";
+    [els.activeTilesetTileSizeInput, els.duplicateTilesetButton, els.removeTilesetButton].forEach(node => { node.disabled = !tileset; });
   }
 
   function updateTilesetMetrics(tileset) {
@@ -75,17 +109,17 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   function setActiveTilesetTileSize(value) {
     const tileset = activeTileset();
     if (!tileset) return;
-    tileset.tileSize = clampNumber(value, 1, 4096, tileset.tileSize || state.tileSize);
-    updateTilesetMetrics(tileset);
-    recalcTilesetOffsets();
+    const size = clampNumber(value || NaN, 1, Math.min(4096, Math.max(tileset.image.width, tileset.image.height)), tileset.tileSize);
+    if (size === tileset.tileSize) { syncActiveTilesetTileSizeInput(); return; }
+    changeTilesets(() => { tileset.tileSize = size; });
     state.selectedTile = tileset.firstTile;
     state.brushTiles = [[state.selectedTile]];
     renderTilesetTabs();
-    syncActiveTilesetTileSizeInput();
+    renderSmartBrushManager();
     drawTileset();
     drawMap();
     updateStats();
-    setStatus(tileset.label + " source tile size: " + tileset.tileSize + "px. Map grid remains " + state.tileSize + "px.");
+    setStatus("Tiles in " + tileset.label + " are now " + tileset.tileSize + " px.");
   }
 
   function syncActiveTilesetFields() {
@@ -136,7 +170,10 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     return extension ? safeName + extension : safeName;
   }
 
-  function setStatus(text) { els.statusOutput.textContent = text; }
+  function setStatus(text, tone) {
+    els.statusOutput.textContent = text;
+    els.statusOutput.dataset.tone = tone || "";
+  }
 
   function cloneLayers() { return state.layers.map(layer => layer.map(row => row.slice())); }
   function ensureLayerMeta() {
@@ -157,97 +194,90 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     state.historyIndex = index;
     state.layers = snapshot.layers.map(layer => layer.map(row => row.slice()));
     state.layerMeta = snapshot.layerMeta.map(meta => ({ ...meta })); state.mapSelection = null; state.moveDrag = null;
-    ensureLayerMeta(); updateLayerSelect(); updateLayerList(); updateStats(); drawMap();
-    setStatus(snapshot.label + ".");
+    state.currentLayer = Math.min(state.currentLayer, state.layers.length - 1);
+    syncSizeInputs(); ensureLayerMeta(); updateLayerSelect(); updateLayerList(); updateStats(); if (state.autoFit) fitView(); else drawMap();
   }
 
-  function undo() { restoreHistory(state.historyIndex - 1); }
-  function redo() { restoreHistory(state.historyIndex + 1); }
-
-  function applyTheme(themeName, tokens) {
-    const root = document.documentElement;
-    root.style.setProperty("--bg", tokens.bg); root.style.setProperty("--panel", tokens.surface); root.style.setProperty("--panel-soft", tokens.surfaceStrong);
-    root.style.setProperty("--line", tokens.line); root.style.setProperty("--line-strong", tokens.lineStrong); root.style.setProperty("--text", tokens.text);
-    root.style.setProperty("--muted", tokens.muted); root.style.setProperty("--accent", tokens.accent); root.style.setProperty("--accent-2", tokens.accentStrong);
-    document.body.setAttribute("data-dashboard-theme", themeName || "fire");
+  function undo() {
+    if (state.historyIndex < 1) return;
+    const label = state.history[state.historyIndex].label;
+    restoreHistory(state.historyIndex - 1);
+    setStatus("Undone: " + label.toLowerCase() + ".");
+  }
+  function redo() {
+    if (state.historyIndex >= state.history.length - 1) return;
+    restoreHistory(state.historyIndex + 1);
+    setStatus("Redone: " + state.history[state.historyIndex].label.toLowerCase() + ".");
   }
 
-  function sidebarSectionStorageKey(section) {
-    return "tilemapCreator.sidebar." + String(section && section.dataset.sidebarSection || "");
+  function syncSizeInputs() {
+    const d = getMapDimensions();
+    els.gridWidthInput.value = d.width; els.gridHeightInput.value = d.height; els.tileSizeInput.value = state.tileSize;
   }
 
-  function setSidebarSectionCollapsed(section, collapsed) {
-    if (!section) return;
-    section.classList.toggle("collapsed", !!collapsed);
-    const button = section.querySelector(".sidebar-section-toggle");
-    if (button) button.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    try {
-      localStorage.setItem(sidebarSectionStorageKey(section), collapsed ? "1" : "0");
-    } catch {}
+  function readColors() {
+    const probe = document.createElement("i");
+    document.body.append(probe);
+    const style = getComputedStyle(document.documentElement);
+    Object.entries({ accent: "--ui-tick", text: "--ui-text", muted: "--ui-muted", danger: "--ui-danger", raised: "--ui-raised", line: "--ui-line-strong", a: "--ui-checker-a", b: "--ui-checker-b" }).forEach(([name, token]) => {
+      probe.style.color = style.getPropertyValue(token);
+      colors[name] = getComputedStyle(probe).color;
+    });
+    probe.remove();
+    const tile = document.createElement("canvas"), ctx = tile.getContext("2d");
+    tile.width = tile.height = 32;
+    ctx.fillStyle = colors.a; ctx.fillRect(0, 0, 32, 32);
+    ctx.fillStyle = colors.b; ctx.fillRect(0, 0, 16, 16); ctx.fillRect(16, 16, 16, 16);
+    colors.checker = mapCtx.createPattern(tile, "repeat");
   }
 
+  // Folds keep the open state they had last time.
   function initSidebarSections() {
-    const sections = Array.from(document.querySelectorAll(".side-panel > .panel"));
-    sections.forEach((section, index) => {
-      const heading = section.querySelector(":scope > h2");
-      if (!heading || section.dataset.sidebarEnhanced === "true") return;
-      section.dataset.sidebarEnhanced = "true";
-      section.dataset.sidebarSection = section.dataset.sidebarSection || ("section-" + index);
-      section.classList.add("sidebar-section");
-
-      const title = heading.textContent || "Section";
-      const body = document.createElement("div");
-      body.className = "sidebar-section-body";
-      Array.from(section.children).forEach(child => {
-        if (child !== heading) body.appendChild(child);
-      });
-
-      const toggle = document.createElement("button");
-      toggle.className = "sidebar-section-toggle";
-      toggle.type = "button";
-      toggle.innerHTML = "<span class='sidebar-section-toggle-text'><h2>" + title + "</h2></span><span class='sidebar-section-toggle-icon' aria-hidden='true'>▾</span>";
-      toggle.addEventListener("click", () => setSidebarSectionCollapsed(section, !section.classList.contains("collapsed")));
-
-      section.innerHTML = "";
-      section.appendChild(toggle);
-      section.appendChild(body);
-
-      let collapsed = false;
-      try {
-        collapsed = localStorage.getItem(sidebarSectionStorageKey(section)) === "1";
-      } catch {}
-      setSidebarSectionCollapsed(section, collapsed);
+    document.querySelectorAll("details[data-section]").forEach(section => {
+      const key = "tilemapCreator.sidebar." + section.dataset.section;
+      try { const saved = localStorage.getItem(key); if (saved) section.open = saved !== "1"; } catch {}
+      section.addEventListener("toggle", () => { try { localStorage.setItem(key, section.open ? "0" : "1"); } catch {} });
     });
   }
 
   function syncTheme() {
-    if (typeof window.registerDashboardThemeSync === "function") { window.registerDashboardThemeSync(applyTheme); return; }
-    const tokens = typeof window.getDashboardThemeTokens === "function" ? window.getDashboardThemeTokens("fire") : null;
-    if (tokens) applyTheme("fire", tokens);
+    readColors();
+    if (typeof window.registerDashboardThemeSync !== "function") return;
+    window.registerDashboardThemeSync(() => requestAnimationFrame(() => { readColors(); drawMap(); drawTileset(); renderSmartBrushManager(); }));
   }
 
   function resizeMapCanvas() {
-    const rect = els.canvasStage.getBoundingClientRect();
-    const width = Math.max(320, Math.floor(rect.width));
-    const height = Math.max(240, Math.floor(rect.height));
-    if (els.mapCanvas.width !== width || els.mapCanvas.height !== height) { els.mapCanvas.width = width; els.mapCanvas.height = height; drawMap(); }
+    const width = Math.max(1, els.canvasStage.clientWidth), height = Math.max(1, els.canvasStage.clientHeight);
+    if (els.mapCanvas.width === width && els.mapCanvas.height === height) return;
+    els.mapCanvas.width = width; els.mapCanvas.height = height;
+    if (state.autoFit) fitView(); else paintMap();
   }
 
-  function resetView() { state.scale = 1; state.offsetX = 24; state.offsetY = 24; drawMap(); }
-  function fitView() {
-    const d = getMapDimensions();
-    if (!d.width || !d.height) return;
-    const margin = 44;
-    const mapSize = mapPixelSize(d.width, d.height, state.tileSize, state.gridMode);
-    const mapWidth = mapSize.width;
-    const mapHeight = mapSize.height;
-    const scaleX = (els.mapCanvas.width - margin * 2) / Math.max(1, mapWidth);
-    const scaleY = (els.mapCanvas.height - margin * 2) / Math.max(1, mapHeight);
-    state.scale = Math.max(0.2, Math.min(6, Math.min(scaleX, scaleY)));
-    state.offsetX = (els.mapCanvas.width - mapWidth * state.scale) / 2;
-    state.offsetY = (els.mapCanvas.height - mapHeight * state.scale) / 2;
+  function zoomMap(factor, x = els.mapCanvas.width / 2, y = els.mapCanvas.height / 2) {
+    const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, state.scale * factor)), ratio = scale / state.scale;
+    state.offsetX = x - (x - state.offsetX) * ratio;
+    state.offsetY = y - (y - state.offsetY) * ratio;
+    state.scale = scale; state.autoFit = false;
     drawMap();
-    setStatus("Fitted map to view.");
+  }
+
+  function resetView() {
+    const d = getMapDimensions(), size = mapPixelSize(d.width, d.height, state.tileSize, state.gridMode);
+    state.scale = 1; state.autoFit = false;
+    state.offsetX = Math.max(16, Math.round((els.mapCanvas.width - size.width) / 2));
+    state.offsetY = Math.max(16, Math.round((els.mapCanvas.height - size.height) / 2));
+    drawMap();
+  }
+  function fitView() {
+    const d = getMapDimensions(), { width, height } = els.mapCanvas;
+    if (!d.width || !d.height) return;
+    const margin = Math.min(24, width * 0.03);
+    const size = mapPixelSize(d.width, d.height, state.tileSize, state.gridMode);
+    state.scale = Math.max(MIN_SCALE, Math.min(6, (width - margin * 2) / size.width, (height - margin * 2) / size.height));
+    state.offsetX = (width - size.width * state.scale) / 2;
+    state.offsetY = (height - size.height * state.scale) / 2;
+    state.autoFit = true;
+    paintMap();
   }
   function getMapDimensions() {
     const first = state.layers[0] || [];
@@ -266,26 +296,17 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     return resized;
   }
 
-
-  function refreshTilesetMetrics() {
-    state.tilesets.forEach(updateTilesetMetrics);
-    recalcTilesetOffsets();
-  }
-
   function createGrid() {
-    const width = clampNumber(els.gridWidthInput.value, 1, 512, 30);
-    const height = clampNumber(els.gridHeightInput.value, 1, 512, 20);
-    state.tileSize = clampNumber(els.tileSizeInput.value, 4, 256, 32);
-    state.gridMode = normalizeGridMode(els.gridModeSelect && els.gridModeSelect.value || state.gridMode);
-    refreshTilesetMetrics();
-    if (state.layers.length) {
-      state.layers = state.layers.map(layer => resizeLayer(layer, width, height));
-      ensureLayerMeta(); state.mapSelection = null; state.moveDrag = null;
-      pushHistory("Resized grid"); updateLayerSelect(); updateLayerList(); drawMap(); updateStats();
-      return;
-    }
-    state.layers = [createLayer(width, height)]; state.layerMeta = [{ visible: true, opacity: 1 }]; state.currentLayer = 0;
-    pushHistory("Created grid"); updateLayerSelect(); updateLayerList(); resetView(); updateStats();
+    const width = clampNumber(els.gridWidthInput.value || NaN, 1, 512, 30);
+    const height = clampNumber(els.gridHeightInput.value || NaN, 1, 512, 20);
+    state.tileSize = clampNumber(els.tileSizeInput.value || NaN, 4, 256, 32);
+    state.gridMode = normalizeGridMode(els.gridModeSelect.value);
+    recalcTilesetOffsets();
+    const first = !state.layers.length;
+    state.layers = first ? [createLayer(width, height)] : state.layers.map(layer => resizeLayer(layer, width, height));
+    ensureLayerMeta(); state.mapSelection = null; state.moveDrag = null;
+    pushHistory(first ? "Created map" : "Resized map"); syncSizeInputs(); updateLayerSelect(); updateLayerList(); updateStats(); fitView();
+    setStatus("The map is " + width + " × " + height + " cells of " + state.tileSize + " px.");
   }
 
   function addLayer() {
@@ -293,7 +314,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     const width = dimensions.width || clampNumber(els.gridWidthInput.value, 1, 512, 30);
     const height = dimensions.height || clampNumber(els.gridHeightInput.value, 1, 512, 20);
     state.layers.push(createLayer(width, height)); state.layerMeta.push({ visible: true, opacity: 1 }); state.currentLayer = state.layers.length - 1;
-    pushHistory("Added layer"); updateLayerSelect(); updateLayerList(); drawMap();
+    pushHistory("Added layer"); updateLayerSelect(); updateLayerList(); drawMap(); updateStats();
   }
 
   function duplicateLayer() {
@@ -311,6 +332,15 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     updateStats();
   }
 
+  function deleteLayer(index) {
+    if (state.layers.length < 2 || !state.layers[index]) return;
+    state.layers.splice(index, 1); state.layerMeta.splice(index, 1);
+    if (state.currentLayer > index || state.currentLayer >= state.layers.length) state.currentLayer -= 1;
+    state.mapSelection = null;
+    pushHistory("Deleted layer"); updateLayerSelect(); updateLayerList(); drawMap(); updateStats();
+    setStatus("Deleted layer " + (index + 1) + ". Ctrl+Z brings it back.");
+  }
+
   function updateLayerSelect() {
     els.layerSelect.innerHTML = "";
     state.layers.forEach((layer, index) => {
@@ -320,7 +350,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     els.layerSelect.value = String(state.currentLayer);
   }
 
-  function moveLayer(fromIndex, toIndex) {
+  function moveLayer(fromIndex, toIndex, commit = true) {
     if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= state.layers.length || toIndex >= state.layers.length) return;
     const [layer] = state.layers.splice(fromIndex, 1);
     const [meta] = state.layerMeta.splice(fromIndex, 1);
@@ -329,7 +359,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     if (state.currentLayer === fromIndex) state.currentLayer = toIndex;
     else if (fromIndex < state.currentLayer && toIndex >= state.currentLayer) state.currentLayer -= 1;
     else if (fromIndex > state.currentLayer && toIndex <= state.currentLayer) state.currentLayer += 1;
-    pushHistory("Reordered layers");
+    if (commit) pushHistory("Reordered layers");
     updateLayerSelect(); updateLayerList(); drawMap(); updateStats();
   }
 
@@ -343,23 +373,13 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
       onSelect: selectLayer,
       onToggleVisible: toggleLayerVisibility,
       onClear: clearLayer,
+      onDelete: deleteLayer,
       onMoveUp: index => moveLayer(index, Math.min(state.layers.length - 1, index + 1)),
       onMoveDown: index => moveLayer(index, Math.max(0, index - 1)),
       onOpacityInput: setLayerOpacityPreview,
       onOpacityCommit: commitLayerOpacity,
       onStartReorder: startLayerPointerReorder
     });
-  }
-
-  function layerRowFromEvent(event) {
-    const row = event.target && event.target.closest ? event.target.closest(".layer-row") : null;
-    if (!row || !els.layerList.contains(row)) return null;
-    const index = Number(row.dataset.layerIndex);
-    return Number.isInteger(index) ? { row, index } : null;
-  }
-
-  function eventTargetClosest(event, selector) {
-    return event && event.target && event.target.closest ? event.target.closest(selector) : null;
   }
 
   function selectLayer(index) {
@@ -389,18 +409,14 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   function commitLayerOpacity(index, value) {
     setLayerOpacityPreview(index, value);
     pushHistory("Changed layer opacity");
-    updateLayerList();
   }
 
   function startLayerPointerReorder(event, index) {
-    const handle = event.currentTarget || eventTargetClosest(event, ".layer-drag-handle");
-    const hit = Number.isInteger(index) ? { index } : layerRowFromEvent(event);
-    if (!handle || !hit || event.button !== 0) return;
+    if (event.button !== 0) return;
     event.preventDefault();
-    event.stopPropagation();
-    selectLayer(hit.index);
-    state.layerReorderDrag = { pointerId: event.pointerId, fromIndex: hit.index, currentIndex: hit.index, startY: event.clientY, active: true };
-    try { handle.setPointerCapture(event.pointerId); } catch {}
+    selectLayer(index);
+    state.layerReorderDrag = { pointerId: event.pointerId, fromIndex: index, currentIndex: index, active: true };
+    els.layerList.classList.add("is-sorting");
     document.addEventListener("pointermove", onLayerPointerReorder);
     document.addEventListener("pointerup", stopLayerPointerReorder, { once: true });
     document.addEventListener("pointercancel", stopLayerPointerReorder, { once: true });
@@ -418,33 +434,28 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     if (!targetRow) return;
     const toIndex = Number(targetRow.dataset.layerIndex);
     if (!Number.isInteger(toIndex) || toIndex === drag.currentIndex) return;
-    moveLayer(drag.currentIndex, toIndex);
+    moveLayer(drag.currentIndex, toIndex, false);
     drag.currentIndex = toIndex;
     state.layerReorderDrag = drag;
   }
 
-  function stopLayerPointerReorder(event) {
+  function stopLayerPointerReorder() {
     const drag = state.layerReorderDrag;
     if (!drag) return;
     state.layerReorderDrag = null;
+    els.layerList.classList.remove("is-sorting");
+    if (drag.currentIndex !== drag.fromIndex) pushHistory("Reordered layers");
     document.removeEventListener("pointermove", onLayerPointerReorder);
+    document.removeEventListener("pointerup", stopLayerPointerReorder);
     document.removeEventListener("pointercancel", stopLayerPointerReorder);
   }
 
   function updateStats() {
-    const dimensions = getMapDimensions();
-    const totalPainted = state.layers.reduce((sum, layer) => sum + layer.reduce((layerSum, row) => layerSum + row.filter(tile => tile >= 0).length, 0), 0);
-    els.tilesetStats.textContent = activeTileset() ? activeTileset().label + " / " + state.columns + " x " + state.rows + " tiles" : "No image";
-    renderTilesetTabs();
-    setStatus(dimensions.width + " x " + dimensions.height + " map, " + totalPainted + " painted tiles, " + modeLabel() + ".");
-  }
-
-  function modeLabel() {
-    const brushMirrorLabel = []
-      .concat(state.brushMirrorX ? ["brush X"] : [])
-      .concat(state.brushMirrorY ? ["brush Y"] : []);
-    const source = state.paintOptions && state.paintOptions.sourceMode !== "stamp" ? " / " + paintOptionsLabel(state.paintOptions.sourceMode) : "";
-    return state.brushMode + " / " + state.mapShapeMode + " / " + gridModeLabel(state.gridMode) + source + (brushMirrorLabel.length ? " / " + brushMirrorLabel.join(" + ") : "");
+    const d = getMapDimensions(), tileset = activeTileset();
+    const painted = state.layers.reduce((sum, layer) => sum + layer.reduce((rows, row) => rows + row.filter(tile => tile >= 0).length, 0), 0);
+    els.tilesetStats.textContent = tileset ? tileset.label + ", " + state.columns + " × " + state.rows + " tiles" : "";
+    els.mapStats.textContent = d.width + " × " + d.height + " cells, " + painted + (painted === 1 ? " tile" : " tiles");
+    els.mapEmpty.hidden = !!state.tilesets.length || painted > 0;
   }
 
   function setGridMode(mode) {
@@ -453,13 +464,23 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     resetPaintSourceSequenceTracking();
     updateStats();
     drawMap();
-    setStatus("Grid projection set to " + gridModeLabel(state.gridMode) + ".");
+    if (state.autoFit) fitView();
+    setStatus(state.gridMode === "isometric" ? "The map is shown as an isometric diamond." : "The map is shown straight.");
+  }
+
+  function markActive(attribute, value) {
+    document.querySelectorAll("[" + attribute + "]").forEach(node => {
+      const active = node.getAttribute(attribute) === value;
+      node.classList.toggle("active", active);
+      node.setAttribute("aria-pressed", String(active));
+    });
   }
 
   function setBrushMode(mode) {
     state.brushMode = ["paint", "erase", "fill", "pick", "move"].includes(mode) ? mode : "paint";
-    document.querySelectorAll("[data-brush-mode]").forEach(node => node.classList.toggle("active", node.getAttribute("data-brush-mode") === state.brushMode));
-    updateStats(); drawMap();
+    markActive("data-brush-mode", state.brushMode);
+    els.mapCanvas.dataset.tool = state.brushMode;
+    drawMap();
   }
 
   function setPaintSourceMode(mode) {
@@ -467,9 +488,16 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     state.paintOptions.sequenceIndex = 0;
     state.paintOptions.lastCellKey = "";
     state.paintOptions.lastTile = -1;
-    document.querySelectorAll("[data-paint-source-mode]").forEach(node => node.classList.toggle("active", node.getAttribute("data-paint-source-mode") === state.paintOptions.sourceMode));
-    updateStats();
-    setStatus("Paint source set to " + paintOptionsLabel(state.paintOptions.sourceMode) + ".");
+    markActive("data-paint-source-mode", state.paintOptions.sourceMode);
+    $("sourceHint").textContent = {
+      stamp: "The selected tiles are placed together, as one block.",
+      random: "Each cell gets a random tile of the selection.",
+      forward: "Each new cell gets the next tile of the selection.",
+      reverse: "Each new cell gets the previous tile of the selection.",
+      pingpong: "The selection runs forward, then back.",
+      noise: "The cell decides the tile, so painting again gives the same result."
+    }[state.paintOptions.sourceMode];
+    setStatus("Painting mode: " + paintOptionsLabel(state.paintOptions.sourceMode) + ".");
   }
 
   function resetPaintSourceSequenceTracking() {
@@ -479,16 +507,16 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
 
   function setMapShapeMode(mode) {
     state.mapShapeMode = ["single", "rect", "rectOutline", "circle"].includes(mode) ? mode : "single";
-    document.querySelectorAll("[data-map-shape-mode]").forEach(node => node.classList.toggle("active", node.getAttribute("data-map-shape-mode") === state.mapShapeMode));
-    updateStats(); drawMap();
+    markActive("data-map-shape-mode", state.mapShapeMode);
+    drawMap();
   }
 
   function setTilesetSelectMode(mode) {
     state.tilesetSelectMode = ["single", "rect", "rectOutline", "circle"].includes(mode) ? mode : "single";
-    document.querySelectorAll("[data-tileset-select-mode]").forEach(node => node.classList.toggle("active", node.getAttribute("data-tileset-select-mode") === state.tilesetSelectMode));
+    markActive("data-tileset-select-mode", state.tilesetSelectMode);
+    els.tilesetCanvas.style.touchAction = state.tilesetSelectMode === "single" ? "pan-x pan-y" : "none";
     drawTileset();
   }
-
 
   function normalizeSmartBrushProfiles() {
     if (!state.smartBrush || typeof state.smartBrush !== "object") state.smartBrush = {};
@@ -526,7 +554,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     if (axis === "x") profile.mirrorX = !!enabled;
     if (axis === "y") profile.mirrorY = !!enabled;
     syncSmartBrushOrientationInputs();
-    setStatus("Smart wall inner-corner source mirror " + axis.toUpperCase() + " " + (enabled ? "enabled." : "disabled."));
+    setStatus("Inner corners " + (enabled ? "are" : "are not") + " mirrored " + (axis === "x" ? "left to right." : "top to bottom."));
   }
 
   function uniqueSmartBrushProfileId() {
@@ -541,9 +569,9 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
       const button = document.createElement("button");
       button.type = "button";
       button.className = "smart-profile-tab";
-      button.classList.toggle("active", profile.id === state.smartBrush.activeProfileId);
-      button.textContent = profile.name;
-      button.addEventListener("click", () => { state.smartBrush.activeProfileId = profile.id; renderSmartBrushManager(); setStatus("Active smart brush: " + profile.name + "."); });
+      button.setAttribute("aria-pressed", String(profile.id === state.smartBrush.activeProfileId));
+      button.textContent = button.title = profile.name;
+      button.addEventListener("click", () => { state.smartBrush.activeProfileId = profile.id; renderSmartBrushManager(); drawMap(); els.smartBrushProfileTabs.querySelector("[aria-pressed=true]").focus(); setStatus("Wall brush: " + profile.name + "."); });
       els.smartBrushProfileTabs.appendChild(button);
     });
   }
@@ -553,7 +581,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     const source = copyActive ? activeSmartBrushProfile() : null;
     const profile = {
       id: uniqueSmartBrushProfileId(),
-      name: (copyActive && source ? source.name + " Copy" : "Brush " + (state.smartBrush.profiles.length + 1)),
+      name: (copyActive && source ? source.name + " copy" : "Brush " + (state.smartBrush.profiles.length + 1)),
       roles: source ? { ...source.roles } : {},
       mirrorX: !!(source && source.mirrorX),
       mirrorY: !!(source && source.mirrorY)
@@ -561,17 +589,29 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     state.smartBrush.profiles.push(profile);
     state.smartBrush.activeProfileId = profile.id;
     renderSmartBrushManager();
-    setStatus("Added smart brush profile: " + profile.name + ".");
+    setStatus("Added wall brush " + profile.name + ".");
   }
 
-  function renameSmartBrushProfile() {
+  // Small dialog for a name or a yes/no question. Gives null when cancelled.
+  function ask({ title, text = "", value, confirm = "OK", danger = false }) {
+    const dialog = $("askDialog"), input = $("askInput"), button = $("askConfirm");
+    $("askTitle").textContent = title;
+    $("askText").textContent = text; $("askText").hidden = !text;
+    input.hidden = value === undefined; input.value = value || "";
+    button.textContent = confirm; button.classList.toggle("primary", !danger); button.classList.toggle("danger", danger);
+    dialog.returnValue = "";
+    dialog.showModal();
+    if (value !== undefined) input.select();
+    return new Promise(resolve => dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok" ? input.value.trim() : null), { once: true }));
+  }
+
+  async function renameSmartBrushProfile() {
     const profile = activeSmartBrushProfile();
-    const next = prompt("Smart brush profile name", profile.name);
-    if (next === null) return;
-    const name = next.trim();
+    const name = await ask({ title: "Rename wall brush", value: profile.name, confirm: "Rename" });
     if (!name) return;
     profile.name = name;
     renderSmartBrushManager();
+    setStatus("Renamed the wall brush to " + name + ".");
   }
 
   function deleteSmartBrushProfile() {
@@ -580,31 +620,32 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
       activeSmartBrushProfile().roles = {};
       renderSmartBrushManager();
       setSmartBrushEnabled(false);
-      setStatus("Cleared the only smart brush profile.");
+      setStatus("Cleared the last wall brush.");
       return;
     }
     const index = state.smartBrush.profiles.findIndex(profile => profile.id === state.smartBrush.activeProfileId);
-    state.smartBrush.profiles.splice(Math.max(0, index), 1);
+    const [removed] = state.smartBrush.profiles.splice(Math.max(0, index), 1);
     state.smartBrush.activeProfileId = state.smartBrush.profiles[Math.max(0, index - 1)].id;
     renderSmartBrushManager();
+    setStatus("Deleted wall brush " + removed.name + ".");
   }
 
   const smartBrushRoles = [
     { role: "single", label: "Single", hint: "Dot or isolated post", mask: 0, icon: "connect" },
     { role: "hStart", label: "Line left cap", hint: "Connects right", mask: 2, visualMask: 8, icon: "connect" },
-    { role: "hMid", label: "Line middle", hint: "Connects left + right", mask: 10, icon: "connect" },
+    { role: "hMid", label: "Line middle, across", hint: "Connects left + right", mask: 10, icon: "connect" },
     { role: "hEnd", label: "Line right cap", hint: "Connects left", mask: 8, visualMask: 2, icon: "connect" },
     { role: "vStart", label: "Line top cap", hint: "Connects down", mask: 4, visualMask: 1, icon: "connect" },
-    { role: "vMid", label: "Line middle", hint: "Connects up + down", mask: 5, icon: "connect" },
+    { role: "vMid", label: "Line middle, down", hint: "Connects up + down", mask: 5, icon: "connect" },
     { role: "vEnd", label: "Line bottom cap", hint: "Connects up", mask: 1, visualMask: 4, icon: "connect" },
     { role: "cornerSE", label: "Corner up-left", hint: "Visible top + left corner", mask: 6, visualMask: 9, icon: "edge" },
     { role: "cornerSW", label: "Corner up-right", hint: "Visible top + right corner", mask: 12, visualMask: 3, icon: "edge" },
     { role: "cornerNE", label: "Corner down-left", hint: "Visible bottom + left corner", mask: 3, visualMask: 12, icon: "edge" },
     { role: "cornerNW", label: "Corner down-right", hint: "Visible bottom + right corner", mask: 9, visualMask: 6, icon: "edge" },
-    { role: "innerNW", label: "Inner corner up-left", hint: "Hole/cutout at top-left", mask: 15, visualMask: 9, icon: "inner" },
-    { role: "innerNE", label: "Inner corner up-right", hint: "Hole/cutout at top-right", mask: 15, visualMask: 3, icon: "inner" },
-    { role: "innerSE", label: "Inner corner down-right", hint: "Hole/cutout at bottom-right", mask: 15, visualMask: 6, icon: "inner" },
-    { role: "innerSW", label: "Inner corner down-left", hint: "Hole/cutout at bottom-left", mask: 15, visualMask: 12, icon: "inner" },
+    { role: "innerNW", label: "Inner corner up-left", hint: "Cutout at top-left", mask: 15, visualMask: 9, icon: "inner" },
+    { role: "innerNE", label: "Inner corner up-right", hint: "Cutout at top-right", mask: 15, visualMask: 3, icon: "inner" },
+    { role: "innerSE", label: "Inner corner down-right", hint: "Cutout at bottom-right", mask: 15, visualMask: 6, icon: "inner" },
+    { role: "innerSW", label: "Inner corner down-left", hint: "Cutout at bottom-left", mask: 15, visualMask: 12, icon: "inner" },
     { role: "cross", label: "Center", hint: "Fully surrounded tile", mask: 15, visualMask: 0, icon: "edge" },
     { role: "teeN", label: "Top edge", hint: "Visible top edge", mask: 14, visualMask: 1, icon: "edge" },
     { role: "teeE", label: "Right edge", hint: "Visible right edge", mask: 13, visualMask: 2, icon: "edge" },
@@ -623,6 +664,11 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     return getBrushSize(brush);
   }
 
+  function mirrorText(what, x, y) {
+    if (!x && !y) return what + " is not mirrored.";
+    return what + " is mirrored " + [x && "left to right", y && "top to bottom"].filter(Boolean).join(" and ") + ".";
+  }
+
   function setBrushMirror(axis, enabled) {
     if (axis === "x") state.brushMirrorX = !!enabled;
     if (axis === "y") state.brushMirrorY = !!enabled;
@@ -630,14 +676,14 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     if (els.brushMirrorYInput) els.brushMirrorYInput.checked = state.brushMirrorY;
     updateStats();
     drawMap();
-    setStatus("Brush mirror " + (state.brushMirrorX ? "X" : "") + (state.brushMirrorX && state.brushMirrorY ? " + " : "") + (state.brushMirrorY ? "Y" : "") + ((!state.brushMirrorX && !state.brushMirrorY) ? "off" : "") + ".");
+    setStatus(mirrorText("The brush", state.brushMirrorX, state.brushMirrorY));
   }
 
   function flipCurrentBrush(axis) {
     state.brushTiles = flipBrushTiles(state.brushTiles, axis);
     drawTileset();
     drawMap();
-    setStatus("Flipped brush " + (axis === "y" ? "vertically." : "horizontally."));
+    setStatus("Flipped the brush " + (axis === "y" ? "top to bottom." : "left to right."));
   }
 
   function mirroredAnchorsForBrush(x, y, brush) {
@@ -673,13 +719,12 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     if (els.mirrorXInput) els.mirrorXInput.checked = state.mirrorX;
     if (els.mirrorYInput) els.mirrorYInput.checked = state.mirrorY;
     drawMap();
-    setStatus("Map mirror " + (state.mirrorX ? "X" : "") + (state.mirrorX && state.mirrorY ? " + " : "") + (state.mirrorY ? "Y" : "") + ((!state.mirrorX && !state.mirrorY) ? "off" : "") + ".");
+    setStatus(mirrorText("Painting", state.mirrorX, state.mirrorY));
   }
 
   function setSmartBrushEnabled(enabled) {
     state.smartBrush.enabled = !!enabled;
     if (els.smartBrushEnabledInput) els.smartBrushEnabledInput.checked = state.smartBrush.enabled;
-    updateStats();
     drawMap();
   }
 
@@ -712,7 +757,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
 
   function addSmartRoleTile(role, tile) {
     if (!Number.isFinite(tile) || tile < 0) {
-      setStatus("Select a tileset tile before adding a smart brush variant.");
+      setStatus("Select a tile in the tileset first.", "error");
       return;
     }
     setSmartRoleTileList(role, [...smartRoleTileList(role), tile]);
@@ -724,7 +769,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
 
   function replaceSmartRoleTile(role, tile) {
     if (!Number.isFinite(tile) || tile < 0) {
-      setStatus("Select a tileset tile before replacing a smart brush role.");
+      setStatus("Select a tile in the tileset first.", "error");
       return;
     }
     setSmartRoleTileList(role, [tile]);
@@ -737,7 +782,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   function replaceSmartRoleSelection(role) {
     const tiles = selectedBrushTileList();
     if (!tiles.length) {
-      setStatus("Select one or more tiles in the tileset before replacing this role.");
+      setStatus("Select tiles in the tileset first.", "error");
       return false;
     }
     setSmartRoleTileList(role, tiles);
@@ -747,7 +792,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   function addSmartRoleSelection(role) {
     const tiles = selectedBrushTileList();
     if (!tiles.length) {
-      setStatus("Select one or more tiles in the tileset before adding variants.");
+      setStatus("Select tiles in the tileset first.", "error");
       return false;
     }
     setSmartRoleTileList(role, [...smartRoleTileList(role), ...tiles]);
@@ -799,10 +844,6 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
       if (Number.isFinite(tile) && tile >= 0) return tile;
     }
     return Number.isFinite(state.selectedTile) ? state.selectedTile : 0;
-  }
-
-  function smartFallback(...roles) {
-    return smartFallbackAt(0, 0, ...roles);
   }
 
   function smartCellKey(x, y) {
@@ -1044,10 +1085,11 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   }
 
   function autoMapSmartBrushFromSelection(appendVariants = false) {
+    if (!state.tilesets.length) { setStatus("Add a tileset first.", "error"); return; }
     const brushParts = smartAutoMapBrushParts(state.brushTiles);
     const brush = cropBrushToContent(brushParts.mainBrush);
     if (!brush.length) {
-      setStatus("Select a 3x3+ block, a 3-tile line, or one tile in the tileset before auto-mapping.");
+      setStatus("Select a block of 3 × 3 tiles, a strip of 3 or one tile in the tileset first.", "error");
       return;
     }
     const at = (x, y) => brush[y] && Number.isFinite(brush[y][x]) && brush[y][x] >= 0 ? brush[y][x] : undefined;
@@ -1083,7 +1125,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     const mapped = {};
 
     if (!all.length) {
-      setStatus("The selected brush does not contain any tiles to auto-map.");
+      setStatus("The selection has no tiles.", "error");
       return;
     }
 
@@ -1125,7 +1167,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     (brushParts.innerCornerBrushes || []).forEach(innerBrush => mapInnerCornerBrush(innerBrush, put));
 
     if (!Object.keys(mapped).length) {
-      setStatus("Could not auto-map that selection. Try a 3x3+ block, a 3-tile strip, or use the role buttons manually.");
+      setStatus("That selection does not fit. Try a block of 3 × 3 tiles, a strip of 3, or set the positions one by one.", "error");
       return;
     }
     Object.entries(mapped).forEach(([role, value]) => setSmartRoleTileList(role, value));
@@ -1133,17 +1175,14 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     setSmartBrushEnabled(true);
     const assignedRoles = Object.keys(mapped).filter(role => smartRoleTileList(role).length);
     const variantCount = assignedRoles.reduce((sum, role) => sum + smartRoleTileList(role).length, 0);
-    setStatus((appendVariants ? "Added variants to " : "Auto-mapped ") + assignedRoles.length + " roles with " + variantCount + " assigned tile" + (variantCount === 1 ? "" : "s") + ".");
+    setStatus((appendVariants ? "Added variants. " : "") + "Filled " + assignedRoles.length + " positions with " + variantCount + " tile" + (variantCount === 1 ? "" : "s") + ".");
   }
 
   function drawSmartConnectionIcon(canvas, mask, mode = "connect") {
     const ctx = canvas.getContext("2d");
-    const size = 54;
-    canvas.width = size; canvas.height = size;
-    ctx.clearRect(0, 0, size, size);
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff8a4d";
-    ctx.strokeStyle = "rgba(255,255,255,0.2)"; ctx.lineWidth = 1; ctx.strokeRect(9.5, 9.5, 35, 35);
-    ctx.strokeStyle = accent; ctx.fillStyle = accent; ctx.lineCap = "round";
+    canvas.width = canvas.height = 54;
+    ctx.strokeStyle = colors.line; ctx.lineWidth = 1; ctx.strokeRect(9.5, 9.5, 35, 35);
+    ctx.strokeStyle = ctx.fillStyle = colors.muted; ctx.lineCap = "round";
     const line = (x1, y1, x2, y2, width = 7) => { ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
     if (mode === "edge" || mode === "inner") {
       if (mask === 0) { ctx.fillRect(19, 19, 16, 16); return; }
@@ -1164,98 +1203,84 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     if (mask & 8) line(27, 27, 8, 27);
   }
 
-  function drawSmartTilePreview(canvas, tileValue) {
+  function drawTileAt(ctx, tile, x, y, size) {
+    const hit = resolveTile(tile);
+    if (!hit) return;
+    const source = tilesetTileSize(hit.tileset);
+    ctx.imageSmoothingEnabled = source > size;
+    ctx.drawImage(hit.tileset.image, (hit.local % hit.tileset.columns) * source, Math.floor(hit.local / hit.tileset.columns) * source, source, source, x, y, size, size);
+  }
+
+  // One tile, or the first four variants and how many more there are.
+  function drawSmartTilePreview(canvas, tiles) {
     const ctx = canvas.getContext("2d");
-    canvas.width = 54; canvas.height = 54;
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, 54, 54);
-    ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fillRect(0, 0, 54, 54);
-    const tiles = normalizeSmartRoleTiles(tileValue);
-    if (!tiles.length) {
-      ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.strokeRect(0.5, 0.5, 53, 53);
-      ctx.fillStyle = "rgba(255,255,255,0.42)"; ctx.font = "20px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("?", 27, 27);
-      return;
-    }
-    const drawTile = (tile, x, y, w, h) => {
-      const resolved = resolveTile(tile);
-      if (!resolved) return;
-      const size = tilesetTileSize(resolved.tileset);
-      const sx = (resolved.local % resolved.tileset.columns) * size;
-      const sy = Math.floor(resolved.local / resolved.tileset.columns) * size;
-      ctx.drawImage(resolved.tileset.image, sx, sy, size, size, x, y, w, h);
-    };
-    if (tiles.length === 1) {
-      drawTile(tiles[0], 3, 3, 48, 48);
-      return;
-    }
-    tiles.slice(0, 4).forEach((tile, index) => drawTile(tile, 3 + (index % 2) * 24, 3 + Math.floor(index / 2) * 24, 23, 23));
+    canvas.width = canvas.height = 54;
+    if (tiles.length === 1) { drawTileAt(ctx, tiles[0], 3, 3, 48); return; }
+    tiles.slice(0, 4).forEach((tile, index) => drawTileAt(ctx, tile, 3 + (index % 2) * 25, 3 + Math.floor(index / 2) * 25, 23));
     if (tiles.length > 4) {
-      ctx.fillStyle = "rgba(0,0,0,0.68)"; ctx.fillRect(28, 35, 23, 16);
-      ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.font = "10px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("+" + (tiles.length - 4), 39.5, 43);
+      ctx.fillStyle = colors.raised; ctx.fillRect(24, 32, 30, 22);
+      ctx.fillStyle = colors.text; ctx.font = "600 17px Inter, system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("+" + (tiles.length - 4), 39, 44);
     }
   }
-
-  function drawSmartVariantChip(canvas, tile) {
-    const ctx = canvas.getContext("2d");
-    canvas.width = 24; canvas.height = 24;
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, 24, 24);
-    ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fillRect(0, 0, 24, 24);
-    const resolved = resolveTile(tile);
-    if (resolved) {
-      const size = tilesetTileSize(resolved.tileset);
-      const sx = (resolved.local % resolved.tileset.columns) * size;
-      const sy = Math.floor(resolved.local / resolved.tileset.columns) * size;
-      ctx.drawImage(resolved.tileset.image, sx, sy, size, size, 2, 2, 20, 20);
-    }
-    ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.strokeRect(0.5, 0.5, 23, 23);
-  }
-
 
   function renderSmartBrushManager() {
-    normalizeSmartBrushProfiles();
     renderSmartBrushProfiles();
     syncSmartBrushOrientationInputs();
-    if (!els.smartBrushRoleGrid) return;
+    const focused = els.smartBrushRoleGrid.contains(document.activeElement);
     els.smartBrushRoleGrid.innerHTML = "";
-    smartBrushRoles.forEach(({ role, label, hint, mask, visualMask, icon }) => {
-      const row = document.createElement("article");
-      row.className = "smart-role-card";
-      const tiles = smartRoleTileList(role);
-      const hasTile = tiles.length > 0;
-      row.classList.toggle("is-set", hasTile);
-      const tileText = !hasTile ? "Not set" : tiles.length === 1 ? "Tile " + tiles[0] : tiles.length + " variants: " + tiles.join(", ");
-      row.innerHTML = "<div class='smart-role-visuals'><canvas data-act='icon' aria-hidden='true'></canvas><canvas data-act='preview' aria-hidden='true'></canvas></div><div class='smart-role-copy'><strong>" + label + "</strong><span>" + hint + "</span><em title='" + tileText + "'>" + tileText + "</em></div><div class='smart-variant-list' data-act='variants'></div><div class='smart-role-actions'><button class='smart-action-button' type='button' data-act='use'>" + renderSmartActionSvg("replace") + "<span>Replace Tile</span></button><button class='smart-action-button' type='button' data-act='add'>" + renderSmartActionSvg("add") + "<span>Add Tile</span></button><button class='smart-action-button' type='button' data-act='replaceSelection'>" + renderSmartActionSvg("selectionReplace") + "<span>Replace Selection</span></button><button class='smart-action-button' type='button' data-act='addSelection'>" + renderSmartActionSvg("selectionAdd") + "<span>Add Selection</span></button><button class='smart-action-button smart-action-clear' type='button' data-act='clear' title='Clear role'>" + renderSmartActionSvg("clear") + "<span>Clear</span></button></div>";
-      drawSmartConnectionIcon(row.querySelector("[data-act='icon']"), Number.isFinite(visualMask) ? visualMask : mask, icon);
-      drawSmartTilePreview(row.querySelector("[data-act='preview']"), tiles);
-      const variantList = row.querySelector("[data-act='variants']");
-      if (tiles.length) {
-        tiles.forEach((tile, index) => {
-          const pill = document.createElement("button");
-          pill.type = "button";
-          pill.className = "smart-variant-pill";
-          pill.title = "Remove tile " + tile + " from " + label;
-          const chipCanvas = document.createElement("canvas");
-          const chipLabel = document.createElement("span");
-          chipLabel.textContent = (index + 1) + ": " + tile + " ×";
-          pill.append(chipCanvas, chipLabel);
-          drawSmartVariantChip(chipCanvas, tile);
-          pill.addEventListener("click", () => { removeSmartRoleTile(role, tile); renderSmartBrushManager(); setStatus("Removed tile " + tile + " from " + label + "."); });
-          variantList.appendChild(pill);
-        });
-      } else {
-        const empty = document.createElement("span");
-        empty.className = "smart-variant-empty";
-        empty.textContent = "No variants yet";
-        variantList.appendChild(empty);
-      }
-      row.querySelector("[data-act='use']").addEventListener("click", () => { replaceSmartRoleTile(role, state.selectedTile); renderSmartBrushManager(); setSmartBrushEnabled(true); });
-      row.querySelector("[data-act='add']").addEventListener("click", () => { addSmartRoleTile(role, state.selectedTile); renderSmartBrushManager(); setSmartBrushEnabled(true); });
-      row.querySelector("[data-act='replaceSelection']").addEventListener("click", () => { if (replaceSmartRoleSelection(role)) { renderSmartBrushManager(); setSmartBrushEnabled(true); } });
-      row.querySelector("[data-act='addSelection']").addEventListener("click", () => { if (addSmartRoleSelection(role)) { renderSmartBrushManager(); setSmartBrushEnabled(true); } });
-      row.querySelector("[data-act='clear']").addEventListener("click", () => { setSmartRoleTileList(role, []); renderSmartBrushManager(); });
-      els.smartBrushRoleGrid.appendChild(row);
+    smartBrushRoles.forEach(({ role, label, mask, visualMask, icon: kind }) => {
+      const tiles = smartRoleTileList(role), button = document.createElement("button"), canvas = document.createElement("canvas");
+      button.type = "button";
+      button.className = "smart-role" + (tiles.length ? " is-set" : "");
+      button.dataset.role = role;
+      button.title = label + (tiles.length ? "" : " (not set)");
+      button.setAttribute("aria-label", button.title);
+      button.setAttribute("aria-pressed", String(role === state.selectedRole));
+      if (tiles.length) drawSmartTilePreview(canvas, tiles); else drawSmartConnectionIcon(canvas, visualMask ?? mask, kind);
+      button.append(canvas);
+      button.addEventListener("click", () => { state.selectedRole = role; renderSmartBrushManager(); });
+      els.smartBrushRoleGrid.append(button);
+      if (focused && role === state.selectedRole) button.focus();
     });
+    renderSmartRoleDetail();
+  }
+
+  function renderSmartRoleDetail() {
+    const { role, label, hint } = smartBrushRoles.find(entry => entry.role === state.selectedRole);
+    const tiles = smartRoleTileList(role), detail = els.smartRoleDetail;
+    const focusedAct = detail.contains(document.activeElement) ? document.activeElement.dataset.act : "";
+    const action = (act, name, text, title) => "<button class='small' type='button' data-act='" + act + "' title='" + title + "'>" + icon(name) + text + "</button>";
+    detail.innerHTML = "<div class='smart-role-name'><strong>" + label + "</strong><small>" + hint + "</small></div><div class='smart-variant-list'></div><div class='smart-role-actions'>"
+      + action("use", "arrow-repeat", "Set tile", "Use only the selected tile here") + action("add", "plus-lg", "Add tile", "Add the selected tile as a variant")
+      + action("replaceSelection", "grid-3x3-gap", "Set selection", "Use only the tiles selected in the tileset here") + action("addSelection", "plus-square", "Add selection", "Add all tiles selected in the tileset as variants")
+      + "</div>" + action("clear", "x-lg", "Clear this position", "Remove all tiles from this position");
+    const list = detail.querySelector(".smart-variant-list");
+    tiles.forEach(tile => {
+      const chip = document.createElement("button"), canvas = document.createElement("canvas");
+      chip.type = "button"; chip.className = "smart-variant"; chip.title = "Remove tile " + tile; chip.setAttribute("aria-label", chip.title);
+      canvas.width = canvas.height = 32;
+      drawTileAt(canvas.getContext("2d"), tile, 0, 0, 32);
+      chip.append(canvas);
+      chip.insertAdjacentHTML("beforeend", icon("x"));
+      chip.addEventListener("click", () => { removeSmartRoleTile(role, tile); renderSmartBrushManager(); drawMap(); setStatus("Removed tile " + tile + " from " + label.toLowerCase() + "."); });
+      list.append(chip);
+    });
+    if (!tiles.length) list.innerHTML = "<small>No tile set</small>";
+    const run = (act, change) => detail.querySelector("[data-act='" + act + "']").addEventListener("click", () => {
+      if (!state.tilesets.length && act !== "clear") { setStatus("Add a tileset first.", "error"); return; }
+      if (change() === false) return;
+      renderSmartBrushManager();
+      if (act === "clear") drawMap(); else setSmartBrushEnabled(true);
+      const count = smartRoleTileList(role).length;
+      setStatus(label + (count ? " uses " + count + (count === 1 ? " tile." : " tiles.") : " is empty now."));
+    });
+    run("use", () => replaceSmartRoleTile(role, state.selectedTile));
+    run("add", () => addSmartRoleTile(role, state.selectedTile));
+    run("replaceSelection", () => replaceSmartRoleSelection(role));
+    run("addSelection", () => addSmartRoleSelection(role));
+    run("clear", () => setSmartRoleTileList(role, []));
+    detail.querySelector("[data-act='clear']").disabled = !tiles.length;
+    if (focusedAct) detail.querySelector("[data-act='" + focusedAct + "']").focus();
   }
 
   function setSingleSelectedTile(tile) {
@@ -1266,12 +1291,21 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     drawTileset();
   }
 
+  // Selects a tile anywhere, also in a tileset that is not shown right now.
+  function pickTile(tile) {
+    const hit = resolveTile(tile);
+    if (hit && hit.tileset !== activeTileset()) {
+      state.activeTilesetIndex = state.tilesets.indexOf(hit.tileset);
+      syncActiveTilesetFields(); renderTilesetTabs(); updateStats();
+    }
+    state.selectedTile = tile; state.brushTiles = [[tile]];
+    drawTileset(); setBrushMode("paint"); setStatus("Picked tile " + tile + ".");
+  }
+
   function tilesetCellFromEvent(event) {
-    const rect = els.tilesetCanvas.getBoundingClientRect();
-    const scaleX = els.tilesetCanvas.width / Math.max(1, rect.width);
-    const scaleY = els.tilesetCanvas.height / Math.max(1, rect.height);
-    const size = activeTilesetTileSize();
-    return { x: Math.max(0, Math.min(state.columns - 1, Math.floor(((event.clientX - rect.left) * scaleX) / size))), y: Math.max(0, Math.min(state.rows - 1, Math.floor(((event.clientY - rect.top) * scaleY) / size))) };
+    const rect = els.tilesetCanvas.getBoundingClientRect(), size = activeTilesetTileSize();
+    const cell = (at, length, pixels, count) => Math.max(0, Math.min(count - 1, Math.floor(at / Math.max(1, length) * pixels / size)));
+    return { x: cell(event.clientX - rect.left, rect.width, state.image.width, state.columns), y: cell(event.clientY - rect.top, rect.height, state.image.height, state.rows) };
   }
 
   function isCircleCell(x, y, minX, maxX, minY, maxY) {
@@ -1335,31 +1369,23 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     return buildActiveTilesetBrushFromMap(merged);
   }
 
-
   function renderTilesetTabs() {
-    if (!els.tilesetTabs) return;
+    const focused = els.tilesetTabs.contains(document.activeElement);
+    els.tilesetTabs.hidden = state.tilesets.length < 2;
     els.tilesetTabs.innerHTML = "";
     state.tilesets.forEach((tileset, index) => {
-      const button = document.createElement("button");
+      const button = document.createElement("button"), active = index === state.activeTilesetIndex;
       button.type = "button";
-      button.className = "tileset-tab" + (index === state.activeTilesetIndex ? " active" : "");
-      button.dataset.tilesetIndex = String(index);
-      button.textContent = (index + 1) + ": " + tileset.label;
-      button.addEventListener("pointerdown", event => {
-        if (event.button !== undefined && event.button !== 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        switchTileset(index);
-      }, { capture: true });
-      button.addEventListener("click", event => {
-        event.preventDefault();
-        event.stopPropagation();
-        switchTileset(index);
-      });
-      button.addEventListener("mouseenter", event => showTilesetPreview(index, event));
-      button.addEventListener("mousemove", event => moveTilesetPreview(event));
-      button.addEventListener("mouseleave", hideTilesetPreview);
+      button.className = "tileset-tab";
+      button.setAttribute("aria-pressed", String(active));
+      button.textContent = tileset.label;
+      button.addEventListener("click", () => { hideTilesetPreview(); switchTileset(index); });
+      button.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") showTilesetPreview(index, event); });
+      button.addEventListener("pointermove", moveTilesetPreview);
+      button.addEventListener("pointerleave", hideTilesetPreview);
       els.tilesetTabs.appendChild(button);
+      if (active && focused) button.focus();
+      if (active) els.tilesetTabs.scrollTop = button.offsetTop - els.tilesetTabs.clientHeight / 2;
     });
   }
 
@@ -1379,21 +1405,23 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     if (!tileset || !els.tilesetTabPreview) return;
     els.tilesetTabPreview.querySelector("img").src = tileset.url;
     els.tilesetTabPreview.querySelector("strong").textContent = tileset.label;
-    els.tilesetTabPreview.querySelector("span").textContent = tileset.columns + " x " + tileset.rows + " tiles";
-    els.tilesetTabPreview.classList.remove("hidden");
+    els.tilesetTabPreview.querySelector("span").textContent = tileset.columns + " × " + tileset.rows + " tiles";
+    els.tilesetTabPreview.hidden = false;
     moveTilesetPreview(event);
   }
 
+  // Next to the list, so it does not cover the tiles below.
   function moveTilesetPreview(event) {
-    if (!els.tilesetTabPreview || els.tilesetTabPreview.classList.contains("hidden")) return;
-    const width = els.tilesetTabPreview.offsetWidth || 210;
-    const height = els.tilesetTabPreview.offsetHeight || 190;
-    els.tilesetTabPreview.style.left = Math.max(10, Math.min(window.innerWidth - width - 10, event.clientX + 14)) + "px";
-    els.tilesetTabPreview.style.top = Math.max(10, Math.min(window.innerHeight - height - 10, event.clientY + 14)) + "px";
+    const preview = els.tilesetTabPreview;
+    if (preview.hidden) return;
+    const list = els.tilesetTabs.getBoundingClientRect(), width = preview.offsetWidth, height = preview.offsetHeight;
+    const left = list.right + 28 + width < window.innerWidth ? list.right + 18 : window.innerWidth - width - 10;
+    preview.style.left = left + "px";
+    preview.style.top = Math.max(10, Math.min(window.innerHeight - height - 10, event.clientY - 20)) + "px";
   }
 
   function hideTilesetPreview() {
-    if (els.tilesetTabPreview) els.tilesetTabPreview.classList.add("hidden");
+    els.tilesetTabPreview.hidden = true;
   }
 
   function addTileset(image, label, url, options = {}) {
@@ -1412,7 +1440,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   function duplicateActiveTileset() {
     const source = activeTileset();
     if (!source) {
-      setStatus("Load or select a tileset before duplicating.");
+      setStatus("Add a tileset first.", "error");
       return;
     }
     const local = Math.max(0, Math.min(source.tileCount - 1, selectedTileLocal()));
@@ -1445,6 +1473,34 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     setStatus("Duplicated tileset " + source.label + " as " + duplicate.label + ".");
   }
 
+  async function removeActiveTileset() {
+    const tileset = activeTileset();
+    if (!tileset) return;
+    const used = state.layers.flat(2).filter(tile => tile >= tileset.firstTile && tile < tileset.firstTile + tileset.tileCount).length;
+    if (used && await ask({ title: "Remove " + tileset.label + "?", text: used + (used === 1 ? " painted tile uses" : " painted tiles use") + " it and will be erased. This cannot be undone.", confirm: "Remove", danger: true }) === null) return;
+    changeTilesets(() => { state.tilesets.splice(state.tilesets.indexOf(tileset), 1); state.activeTilesetIndex = Math.max(0, state.activeTilesetIndex - 1); });
+    state.selectedTile = activeTileset() ? activeTileset().firstTile : 0;
+    state.brushTiles = [[state.selectedTile]];
+    renderTilesetTabs(); renderSmartBrushManager(); drawTileset(); drawMap(); updateLayerList(); updateStats();
+    setStatus("Removed " + tileset.label + ".");
+  }
+
+  // Dropped or chosen files: images become tilesets, a JSON file opens as a map.
+  async function openFiles(files) {
+    const map = files.find(file => /\.json$/i.test(file.name));
+    if (map) { await openMapFile(map); return; }
+    const images = files.filter(file => file.type.startsWith("image/"));
+    if (!images.length) { setStatus("Use image files for tiles or a JSON file for a map.", "error"); return; }
+    setStatus("Loading images...");
+    try { await addUploadedTilesets(images); } catch (error) { setStatus(error.message, "error"); }
+  }
+
+  async function openMapFile(file) {
+    let payload;
+    try { payload = JSON.parse(await file.text()); } catch { setStatus(file.name + " is not a JSON file.", "error"); return; }
+    try { await importMap(payload); } catch (error) { setStatus("Could not open " + file.name + ": " + error.message, "error"); }
+  }
+
   async function addUploadedTilesets(files) {
     if (!files.length) return;
     const uploadMode = String(els.uploadModeSelect && els.uploadModeSelect.value || "separate");
@@ -1459,38 +1515,55 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     setStatus("Added " + uploads.length + (uploads.length === 1 ? " tileset." : " tilesets."));
   }
 
-  async function restoreTilesetsFromPayload(entries) {
-    state.tilesets = await restoreTilesetsFromEntries(entries, state.tileSize);
-    state.activeTilesetIndex = 0;
-    recalcTilesetOffsets();
-    syncActiveTilesetFields();
-    state.selectedTile = activeTileset() ? activeTileset().firstTile : 0;
-    state.brushTiles = [[state.selectedTile]];
-    drawTileset();
+  function tilesetScale() {
+    const width = els.tilesetView.clientWidth || 260, size = activeTilesetTileSize();
+    return state.tilesetZoom * Math.max(20 / size, Math.min(56 / size, width / state.image.width));
   }
 
   function drawTileset() {
     const canvas = els.tilesetCanvas;
-    if (!state.imageLoaded) {
-      canvas.width = 320; canvas.height = 160; tilesetCtx.setTransform(1, 0, 0, 1, 0, 0); tilesetCtx.clearRect(0, 0, canvas.width, canvas.height);
-      tilesetCtx.fillStyle = "rgba(255,255,255,0.08)"; tilesetCtx.fillRect(0, 0, canvas.width, canvas.height);
-      tilesetCtx.fillStyle = "#d7c7bd"; tilesetCtx.font = "14px system-ui"; tilesetCtx.fillText("Load a spritesheet to select tiles.", 18, 34); return;
-    }
-    canvas.width = state.image.width; canvas.height = state.image.height; tilesetCtx.setTransform(1, 0, 0, 1, 0, 0); tilesetCtx.imageSmoothingEnabled = false; tilesetCtx.clearRect(0, 0, canvas.width, canvas.height); drawTransparencyCheckerboard(tilesetCtx, canvas.width, canvas.height, 12); tilesetCtx.drawImage(state.image, 0, 0);
-    const tileSize = activeTilesetTileSize();
-    tilesetCtx.strokeStyle = "rgba(255,255,255,0.18)"; tilesetCtx.lineWidth = 1;
-    for (let x = 0; x <= state.columns; x++) { tilesetCtx.beginPath(); tilesetCtx.moveTo(x * tileSize, 0); tilesetCtx.lineTo(x * tileSize, state.rows * tileSize); tilesetCtx.stroke(); }
-    for (let y = 0; y <= state.rows; y++) { tilesetCtx.beginPath(); tilesetCtx.moveTo(0, y * tileSize); tilesetCtx.lineTo(state.columns * tileSize, y * tileSize); tilesetCtx.stroke(); }
-    const drawCell = (tile, alpha) => {
-      if (tile < 0) return;
-      const local = tile - (activeTileset()?.firstTile || 0);
-      if (local < 0 || local >= state.columns * state.rows) return;
-      const x = local % state.columns, y = Math.floor(local / state.columns);
-      tilesetCtx.fillStyle = "rgba(255,255,255," + alpha + ")"; tilesetCtx.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
-      tilesetCtx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff8a4d"; tilesetCtx.lineWidth = 3; tilesetCtx.strokeRect(x * tileSize + 2, y * tileSize + 2, tileSize - 4, tileSize - 4);
-    };
-    state.brushTiles.flat().forEach(tile => drawCell(tile, 0.18));
-    if (state.tilesetDrag) makeTilesetSelection(state.tilesetDrag.start, state.tilesetDrag.end, state.tilesetSelectMode).flat().forEach(tile => drawCell(tile, 0.28));
+    canvas.hidden = !state.imageLoaded; els.tilesetEmpty.hidden = state.imageLoaded;
+    if (!state.imageLoaded) return;
+    const zoom = tilesetScale(), tileSize = activeTilesetTileSize();
+    // Drawn at the size it is shown, so grid lines stay sharp on small pixel art.
+    const draw = Math.max(1, Math.min(4, Math.round(zoom)));
+    canvas.style.width = state.image.width * zoom + "px";
+    canvas.width = state.image.width * draw; canvas.height = state.image.height * draw;
+    tilesetCtx.imageSmoothingEnabled = false;
+    drawTransparencyCheckerboard(tilesetCtx, canvas.width, canvas.height);
+    tilesetCtx.scale(draw, draw);
+    tilesetCtx.drawImage(state.image, 0, 0);
+    tilesetCtx.globalAlpha = 0.6; tilesetCtx.strokeStyle = colors.line; tilesetCtx.lineWidth = 1 / zoom;
+    tilesetCtx.beginPath();
+    for (let x = 0; x <= state.columns; x++) { tilesetCtx.moveTo(x * tileSize, 0); tilesetCtx.lineTo(x * tileSize, state.rows * tileSize); }
+    for (let y = 0; y <= state.rows; y++) { tilesetCtx.moveTo(0, y * tileSize); tilesetCtx.lineTo(state.columns * tileSize, y * tileSize); }
+    tilesetCtx.stroke();
+    const line = 2 / zoom, first = activeTileset().firstTile;
+    tilesetCtx.strokeStyle = tilesetCtx.fillStyle = colors.accent; tilesetCtx.lineWidth = line;
+    const drawCells = tiles => new Set(tiles).forEach(tile => {
+      const local = tile - first;
+      if (tile < 0 || local < 0 || local >= state.columns * state.rows) return;
+      const x = local % state.columns * tileSize, y = Math.floor(local / state.columns) * tileSize;
+      tilesetCtx.globalAlpha = 0.22; tilesetCtx.fillRect(x, y, tileSize, tileSize);
+      tilesetCtx.globalAlpha = 1; tilesetCtx.strokeRect(x + line / 2, y + line / 2, tileSize - line, tileSize - line);
+    });
+    const drag = state.tilesetDrag;
+    if (!drag || drag.additive) drawCells(state.brushTiles.flat());
+    if (drag) drawCells(makeTilesetSelection(state.tilesetSelectMode === "single" ? drag.end : drag.start, drag.end, state.tilesetSelectMode).flat());
+    tilesetCtx.globalAlpha = 1;
+  }
+
+  function zoomTileset(factor) {
+    const view = els.tilesetView, x = (view.scrollLeft + view.clientWidth / 2) / view.scrollWidth, y = (view.scrollTop + view.clientHeight / 2) / view.scrollHeight;
+    state.tilesetZoom = Math.max(0.4, Math.min(8, state.tilesetZoom * factor));
+    drawTileset();
+    view.scrollTo(x * view.scrollWidth - view.clientWidth / 2, y * view.scrollHeight - view.clientHeight / 2);
+  }
+
+  function moveTilesetSelection(dx, dy) {
+    const local = Math.max(0, selectedTileLocal());
+    const x = Math.max(0, Math.min(state.columns - 1, local % state.columns + dx)), y = Math.max(0, Math.min(state.rows - 1, Math.floor(local / state.columns) + dy));
+    setSingleSelectedTile(y * state.columns + x);
   }
 
   function worldPoint(event) { return { x: (event.offsetX - state.offsetX) / state.scale, y: (event.offsetY - state.offsetY) / state.scale }; }
@@ -1576,19 +1649,21 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     return cells;
   }
 
-  function floodFill(x, y) {
+  function floodFill(x, y, erase) {
     const layer = activeLayer();
     if (!layer || !inBounds(x, y)) return false;
     const target = layer[y][x];
     const brush = transformedBrushTiles();
-    const useSourcePool = state.brushMode !== "erase" && shouldPaintWithSourcePool(brush);
-    const replacement = state.brushMode === "erase" ? -1 : useSourcePool ? pickPaintSourceTile(x, y, brush) : state.selectedTile;
+    const useSourcePool = !erase && shouldPaintWithSourcePool(brush);
+    const replacement = erase ? -1 : state.selectedTile;
     if (!useSourcePool && target === replacement) return false;
-    const stack = [{ x, y }];
+    const stack = [{ x, y }], seen = new Set();
     while (stack.length) {
       const c = stack.pop();
-      if (!inBounds(c.x, c.y) || layer[c.y][c.x] !== target) continue;
-      layer[c.y][c.x] = state.brushMode === "erase" ? -1 : useSourcePool ? pickPaintSourceTile(c.x, c.y, brush) : replacement;
+      const key = c.y * layer[0].length + c.x;
+      if (!inBounds(c.x, c.y) || seen.has(key) || layer[c.y][c.x] !== target) continue;
+      seen.add(key);
+      layer[c.y][c.x] = useSourcePool ? pickPaintSourceTile(c.x, c.y, brush) : replacement;
       stack.push({ x: c.x + 1, y: c.y }, { x: c.x - 1, y: c.y }, { x: c.x, y: c.y + 1 }, { x: c.x, y: c.y - 1 });
     }
     return true;
@@ -1600,10 +1675,10 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     const useSourcePool = shouldPaintWithSourcePool(brush);
     if (state.brushMode === "pick") {
       const tile = activeLayer()?.[cell.y]?.[cell.x];
-      if (tile >= 0) { setSingleSelectedTile(tile); setBrushMode("paint"); setStatus("Picked tile " + tile + "."); }
+      if (tile >= 0) pickTile(tile); else setStatus("This cell is empty on layer " + (state.currentLayer + 1) + ".");
       return false;
     }
-    if (state.brushMode === "fill") { let changed = false; mirroredCells([cell]).forEach(c => { if (floodFill(c.x, c.y)) changed = true; }); return changed; }
+    if (state.brushMode === "fill") { let changed = false; mirroredCells([cell]).forEach(c => { if (floodFill(c.x, c.y, isEraseGesture(event))) changed = true; }); return changed; }
     if (!useSourcePool && state.smartBrush.enabled && smartRoleTiles().length && (state.brushMode === "paint" || state.brushMode === "erase" || isEraseGesture(event))) {
       return paintSmartCells(smartCellsForBrushAt(cell.x, cell.y), isEraseGesture(event));
     }
@@ -1618,10 +1693,6 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     let changed = false;
     lineCells(from, to).forEach(cell => { if (paintCell(cell, event)) changed = true; });
     return changed;
-  }
-
-  function applyCtrlBrush(start, end, event) {
-    return paintLine(start, end, event);
   }
 
   function shapeCells(start, end, shape) {
@@ -1655,10 +1726,11 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
       const tx = rect.x + x, ty = rect.y + y;
       return cells.has(tx + "," + ty) && inBounds(tx, ty) ? layer[ty][tx] : -1;
     }));
+    const first = brush.flat().find(tile => tile >= 0);
+    if (first === undefined) { setStatus("This area is empty on layer " + (state.currentLayer + 1) + "."); return false; }
+    pickTile(first);
     state.brushTiles = normalizeBrushTiles(brush);
-    const first = state.brushTiles.flat().find(tile => tile >= 0);
-    if (first >= 0) state.selectedTile = first;
-    setBrushMode("paint"); setStatus("Picked map area as brush."); drawTileset();
+    drawTileset(); setStatus("The brush is now a copy of this area.");
     return false;
   }
 
@@ -1683,21 +1755,21 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     const d = getMapDimensions();
     if (!d.width || !d.height) return;
     state.mapSelection = { x: 0, y: 0, width: d.width, height: d.height };
-    setBrushMode("move"); setStatus("Selected entire map layer."); drawMap();
+    setBrushMode("move"); setStatus("Selected all of layer " + (state.currentLayer + 1) + ". Drag to move it.");
   }
 
   function selectEntireTileset() {
     if (!state.imageLoaded) return;
     state.brushTiles = makeTilesetSelection({ x: 0, y: 0 }, { x: state.columns - 1, y: state.rows - 1 }, "rect");
     state.selectedTile = state.brushTiles.flat().find(tile => tile >= 0) ?? 0;
-    setStatus("Selected entire tileset as brush."); drawTileset();
+    setStatus("The whole tileset is selected."); drawTileset();
   }
 
   function applySelectionTransform(label, transform) {
     const layer = activeLayer();
     const selection = state.mapSelection;
     if (!layer || !selection) {
-      setStatus("Select map tiles first.");
+      setStatus("Select an area of the map first.", "error");
       return;
     }
     const snapshot = captureSelection(selection);
@@ -1718,7 +1790,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
       }
     }
     if (!changed) {
-      setStatus("Selection already matched that transform.");
+      setStatus("The selection looks the same flipped.");
       return;
     }
     pushHistory(label);
@@ -1729,11 +1801,11 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   }
 
   function flipSelectionHorizontal() {
-    applySelectionTransform("Flipped selection horizontally", snapshot => snapshot.map(row => row.slice().reverse()));
+    applySelectionTransform("Flipped selection left to right", snapshot => snapshot.map(row => row.slice().reverse()));
   }
 
   function flipSelectionVertical() {
-    applySelectionTransform("Flipped selection vertically", snapshot => snapshot.slice().reverse().map(row => row.slice()));
+    applySelectionTransform("Flipped selection top to bottom", snapshot => snapshot.slice().reverse().map(row => row.slice()));
   }
 
   function clearLayer(index) {
@@ -1743,6 +1815,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     layer.forEach(row => row.forEach((tile, x) => { if (tile !== -1) { row[x] = -1; changed = true; } }));
     if (!changed) return;
     state.mapSelection = null; pushHistory("Erased layer"); updateLayerList(); updateStats(); drawMap();
+    setStatus("Erased layer " + (index + 1) + ". Ctrl+Z brings it back.");
   }
 
   function clearAllLayers() {
@@ -1750,14 +1823,14 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     state.layers.forEach(layer => layer.forEach(row => row.forEach((tile, x) => { if (tile !== -1) { row[x] = -1; changed = true; } })));
     if (!changed) return;
     state.mapSelection = null; pushHistory("Erased all layers"); updateLayerList(); updateStats(); drawMap();
+    setStatus("Erased all layers. Ctrl+Z brings them back.");
   }
-
 
   function deleteSelectedTiles() {
     const layer = activeLayer();
     const selection = state.mapSelection;
     if (!layer || !selection) {
-      setStatus("No map tiles selected.");
+      setStatus("Select an area of the map first.", "error");
       return;
     }
 
@@ -1815,7 +1888,8 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   }
 
   function drawGrid(width, height, ctx = mapCtx, scale = state.scale) {
-    ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = Math.max(1 / Math.max(0.001, scale), 0.5);
+    if (scale * state.tileSize < 4) return;
+    ctx.strokeStyle = colors.line; ctx.lineWidth = 1 / scale;
     if (state.gridMode === "isometric") {
       ctx.beginPath();
       for (let y = 0; y <= height; y++) {
@@ -1831,42 +1905,51 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
       ctx.stroke();
       return;
     }
-    for (let x = 0; x <= width; x++) { ctx.beginPath(); ctx.moveTo(x * state.tileSize, 0); ctx.lineTo(x * state.tileSize, height * state.tileSize); ctx.stroke(); }
-    for (let y = 0; y <= height; y++) { ctx.beginPath(); ctx.moveTo(0, y * state.tileSize); ctx.lineTo(width * state.tileSize, y * state.tileSize); ctx.stroke(); }
+    ctx.beginPath();
+    for (let x = 0; x <= width; x++) { ctx.moveTo(x * state.tileSize, 0); ctx.lineTo(x * state.tileSize, height * state.tileSize); }
+    for (let y = 0; y <= height; y++) { ctx.moveTo(0, y * state.tileSize); ctx.lineTo(width * state.tileSize, y * state.tileSize); }
+    ctx.stroke();
   }
 
-  function drawTransparencyCheckerboard(ctx, width, height, squareSize = 16) {
-    ctx.fillStyle = "rgba(10, 12, 14, 0.78)";
+  function drawTransparencyCheckerboard(ctx, width, height) {
+    ctx.fillStyle = colors.checker;
     ctx.fillRect(0, 0, width, height);
-    for (let y = 0; y < height; y += squareSize) {
-      for (let x = 0; x < width; x += squareSize) {
-        if (((x / squareSize) + (y / squareSize)) % 2 !== 0) continue;
-        ctx.fillStyle = "rgba(255,255,255,0.055)";
-        ctx.fillRect(x, y, squareSize, squareSize);
-      }
-    }
   }
 
-  function drawTileLayers(ctx) {
+  const isoOrder = { key: "", cells: [] };
+  function eachCell(d, view, reach, draw) {
+    if (state.gridMode === "isometric") {
+      const key = d.width + "x" + d.height;
+      if (isoOrder.key !== key) { isoOrder.key = key; isoOrder.cells = drawOrderCells(d.width, d.height, state.gridMode); }
+      isoOrder.cells.forEach(cell => draw(cell.x, cell.y));
+      return;
+    }
+    const size = state.tileSize, clamp = (value, max) => Math.max(0, Math.min(max, value));
+    const x0 = view ? clamp(Math.floor((view.left - reach) / size), d.width) : 0, x1 = view ? clamp(Math.ceil(view.right / size), d.width) : d.width;
+    const y0 = view ? clamp(Math.floor((view.top - reach) / size), d.height) : 0, y1 = view ? clamp(Math.ceil(view.bottom / size), d.height) : d.height;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) draw(x, y);
+  }
+
+  function drawTileLayers(ctx, view) {
     ensureLayerMeta();
     const d = getMapDimensions();
+    const reach = Math.max(state.tileSize, ...state.tilesets.map(tilesetTileSize));
     state.layers.forEach((layer, index) => {
       const meta = state.layerMeta[index];
       if (!meta.visible) return;
       ctx.globalAlpha = meta.opacity;
-      drawOrderCells(d.width, d.height, state.gridMode).forEach(cell => {
-        const x = cell.x, y = cell.y;
-        const tile = layer[y] && layer[y][x];
-        if (tile < 0) return;
-        const hit = resolveTile(tile);
-        if (!hit) return;
-        const sourceSize = tilesetTileSize(hit.tileset);
-        const sx = (hit.local % hit.tileset.columns) * sourceSize, sy = Math.floor(hit.local / hit.tileset.columns) * sourceSize;
-        const dest = tileDrawRect(x, y, d.width, d.height, state.tileSize, sourceSize, state.gridMode);
-        ctx.drawImage(hit.tileset.image, sx, sy, sourceSize, sourceSize, dest.x, dest.y, dest.width, dest.height);
-      });
+      eachCell(d, view, reach, (x, y) => { if (layer[y][x] >= 0) drawMapTile(ctx, layer[y][x], x, y, d, view); });
       ctx.globalAlpha = 1;
     });
+  }
+
+  function drawMapTile(ctx, tile, x, y, d, view) {
+    const hit = resolveTile(tile);
+    if (!hit) return;
+    const size = tilesetTileSize(hit.tileset);
+    const dest = tileDrawRect(x, y, d.width, d.height, state.tileSize, size, state.gridMode);
+    if (view && (dest.x > view.right || dest.y > view.bottom || dest.x + dest.width < view.left || dest.y + dest.height < view.top)) return;
+    ctx.drawImage(hit.tileset.image, (hit.local % hit.tileset.columns) * size, Math.floor(hit.local / hit.tileset.columns) * size, size, size, dest.x, dest.y, dest.width, dest.height);
   }
 
   function renderMapToCanvas(options = {}) {
@@ -1883,50 +1966,56 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     return canvas;
   }
 
-  function drawCellOverlay(cells, fillStyle, strokeStyle) {
+  function drawCellOverlay(cells, color = colors.accent) {
     const d = getMapDimensions();
-    mapCtx.fillStyle = fillStyle;
-    mapCtx.strokeStyle = strokeStyle;
+    mapCtx.fillStyle = mapCtx.strokeStyle = color;
     mapCtx.lineWidth = 2 / state.scale;
     cells.forEach(cell => {
       if (!inBounds(cell.x, cell.y)) return;
-      if (state.gridMode === "isometric") {
-        traceCellPath(mapCtx, cell.x, cell.y, d.width, d.height, state.tileSize, state.gridMode);
-        mapCtx.fill();
-        mapCtx.stroke();
-        return;
-      }
-      mapCtx.fillRect(cell.x * state.tileSize, cell.y * state.tileSize, state.tileSize, state.tileSize);
-      mapCtx.strokeRect(cell.x * state.tileSize, cell.y * state.tileSize, state.tileSize, state.tileSize);
+      traceCellPath(mapCtx, cell.x, cell.y, d.width, d.height, state.tileSize, state.gridMode);
+      mapCtx.globalAlpha = 0.2; mapCtx.fill();
+      mapCtx.globalAlpha = 1; mapCtx.stroke();
     });
   }
 
+  // The cells, and tiles, the next click would change.
+  function brushFootprint() {
+    const brush = transformedBrushTiles(), cell = { x: state.hoverX, y: state.hoverY }, erase = state.brushMode === "erase";
+    if (state.mapShapeMode !== "single" || !(erase || state.brushMode === "paint")) return ["pick", "move"].includes(state.brushMode) ? [cell] : mirroredCells([cell]);
+    if (!erase && usesPaintSourcePool(brush)) return mirroredAnchorsForBrush(cell.x, cell.y, [[0]]);
+    const walls = state.smartBrush.enabled && smartRoleTiles().length > 0, cells = [];
+    const span = walls ? 1 : tileGridSpan(brush.flat().find(tile => tile >= 0));
+    mirroredAnchorsForBrush(cell.x, cell.y, brush).forEach(anchor => brush.forEach((row, by) => row.forEach((tile, bx) => {
+      if (tile >= 0 || erase) cells.push({ x: anchor.x + bx * span, y: anchor.y + by * span, tile: walls || erase ? -1 : tile });
+    })));
+    return cells;
+  }
+
   function drawPreviewRect(start, end) {
-    if (!start || !end) return;
-    const minX = Math.min(start.x, end.x), maxX = Math.max(start.x, end.x), minY = Math.min(start.y, end.y), maxY = Math.max(start.y, end.y);
-    const stroke = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff8a4d";
-    if (state.gridMode === "isometric") { drawCellOverlay(shapeCells(start, end, "rect"), "rgba(255,255,255,0.12)", stroke); return; }
-    mapCtx.fillStyle = "rgba(255,255,255,0.12)"; mapCtx.fillRect(minX * state.tileSize, minY * state.tileSize, (maxX - minX + 1) * state.tileSize, (maxY - minY + 1) * state.tileSize);
-    mapCtx.strokeStyle = stroke; mapCtx.lineWidth = 2 / state.scale;
-    mapCtx.strokeRect(minX * state.tileSize, minY * state.tileSize, (maxX - minX + 1) * state.tileSize, (maxY - minY + 1) * state.tileSize);
+    if (state.gridMode === "isometric") { drawCellOverlay(shapeCells(start, end, "rect")); return; }
+    const size = state.tileSize, x = Math.min(start.x, end.x) * size, y = Math.min(start.y, end.y) * size;
+    const width = (Math.abs(start.x - end.x) + 1) * size, height = (Math.abs(start.y - end.y) + 1) * size;
+    mapCtx.fillStyle = mapCtx.strokeStyle = colors.accent; mapCtx.lineWidth = 2 / state.scale;
+    mapCtx.globalAlpha = 0.18; mapCtx.fillRect(x, y, width, height);
+    mapCtx.globalAlpha = 1; mapCtx.strokeRect(x, y, width, height);
   }
 
   function drawPreviewShape(start, end, shape) {
     if (!start || !end) return;
     if (shape === "rect") { drawPreviewRect(start, end); return; }
     const cells = shapeCells(start, end, shape);
-    drawCellOverlay(cells, "rgba(255,255,255,0.12)", getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff8a4d");
+    drawCellOverlay(cells);
   }
 
   function drawPreviewLine(start, end) {
-    drawCellOverlay(lineCells(start, end), "rgba(255,255,255,0.16)", getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff8a4d");
+    drawCellOverlay(lineCells(start, end));
   }
 
   function drawMirrorAxes(d) {
     if (!state.mirrorX && !state.mirrorY) return;
     if (state.gridMode === "isometric") return;
     mapCtx.save();
-    mapCtx.strokeStyle = "rgba(120, 210, 255, 0.72)";
+    mapCtx.strokeStyle = colors.accent;
     mapCtx.setLineDash([8 / state.scale, 6 / state.scale]);
     mapCtx.lineWidth = 2 / state.scale;
     if (state.mirrorX) {
@@ -1940,29 +2029,40 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     mapCtx.restore();
   }
 
-  function drawMap() {
+  let drawFrame = 0;
+  function drawMap() { if (!drawFrame) drawFrame = requestAnimationFrame(paintMap); }
+
+  function paintMap() {
+    cancelAnimationFrame(drawFrame); drawFrame = 0;
+    els.undoButton.disabled = state.historyIndex < 1; els.redoButton.disabled = state.historyIndex >= state.history.length - 1;
+    [els.flipSelectionXButton, els.flipSelectionYButton].forEach(button => { button.disabled = !state.mapSelection; });
+    els.resetViewButton.textContent = Math.round(state.scale * 100) + "%";
     mapCtx.setTransform(1, 0, 0, 1, 0, 0); mapCtx.clearRect(0, 0, els.mapCanvas.width, els.mapCanvas.height);
-    mapCtx.imageSmoothingEnabled = false;
+    mapCtx.imageSmoothingEnabled = state.scale < 1;
     mapCtx.setTransform(state.scale, 0, 0, state.scale, state.offsetX, state.offsetY);
     const d = getMapDimensions();
     if (!d.width || !d.height) return;
     const mapSize = mapPixelSize(d.width, d.height, state.tileSize, state.gridMode);
     drawTransparencyCheckerboard(mapCtx, mapSize.width, mapSize.height);
-    drawTileLayers(mapCtx);
+    drawTileLayers(mapCtx, { left: -state.offsetX / state.scale, top: -state.offsetY / state.scale, right: (els.mapCanvas.width - state.offsetX) / state.scale, bottom: (els.mapCanvas.height - state.offsetY) / state.scale });
     if (state.showGrid) drawGrid(d.width, d.height);
     drawMirrorAxes(d);
     if (state.drawing && state.dragStartCell && state.mapShapeMode !== "single" && !state.lineAnchor && state.brushMode !== "move") drawPreviewShape(state.dragStartCell, { x: state.hoverX, y: state.hoverY }, state.mapShapeMode);
     if (state.drawing && state.lineAnchor) drawPreviewLine(state.lineAnchor, { x: state.hoverX, y: state.hoverY });
     if (state.mapSelection) drawPreviewRect(state.mapSelection, { x: state.mapSelection.x + state.mapSelection.width - 1, y: state.mapSelection.y + state.mapSelection.height - 1 });
     if (state.moveDrag) drawPreviewRect({ x: state.moveDrag.targetX, y: state.moveDrag.targetY }, { x: state.moveDrag.targetX + state.moveDrag.selection.width - 1, y: state.moveDrag.targetY + state.moveDrag.selection.height - 1 });
-    if (state.hoverX >= 0 && state.hoverY >= 0 && state.hoverX < d.width && state.hoverY < d.height) {
-      drawCellOverlay([{ x: state.hoverX, y: state.hoverY }], state.brushMode === "erase" ? "rgba(255,100,80,0.18)" : "rgba(255,255,255,0.16)", getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff8a4d");
+    const busy = state.drawing && (state.mapShapeMode !== "single" || state.lineAnchor) || state.moveDrag || state.panning;
+    if (!busy && inBounds(state.hoverX, state.hoverY)) {
+      const cells = brushFootprint();
+      mapCtx.globalAlpha = 0.6;
+      if (!state.drawing) cells.forEach(cell => { if (cell.tile >= 0 && inBounds(cell.x, cell.y)) drawMapTile(mapCtx, cell.tile, cell.x, cell.y, d); });
+      mapCtx.globalAlpha = 1;
+      drawCellOverlay(cells, state.brushMode === "erase" ? colors.danger : colors.accent);
     }
   }
 
   function downloadJson(payload, name) {
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = name; link.click(); URL.revokeObjectURL(link.href);
+    downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }), name);
   }
 
   function downloadBlob(blob, name) {
@@ -1970,7 +2070,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     link.href = URL.createObjectURL(blob);
     link.download = name;
     link.click();
-    URL.revokeObjectURL(link.href);
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   async function buildTilemapProjectPayload() {
@@ -1993,26 +2093,27 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
 
   async function exportJson() {
     downloadJson(await buildTilemapProjectPayload(), projectFileStem(".json"));
-    setStatus("Exported tilemap project JSON.");
+    setStatus("Saved " + projectFileStem(".json") + " with its tilesets.", "success");
   }
 
   async function exportTiledJson() {
     downloadJson(await buildTiledMapPayload(), projectFileStem(".tiled.json"));
-    setStatus("Exported Tiled-compatible JSON.");
+    setStatus("Saved " + projectFileStem(".tiled.json") + ".", "success");
   }
 
   function exportPng() {
     const d = getMapDimensions();
     if (!d.width || !d.height) return;
+    if (!state.layers.flat(2).some(tile => tile >= 0)) { setStatus("Paint something first.", "error"); return; }
     const canvas = renderMapToCanvas({ grid: false, background: false });
     try {
       canvas.toBlob(blob => {
-        if (!blob) { setStatus("PNG export failed."); return; }
+        if (!blob) { setStatus("This map is too large for one PNG.", "error"); return; }
         downloadBlob(blob, projectFileStem(".png"));
-        setStatus("Exported PNG preview.");
+        setStatus("Saved " + projectFileStem(".png") + ", " + canvas.width + " × " + canvas.height + " px.", "success");
       }, "image/png");
     } catch (error) {
-      setStatus("PNG export failed. Try a local spritesheet or a dashboard-hosted image.");
+      setStatus("Could not save the PNG. Use tiles from your computer or the URage library.", "error");
     }
   }
 
@@ -2066,52 +2167,63 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   window.__urageToolDescribeCurrentAssets = describeCurrentAssets;
   window.__urageToolDescribeCurrentAsset = async () => (await describeCurrentAssets())[0] || null;
 
+  // Reads a layer's rows, or Tiled's flat list, into a full grid. Tiled counts from 1 and keeps flips in the top bits.
+  function readLayer(source, width, height, tiled) {
+    return Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => {
+      const value = Number(tiled ? source[y * width + x] : source[y]?.[x] ?? -1);
+      const tile = tiled ? value % 0x20000000 - 1 : value;
+      return Number.isInteger(tile) && tile >= 0 ? tile : -1;
+    }));
+  }
+
   async function importMap(payload) {
-    if (payload && payload.name && els.projectNameInput) {
-      els.projectNameInput.value = String(payload.name || "tilemap");
-      state.projectName = els.projectNameInput.value;
+    const tiled = !!payload && payload.type === "map", layers = payload && Array.isArray(payload.layers) ? payload.layers : [];
+    const source = layers.filter(layer => tiled ? layer.type === "tilelayer" && Array.isArray(layer.data) : Array.isArray(layer));
+    if (!source.length) throw new Error(tiled ? "it has no tile layers saved as CSV." : "it is not a tilemap.");
+    const width = clampNumber(payload.width || NaN, 1, 4096, Math.max(1, ...source.map(layer => layer[0]?.length || 1)));
+    const height = clampNumber(payload.height || NaN, 1, 4096, Math.max(1, ...source.map(layer => layer.length || 1)));
+    const entries = getTilesetEntriesFromPayload(payload);
+    state.tileSize = clampNumber((tiled ? payload.tilewidth : payload.tileSize) || NaN, 4, 256, state.tileSize);
+    const restored = await restoreTilesetsFromEntries(entries, state.tileSize);
+    state.layers = source.map(layer => readLayer(tiled ? layer.data : layer, width, height, tiled));
+    state.layerMeta = (tiled ? source : Array.isArray(payload.layerMeta) ? payload.layerMeta : []).map(meta => ({ visible: meta.visible, opacity: meta.opacity }));
+    ensureLayerMeta();
+    state.history = []; state.historyIndex = -1; state.mapSelection = null; state.currentLayer = 0;
+    els.projectNameInput.value = state.projectName = String(payload.name || state.projectName);
+    state.gridMode = normalizeGridMode(tiled ? payload.orientation : payload.gridMode); els.gridModeSelect.value = state.gridMode;
+    if (!tiled) {
+      ["mirrorX", "mirrorY", "brushMirrorX", "brushMirrorY"].forEach(key => { state[key] = !!payload[key]; els[key + "Input"].checked = state[key]; });
+      state.showGrid = payload.showGrid !== false; els.showGridInput.checked = state.showGrid;
     }
-    if (payload && payload.type === "map" && Array.isArray(payload.layers)) {
-      state.tileSize = clampNumber(payload.tilewidth || payload.tileheight, 4, 256, state.tileSize);
-      els.tileSizeInput.value = state.tileSize;
-      state.gridMode = payload.orientation === "isometric" ? "isometric" : "orthogonal";
-      els.gridWidthInput.value = payload.width || 30; els.gridHeightInput.value = payload.height || 20;
-      state.layers = payload.layers.filter(layer => layer.type === "tilelayer" && Array.isArray(layer.data)).map(layer => {
-        const data = layer.data.map(tile => Math.max(-1, Number(tile) - 1));
-        return Array.from({ length: payload.height }, (_, y) => data.slice(y * payload.width, y * payload.width + payload.width));
+    const walls = !tiled && payload.smartBrush || {};
+    state.smartBrush = { enabled: !!walls.enabled, activeProfileId: walls.activeProfileId || "default", profiles: Array.isArray(walls.profiles) ? walls.profiles : [], roles: walls.roles, paintToken: 0 };
+    normalizeSmartBrushProfiles();
+    setPaintSourceMode(payload.paintOptions && payload.paintOptions.sourceMode);
+    state.tilesets = restored; state.activeTilesetIndex = 0; recalcTilesetOffsets();
+    if (restored.length) {
+      const starts = entries.map(entry => ({ first: entry.firstTile, tileset: restored.find(tileset => tileset.entry === entry) })).sort((a, b) => b.first - a.first);
+      remapTiles(tile => {
+        const hit = starts.find(entry => tile >= entry.first);
+        return hit && hit.tileset ? hit.tileset.firstTile + tile - hit.first : -1;
       });
-      state.layerMeta = payload.layers.filter(layer => layer.type === "tilelayer" && Array.isArray(layer.data)).map(layer => ({ visible: layer.visible !== false, opacity: Number.isFinite(Number(layer.opacity)) ? Number(layer.opacity) : 1 }));
-    } else {
-      state.tileSize = clampNumber(payload.tileSize, 4, 256, state.tileSize); els.tileSizeInput.value = state.tileSize;
-      els.gridWidthInput.value = payload.width || 30; els.gridHeightInput.value = payload.height || 20;
-      state.layers = Array.isArray(payload.layers) ? payload.layers : [];
-      state.layerMeta = Array.isArray(payload.layerMeta) ? payload.layerMeta : state.layers.map(() => ({ visible: true, opacity: 1 }));
-      state.mirrorX = !!payload.mirrorX; state.mirrorY = !!payload.mirrorY; state.brushMirrorX = !!payload.brushMirrorX; state.brushMirrorY = !!payload.brushMirrorY; state.gridMode = normalizeGridMode(payload.gridMode); state.showGrid = payload.showGrid !== false; if (payload.smartBrush && typeof payload.smartBrush === "object") { state.smartBrush = { enabled: !!payload.smartBrush.enabled, activeProfileId: payload.smartBrush.activeProfileId || "default", profiles: Array.isArray(payload.smartBrush.profiles) ? payload.smartBrush.profiles : [{ id: "default", name: "Brush 1", roles: payload.smartBrush.roles || {} }], paintToken: 0 }; normalizeSmartBrushProfiles(); }
     }
-    state.paintOptions = { sourceMode: normalizePaintSourceMode(payload.paintOptions && payload.paintOptions.sourceMode), sequenceIndex: 0 };
-    if (els.gridModeSelect) els.gridModeSelect.value = state.gridMode;
-    if (els.showGridInput) els.showGridInput.checked = state.showGrid;
-    if (els.mirrorXInput) els.mirrorXInput.checked = state.mirrorX;
-    if (els.mirrorYInput) els.mirrorYInput.checked = state.mirrorY;
-    if (els.brushMirrorXInput) els.brushMirrorXInput.checked = state.brushMirrorX;
-    if (els.brushMirrorYInput) els.brushMirrorYInput.checked = state.brushMirrorY;
-    setPaintSourceMode(state.paintOptions.sourceMode);
-    if (!state.layers.length) state.layers = [createLayer(clampNumber(els.gridWidthInput.value, 1, 512, 30), clampNumber(els.gridHeightInput.value, 1, 512, 20))];
-    await restoreTilesetsFromPayload(getTilesetEntriesFromPayload(payload));
-    state.currentLayer = 0; refreshTilesetMetrics(); ensureLayerMeta(); pushHistory("Imported map"); updateLayerSelect(); updateLayerList(); updateStats(); drawTileset(); resetView();
-    setStatus(state.tilesets.length ? "Imported map and restored tilesets." : "Imported map.");
+    state.selectedTile = 0; state.brushTiles = [[0]]; state.tilesetZoom = 1;
+    pushHistory("Opened map"); syncSizeInputs(); updateLayerSelect(); updateLayerList(); updateStats(); renderTilesetTabs(); setSmartBrushEnabled(state.smartBrush.enabled); renderSmartBrushManager(); drawTileset(); fitView();
+    const missing = (Array.isArray(payload.tilesets) ? payload.tilesets.length : 0) - restored.length;
+    if (missing > 0) setStatus("Opened the map, but " + missing + (missing === 1 ? " tileset image is" : " tileset images are") + " not in the file.", "error");
+    else setStatus("Opened " + state.projectName + ".", "success");
+  }
+
+  function setMediaStatus(text, tone) {
+    els.mediaStatus.textContent = text; els.mediaStatus.dataset.tone = tone || "";
   }
 
   function loadSpritesheetFromUrl(url, label) {
     const source = String(url || "").trim();
     if (!source) return;
     const image = new Image(); image.crossOrigin = "anonymous";
-    image.onload = () => addTileset(image, label || "dashboard image", source);
-    image.onerror = () => setStatus("Could not load dashboard media as a tileset."); image.src = source;
-  }
-
-  function finishSpritesheetLoad(label) {
-    syncActiveTilesetFields(); drawTileset(); drawMap(); updateStats(); setStatus("Loaded " + (label || "spritesheet") + ".");
+    image.onload = () => { addTileset(image, label || "Library image", source); setMediaStatus("Added " + activeTileset().label + " as a tileset.", "success"); };
+    image.onerror = () => setMediaStatus("Could not load this image.", "error"); image.src = source;
   }
 
   function getGeneratedImageUrl(image) {
@@ -2128,18 +2240,18 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   }
 
   function normalizePoolImage(poolId, image, index) {
-    if (typeof image === "string") { const url = image.trim(); return url ? { id: poolId + ":" + index, name: "Pool Image " + (index + 1), url, detail: url } : null; }
+    if (typeof image === "string") { const url = image.trim(); return url ? { id: poolId + ":" + index, name: "Image " + (index + 1), url, detail: "" } : null; }
     const url = String(image && (image.url || image.source) || "").trim();
     if (!url) return null;
-    return { id: poolId + ":" + index, name: String(image && (image.fileName || image.name) || "Pool Image " + (index + 1)).trim(), url, detail: String(image && image.source || url).trim() };
+    return { id: poolId + ":" + index, name: String(image && (image.fileName || image.name) || "Image " + (index + 1)).trim(), url, detail: /^(data:|blob:|https?:|\/)/.test(image.source || "/") ? "" : String(image.source).trim() };
   }
 
   function renderMediaList(container, items, emptyText) {
     if (!container) return;
     container.innerHTML = "";
-    if (!Array.isArray(items) || items.length === 0) { const empty = document.createElement("div"); empty.className = "media-empty"; empty.textContent = emptyText; container.appendChild(empty); return; }
+    if (!Array.isArray(items) || items.length === 0) { const empty = document.createElement("p"); empty.className = "tool-hint"; empty.textContent = emptyText; container.appendChild(empty); return; }
     items.forEach(item => {
-      const card = document.createElement("div"); card.className = "media-card"; card.innerHTML = "<img alt=''><strong></strong><span></span><button type='button'>Add as tileset</button>";
+      const card = document.createElement("div"); card.className = "media-card"; card.innerHTML = "<img alt='' loading='lazy'><strong></strong><span></span><button class='small' type='button'>" + icon("plus-lg") + "Add as tileset</button>";
       card.querySelector("img").src = item.url; card.querySelector("img").alt = item.name; card.querySelector("strong").textContent = item.name; card.querySelector("span").textContent = item.detail || "";
       card.querySelector("button").addEventListener("click", () => loadSpritesheetFromUrl(item.url, item.name)); container.appendChild(card);
     });
@@ -2149,7 +2261,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
     const selectedPoolId = String(els.imagePoolSelect && els.imagePoolSelect.value || "").trim();
     const pool = state.imagePools.find(entry => entry.id === selectedPoolId) || null;
     const poolImages = pool ? pool.images.map((image, index) => normalizePoolImage(pool.id, image, index)).filter(Boolean) : [];
-    renderMediaList(els.imagePoolList, poolImages, "No pool images available."); renderMediaList(els.recentMediaList, state.recentImages, "No recent generated images loaded yet.");
+    renderMediaList(els.imagePoolList, poolImages, "There are no images in this pool."); renderMediaList(els.recentMediaList, state.recentImages, "There are no recent images.");
   }
 
   function populatePoolSelect() {
@@ -2161,6 +2273,7 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   }
 
   function applyDashboardMediaPayload(payload) {
+    setMediaStatus("");
     if (Array.isArray(payload && payload.pools)) {
       state.imagePools = payload.pools.map(pool => ({ id: String(pool && pool.id || "").trim(), name: String(pool && pool.name || "Image Pool").trim() || "Image Pool", images: Array.isArray(pool && pool.images) ? pool.images : [] })).filter(pool => pool.id);
       populatePoolSelect();
@@ -2169,490 +2282,256 @@ import { composeTilesetFromImages, loadTilesetImagesFromFiles } from "./js/tiles
   }
 
   async function refreshDashboardMedia() {
-    setStatus("Refreshing image pools and recent media...");
+    setMediaStatus("Loading your library...");
     try {
       const [poolsResponse, recentResponse] = await Promise.all([fetch("/api/image-pools"), fetch("/api/image-history")]);
       if (!poolsResponse.ok || !recentResponse.ok) throw new Error("Dashboard media APIs failed.");
-      applyDashboardMediaPayload({ pools: await poolsResponse.json(), recentImages: (await recentResponse.json()).slice(0, 24) }); setStatus("Dashboard media refreshed.");
-    } catch { setStatus("Could not load the URage Now image library. You can still import a local spritesheet."); }
+      applyDashboardMediaPayload({ pools: await poolsResponse.json(), recentImages: (await recentResponse.json()).slice(0, 24) }); setMediaStatus("");
+    } catch { setMediaStatus("The library only works inside URage Now. You can add images from your computer instead.", "error"); }
   }
 
   function setMediaTrayTab(tab) {
     state.mediaTrayTab = tab === "recent" ? "recent" : "pools";
-    els.mediaTrayTabs.forEach(button => button.classList.toggle("active", button.getAttribute("data-media-tray-tab") === state.mediaTrayTab));
-    els.mediaTrayPanels.forEach(panel => panel.classList.toggle("active", panel.getAttribute("data-media-tray-panel") === state.mediaTrayTab));
+    els.mediaTrayTabs.forEach(button => { const active = button.dataset.mediaTrayTab === state.mediaTrayTab; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); });
+    els.mediaTrayPanels.forEach(panel => { panel.hidden = panel.dataset.mediaTrayPanel !== state.mediaTrayTab; });
   }
 
   function setMediaTrayOpen(open, tab) {
     if (tab) setMediaTrayTab(tab);
-    els.floatingMediaTray.classList.toggle("hidden", open !== true);
-    if (open === true) populatePoolSelect();
+    if (open !== true) { els.floatingMediaTray.close(); return; }
+    if (!els.floatingMediaTray.open) els.floatingMediaTray.showModal();
+    populatePoolSelect();
+    if (!state.imagePools.length && !state.recentImages.length) refreshDashboardMedia();
   }
 
-  function setTrayPosition(left, top) { els.floatingMediaTray.style.left = left + "px"; els.floatingMediaTray.style.top = top + "px"; els.floatingMediaTray.style.right = "auto"; }
-  function startTrayDrag(event) {
-    if (event.button !== 0 || event.target.closest("button,select,input,textarea,a")) return;
-    event.preventDefault(); const rect = els.floatingMediaTray.getBoundingClientRect();
-    state.trayDrag = { active: true, startX: event.clientX, startY: event.clientY, origLeft: rect.left, origTop: rect.top, pointerId: event.pointerId, handle: event.currentTarget };
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
-    els.floatingMediaTray.classList.add("dragging"); document.addEventListener("pointermove", onTrayDrag); document.addEventListener("pointerup", stopTrayDrag, { once: true }); document.addEventListener("pointercancel", stopTrayDrag, { once: true });
+  function endStroke(label = "Painted map") {
+    if (state.strokeChanged) { pushHistory(label); updateLayerList(); updateStats(); }
+    resetPaintSourceSequenceTracking();
+    state.drawing = false; state.panning = false; state.dragStartCell = null; state.lineAnchor = null; state.moveDrag = null; state.strokeChanged = false;
+    drawMap();
   }
 
-  function onTrayDrag(event) {
-    if (!state.trayDrag.active || state.trayDrag.pointerId !== event.pointerId) return;
-    const width = els.floatingMediaTray.offsetWidth, height = els.floatingMediaTray.offsetHeight;
-    const left = Math.max(12, Math.min(document.documentElement.clientWidth - width - 12, state.trayDrag.origLeft + event.clientX - state.trayDrag.startX));
-    const top = Math.max(12, Math.min(document.documentElement.clientHeight - height - 12, state.trayDrag.origTop + event.clientY - state.trayDrag.startY)); setTrayPosition(left, top);
+  function startStroke(event) {
+    state.panning = event.button === 1 || event.shiftKey; state.drawing = !state.panning; state.lastX = event.clientX; state.lastY = event.clientY;
+    resetPaintSourceSequenceTracking();
+    const cell = cellFromEvent(event); state.hoverX = cell.x; state.hoverY = cell.y;
+    if (state.panning) return;
+    if (!state.tilesets.length && ["paint", "fill"].includes(state.brushMode) && !isEraseGesture(event)) { state.drawing = false; setStatus("Add a tileset first, then choose a tile to paint with.", "error"); return; }
+    if (!state.layerMeta[state.currentLayer].visible) setStatus("Layer " + (state.currentLayer + 1) + " is hidden, so you will not see changes.", "error");
+    state.dragStartCell = cell; state.lineAnchor = event.ctrlKey && state.brushMode !== "move" ? cell : null;
+    if (state.brushMode === "move") {
+      if (state.mapShapeMode === "single" || selectionContains(state.mapSelection, cell)) startMoveDrag(cell);
+    } else if (state.mapShapeMode === "single" && !state.lineAnchor && paintCell(cell, event)) state.strokeChanged = true;
+    drawMap();
   }
 
-  function stopTrayDrag() {
-    if (!state.trayDrag.active) return;
-    try { state.trayDrag.handle.releasePointerCapture(state.trayDrag.pointerId); } catch {}
-    state.trayDrag.active = false; els.floatingMediaTray.classList.remove("dragging"); document.removeEventListener("pointermove", onTrayDrag); document.removeEventListener("pointercancel", stopTrayDrag);
-  }
-
-
-  function panelStorageKey(panel) {
-    return "tilemapCreator.panel." + (panel && panel.dataset.panelKey || "overlay");
-  }
-
-  function readOverlayPanelState(panel) {
-    try { return JSON.parse(localStorage.getItem(panelStorageKey(panel)) || "null"); } catch { return null; }
-  }
-
-  function persistOverlayPanelState(panel) {
-    if (!panel) return;
-    const rect = panelRectLocal(panel);
-    try {
-      localStorage.setItem(panelStorageKey(panel), JSON.stringify({
-        left: rect.left,
-        top: rect.top,
-        width: panel.offsetWidth,
-        height: panel.offsetHeight
-      }));
-    } catch {}
-  }
-
-  function applyOverlayPanelState(panel) {
-    if (!panel || !els.canvasStage) return;
-    const saved = readOverlayPanelState(panel);
-    if (!saved) return;
-    const stage = els.canvasStage.getBoundingClientRect();
-    if (Number.isFinite(saved.width)) {
-      const width = Math.max(180, saved.width);
-      panel.style.width = width + "px";
+  function moveStroke(event) {
+    const cell = cellFromEvent(event), from = { x: state.hoverX, y: state.hoverY };
+    state.hoverX = cell.x; state.hoverY = cell.y;
+    if (state.panning) { state.offsetX += event.clientX - state.lastX; state.offsetY += event.clientY - state.lastY; state.lastX = event.clientX; state.lastY = event.clientY; state.autoFit = false; }
+    else if (state.moveDrag) { state.moveDrag.targetX = cell.x - state.moveDrag.offsetX; state.moveDrag.targetY = cell.y - state.moveDrag.offsetY; }
+    else if (state.drawing && state.mapShapeMode === "single" && !state.lineAnchor && ["paint", "erase"].includes(state.brushMode)) {
+      // Fast moves skip cells, so paint the whole way.
+      lineCells(from, cell).slice(1).forEach(step => { if (paintCell(step, event)) state.strokeChanged = true; });
     }
-    if (Number.isFinite(saved.height)) {
-      const height = Math.max(120, saved.height);
-      panel.style.height = height + "px";
+    drawMap();
+  }
+
+  function finishStroke(event) {
+    if (state.moveDrag) { if (finishMoveDrag()) state.strokeChanged = true; endStroke("Moved tiles"); return; }
+    if (state.drawing && state.dragStartCell) {
+      const start = state.dragStartCell, cell = { x: state.hoverX, y: state.hoverY };
+      if (state.lineAnchor) state.strokeChanged = paintLine(state.lineAnchor, cell, event);
+      else if (state.mapShapeMode !== "single") {
+        if (state.brushMode === "pick") pickShapeBrush(start, cell);
+        else if (state.brushMode === "move") {
+          const d = getMapDimensions(), keep = point => ({ x: Math.max(0, Math.min(d.width - 1, point.x)), y: Math.max(0, Math.min(d.height - 1, point.y)) });
+          state.mapSelection = rectFromCells(keep(start), keep(cell));
+          setStatus("Selected " + state.mapSelection.width + " × " + state.mapSelection.height + " cells. Drag them to move, or press Delete.");
+        } else state.strokeChanged = applyShapeBrush(start, cell, event);
+      }
     }
-    if (Number.isFinite(saved.left) && Number.isFinite(saved.top)) setOverlayPanelPosition(panel, saved.left, saved.top, false);
+    endStroke();
   }
 
-  function panelRectLocal(panel) {
-    const stageRect = els.canvasStage.getBoundingClientRect();
-    const rect = panel.getBoundingClientRect();
-    return { left: rect.left - stageRect.left, top: rect.top - stageRect.top, right: rect.right - stageRect.left, bottom: rect.bottom - stageRect.top, width: rect.width, height: rect.height };
-  }
-
-  function rectOverlapArea(a, b) {
-    const width = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
-    const height = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    return width * height;
-  }
-
-  function setOverlayPanelPosition(panel, left, top, persist = true) {
-    if (!panel || !els.canvasStage) return;
-    const stage = els.canvasStage.getBoundingClientRect();
-    const width = panel.offsetWidth || 240;
-    const height = panel.offsetHeight || 160;
-    const margin = 10;
-    const maxLeft = Math.max(margin, stage.width - width - margin);
-    const maxTop = Math.max(margin, stage.height - height - margin);
-    const nextLeft = Math.max(margin, Math.min(maxLeft, left));
-    const nextTop = Math.max(margin, Math.min(maxTop, top));
-    panel.style.left = nextLeft + "px";
-    panel.style.top = nextTop + "px";
-    panel.style.right = "auto";
-    panel.style.bottom = "auto";
-    if (persist) persistOverlayPanelState(panel);
-  }
-
-  function bringOverlayPanelToFront(panel) {
-    if (!panel) return;
-    state.overlayZ += 1;
-    panel.style.zIndex = String(state.overlayZ);
-  }
-
-  function candidateOverlayPositions(panel) {
-    const stage = els.canvasStage.getBoundingClientRect();
-    const w = panel.offsetWidth || 320;
-    const h = panel.offsetHeight || 220;
-    const m = 16;
-    return [
-      { left: stage.width - w - m, top: stage.height - h - m },
-      { left: m, top: m },
-      { left: m, top: stage.height - h - m },
-      { left: stage.width - w - m, top: m },
-      { left: Math.max(m, (stage.width - w) / 2), top: Math.max(m, stage.height - h - m) }
-    ];
-  }
-
-  function placeSmartWallPanelDefault() {
-    const panel = els.smartWallPanel;
-    if (!panel || !els.canvasStage) return;
-    const saved = readOverlayPanelState(panel);
-    if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
-      setOverlayPanelPosition(panel, saved.left, saved.top, false);
-      return;
+  // Two fingers move and zoom the map; a stroke the first finger began is taken back.
+  function pinch() {
+    const [a, b] = Array.from(state.touches.values());
+    if (!b) return false;
+    const next = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+    if (!state.pinch) {
+      if (state.strokeChanged) { state.layers[state.currentLayer] = state.layerBefore; state.strokeChanged = false; }
+      endStroke();
+    } else {
+      state.offsetX += next.x - state.pinch.x; state.offsetY += next.y - state.pinch.y;
+      zoomMap(next.distance / state.pinch.distance, next.x, next.y);
     }
-    const blockers = [els.tilesetPanel, els.layersPanel].filter(Boolean).filter(other => other !== panel && !other.classList.contains("collapsed"));
-    let best = null;
-    for (const candidate of candidateOverlayPositions(panel)) {
-      setOverlayPanelPosition(panel, candidate.left, candidate.top, false);
-      const current = panelRectLocal(panel);
-      const overlap = blockers.reduce((sum, other) => sum + rectOverlapArea(current, panelRectLocal(other)), 0);
-      const score = overlap + Math.max(0, -candidate.left) * 1000 + Math.max(0, -candidate.top) * 1000;
-      if (!best || score < best.score) best = { ...candidate, score };
-    }
-    if (best) setOverlayPanelPosition(panel, best.left, best.top, false);
+    state.pinch = next; state.hoverX = -1;
+    return true;
   }
 
-  function overlayPanelList() {
-    return [els.smartWallPanel, els.tilesetPanel, els.layersPanel].filter(Boolean);
-  }
-
-  function layoutCollapsedOverlayPanels() {
-    if (!els.canvasStage) return;
-    const margin = 16;
-    const gap = 8;
-    let left = margin;
-    overlayPanelList().filter(panel => panel.classList.contains("collapsed")).forEach(panel => {
-      panel.style.left = left + "px";
-      panel.style.right = "auto";
-      panel.style.top = "auto";
-      panel.style.bottom = margin + "px";
-      left += panel.offsetWidth + gap;
+  function bindMapEvents() {
+    const canvas = els.mapCanvas;
+    canvas.addEventListener("pointerenter", () => { state.pointerOver = true; });
+    canvas.addEventListener("pointerdown", event => {
+      if (event.button > 2) return;
+      event.preventDefault();
+      document.activeElement?.blur();
+      canvas.setPointerCapture(event.pointerId);
+      if (event.pointerType === "touch") {
+        state.touches.set(event.pointerId, { x: event.offsetX, y: event.offsetY });
+        if (pinch()) return;
+        state.layerBefore = activeLayer().map(row => row.slice());
+      }
+      if (!state.drawing && !state.panning) startStroke(event);
     });
-  }
-
-  function rememberExpandedOverlayPanelRect(panel) {
-    if (!panel || !els.canvasStage || panel.classList.contains("collapsed")) return;
-    const rect = panel.getBoundingClientRect();
-    const stageRect = els.canvasStage.getBoundingClientRect();
-    panel.dataset.expandedLeft = String(rect.left - stageRect.left);
-    panel.dataset.expandedTop = String(rect.top - stageRect.top);
-    panel.dataset.expandedWidth = String(rect.width);
-    panel.dataset.expandedHeight = String(rect.height);
-  }
-
-  function restoreExpandedOverlayPanelRect(panel) {
-    if (!panel) return;
-    const width = parseFloat(panel.dataset.expandedWidth);
-    const height = parseFloat(panel.dataset.expandedHeight);
-    if (Number.isFinite(width)) panel.style.width = width + "px";
-    if (Number.isFinite(height)) panel.style.height = height + "px";
-    panel.style.bottom = "auto";
-    const left = parseFloat(panel.dataset.expandedLeft);
-    const top = parseFloat(panel.dataset.expandedTop);
-    if (Number.isFinite(left) && Number.isFinite(top)) setOverlayPanelPosition(panel, left, top, false);
-    else setOverlayPanelPosition(panel, parseFloat(panel.style.left) || 16, parseFloat(panel.style.top) || 16, false);
-  }
-
-  function setOverlayPanelCollapsed(panel, collapsed) {
-    if (!panel) return;
-    const isCollapsed = panel.classList.contains("collapsed");
-    if (collapsed === isCollapsed) return;
-    if (collapsed) {
-      rememberExpandedOverlayPanelRect(panel);
-      panel.classList.add("collapsed");
-      layoutCollapsedOverlayPanels();
-      return;
-    }
-    panel.classList.remove("collapsed");
-    restoreExpandedOverlayPanelRect(panel);
-    layoutCollapsedOverlayPanels();
-  }
-
-  function toggleOverlayPanelCollapsed(panel) {
-    setOverlayPanelCollapsed(panel, !panel.classList.contains("collapsed"));
-  }
-
-  function constrainOverlayPanels() {
-    overlayPanelList().forEach(panel => {
-      if (panel.classList.contains("collapsed")) return;
-      if (panel.style.left && panel.style.top) setOverlayPanelPosition(panel, parseFloat(panel.style.left), parseFloat(panel.style.top), false);
+    canvas.addEventListener("pointermove", event => {
+      if (state.touches.has(event.pointerId)) { state.touches.set(event.pointerId, { x: event.offsetX, y: event.offsetY }); if (pinch()) return; }
+      if (!state.pinch) moveStroke(event);
     });
-    layoutCollapsedOverlayPanels();
+    const release = event => {
+      const touch = state.touches.delete(event.pointerId);
+      if (state.pinch) { if (!state.touches.size) state.pinch = null; return; }
+      if (event.type === "pointercancel") endStroke(); else if (state.drawing || state.panning) finishStroke(event);
+      if (touch) { state.hoverX = -1; drawMap(); }
+    };
+    canvas.addEventListener("pointerup", release);
+    canvas.addEventListener("pointercancel", release);
+    canvas.addEventListener("pointerleave", () => { state.pointerOver = false; if (!state.drawing && !state.panning) { state.hoverX = -1; drawMap(); } });
+    canvas.addEventListener("wheel", event => { event.preventDefault(); zoomMap(event.deltaY < 0 ? 1.1 : 1 / 1.1, event.offsetX, event.offsetY); }, { passive: false });
+    canvas.addEventListener("contextmenu", event => event.preventDefault());
   }
 
-  function startOverlayPanelDrag(event) {
-    const panel = event.currentTarget.closest(".overlay-panel");
-    if (!panel || event.button !== 0 || event.target.closest("button,select,input,textarea,a")) return;
-    event.preventDefault();
-    bringOverlayPanelToFront(panel);
-    const rect = panel.getBoundingClientRect();
-    const stageRect = els.canvasStage.getBoundingClientRect();
-    state.overlayDrag = { active: true, panel, key: panelStorageKey(panel), startX: event.clientX, startY: event.clientY, origLeft: rect.left - stageRect.left, origTop: rect.top - stageRect.top, pointerId: event.pointerId, handle: event.currentTarget };
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
-    panel.classList.add("dragging");
-    document.addEventListener("pointermove", onOverlayPanelDrag);
-    document.addEventListener("pointerup", stopOverlayPanelDrag, { once: true });
-    document.addEventListener("pointercancel", stopOverlayPanelDrag, { once: true });
-  }
-
-  function onOverlayPanelDrag(event) {
-    if (!state.overlayDrag.active || state.overlayDrag.pointerId !== event.pointerId) return;
-    const left = state.overlayDrag.origLeft + event.clientX - state.overlayDrag.startX;
-    const top = state.overlayDrag.origTop + event.clientY - state.overlayDrag.startY;
-    setOverlayPanelPosition(state.overlayDrag.panel, left, top, true);
-  }
-
-  function stopOverlayPanelDrag() {
-    if (!state.overlayDrag.active) return;
-    try { state.overlayDrag.handle.releasePointerCapture(state.overlayDrag.pointerId); } catch {}
-    if (state.overlayDrag.panel) state.overlayDrag.panel.classList.remove("dragging");
-    state.overlayDrag.active = false;
-    document.removeEventListener("pointermove", onOverlayPanelDrag);
-    document.removeEventListener("pointercancel", stopOverlayPanelDrag);
-  }
-
-  function bindOverlayPanelWindow(panel) {
-    if (!panel) return;
-    panel.dataset.panelKey = panel.dataset.panelKey || (panel.classList.contains("smart-wall-panel") ? "smartWall" : panel.classList.contains("tileset-panel") ? "tileset" : panel.classList.contains("layers-panel") ? "layers" : "panel");
-    applyOverlayPanelState(panel);
-    const head = panel.querySelector(".overlay-head");
-    if (head) head.addEventListener("pointerdown", startOverlayPanelDrag);
-    panel.addEventListener("pointerdown", () => bringOverlayPanelToFront(panel));
-    if (window.ResizeObserver && !panel._tilemapResizeObserver) {
-      let resizeFrame = 0;
-      let lastWidth = panel.offsetWidth;
-      let lastHeight = panel.offsetHeight;
-      panel._tilemapResizeObserver = new ResizeObserver(() => {
-        cancelAnimationFrame(resizeFrame);
-        resizeFrame = requestAnimationFrame(() => {
-          if (panel.classList.contains("collapsed")) return;
-          const widthChanged = Math.abs(panel.offsetWidth - lastWidth) > 1;
-          const heightChanged = Math.abs(panel.offsetHeight - lastHeight) > 1;
-          lastWidth = panel.offsetWidth;
-          lastHeight = panel.offsetHeight;
-          if (!widthChanged && !heightChanged) return;
-
-          // Important: resizing should behave like Blender-style floating panels.
-          // Keep the panel's top-left anchor fixed while the user pulls the resize
-          // handle. Only persist the new size here; position clamping is reserved
-          // for actual dragging and browser/window resizes. Calling
-          // setOverlayPanelPosition during resize made panels appear to slide.
-          persistOverlayPanelState(panel);
-        });
-      });
-      panel._tilemapResizeObserver.observe(panel);
-    }
-  }
-
-  function bindEvents() {
-    [els.tilesetPanel, els.layersPanel, els.smartWallPanel].filter(Boolean).forEach(bindOverlayPanelWindow);
-    if (els.layersPanel && !els.layersPanel._tilemapPanelGuardBound) {
-      els.layersPanel._tilemapPanelGuardBound = true;
-      // Do NOT stop propagation in capture here: that prevents the delegated
-      // layer-list handlers from ever seeing Select/Hide/Reorder clicks.
-      // The map canvas is a sibling under this overlay, so normal overlay controls
-      // do not need this guard. Only suppress the browser context menu inside rows.
-      els.layersPanel.addEventListener("contextmenu", event => {
-        if (event.target.closest(".layer-row")) event.preventDefault();
-      });
-    }
-    if (els.layerList && !els.layerList._tilemapLayerEventsBound) {
-      els.layerList._tilemapLayerEventsBound = true;
-    }
-    placeSmartWallPanelDefault();
-    constrainOverlayPanels();
-    if (els.tilesetTabPreview && els.tilesetTabPreview.parentElement !== document.body) document.body.appendChild(els.tilesetTabPreview);
-    els.uploadInput.addEventListener("change", async event => {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
-      setStatus("Loading uploaded images...");
-      try { await addUploadedTilesets(files); } catch (error) { setStatus(error && error.message || "Could not load uploaded images."); }
-      event.target.value = "";
-    });
-    els.tilesetCanvas.addEventListener("pointerenter", () => { state.tilesetHovered = true; });
-    els.tilesetCanvas.addEventListener("pointerleave", () => { state.tilesetHovered = false; });
-    els.tilesetCanvas.addEventListener("pointerdown", event => {
-      if (!state.imageLoaded || event.button !== 0) return;
-      event.preventDefault(); const cell = tilesetCellFromEvent(event);
+  function bindTilesetEvents() {
+    const canvas = els.tilesetCanvas;
+    els.tilesetView.addEventListener("pointerenter", () => { state.tilesetHovered = true; });
+    els.tilesetView.addEventListener("pointerleave", () => { state.tilesetHovered = false; });
+    canvas.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      const cell = tilesetCellFromEvent(event);
       state.tilesetDrag = { start: cell, end: cell, pointerId: event.pointerId, additive: event.ctrlKey || event.metaKey };
-      try { els.tilesetCanvas.setPointerCapture(event.pointerId); } catch {}
-      if (state.tilesetSelectMode === "single" && !state.tilesetDrag.additive) setSingleSelectedTile(cell.y * state.columns + cell.x);
+      canvas.setPointerCapture(event.pointerId);
       drawTileset();
     });
-    els.tilesetCanvas.addEventListener("pointermove", event => {
+    canvas.addEventListener("pointermove", event => {
       if (!state.tilesetDrag || state.tilesetDrag.pointerId !== event.pointerId) return;
       state.tilesetDrag.end = tilesetCellFromEvent(event); drawTileset();
     });
-    els.tilesetCanvas.addEventListener("pointerup", event => {
-      if (!state.tilesetDrag || state.tilesetDrag.pointerId !== event.pointerId) return;
-      state.tilesetDrag.end = tilesetCellFromEvent(event);
-      const selection = makeTilesetSelection(state.tilesetDrag.start, state.tilesetDrag.end, state.tilesetSelectMode);
-      state.brushTiles = state.tilesetDrag.additive ? mergeTilesetSelection(selection) : selection;
+    canvas.addEventListener("pointercancel", () => { state.tilesetDrag = null; drawTileset(); });
+    canvas.addEventListener("pointerup", event => {
+      const drag = state.tilesetDrag;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const end = tilesetCellFromEvent(event);
+      const selection = makeTilesetSelection(state.tilesetSelectMode === "single" ? end : drag.start, end, state.tilesetSelectMode);
+      state.brushTiles = drag.additive ? mergeTilesetSelection(selection) : selection;
       state.selectedTile = state.brushTiles.flat().find(tile => tile >= 0) ?? 0; state.tilesetDrag = null; drawTileset();
-      setStatus("Selected " + state.brushTiles.flat().filter(tile => tile >= 0).length + " tile brush.");
+      const count = state.brushTiles.flat().filter(tile => tile >= 0).length;
+      setStatus(count === 1 ? "Selected tile " + state.selectedTile + "." : "Selected " + count + " tiles.");
+      if (["erase", "pick"].includes(state.brushMode)) setBrushMode("paint");
     });
-    if (els.activeTilesetTileSizeInput) {
-      els.activeTilesetTileSizeInput.addEventListener("change", () => setActiveTilesetTileSize(els.activeTilesetTileSizeInput.value));
-      els.activeTilesetTileSizeInput.addEventListener("keydown", event => { if (event.key === "Enter") setActiveTilesetTileSize(els.activeTilesetTileSizeInput.value); });
-    }
-    if (els.duplicateTilesetButton) els.duplicateTilesetButton.addEventListener("click", duplicateActiveTileset);
-    els.createGridButton.addEventListener("click", createGrid); els.addLayerButton.addEventListener("click", addLayer);
-    if (els.duplicateLayerButton) els.duplicateLayerButton.addEventListener("click", duplicateLayer);
-    els.clearLayerButton.addEventListener("click", () => clearLayer(state.currentLayer)); els.clearAllButton.addEventListener("click", clearAllLayers);
-    els.layerSelect.addEventListener("change", () => { state.currentLayer = clampNumber(els.layerSelect.value, 0, Math.max(0, state.layers.length - 1), 0); updateLayerList(); drawMap(); });
-    document.querySelectorAll("[data-brush-mode]").forEach(button => button.addEventListener("click", () => setBrushMode(button.getAttribute("data-brush-mode") || "paint")));
-    document.querySelectorAll("[data-map-shape-mode]").forEach(button => button.addEventListener("click", () => setMapShapeMode(button.getAttribute("data-map-shape-mode") || "single")));
-    document.querySelectorAll("[data-tileset-select-mode]").forEach(button => button.addEventListener("click", () => setTilesetSelectMode(button.getAttribute("data-tileset-select-mode") || "single")));
-    if (els.mirrorXInput) els.mirrorXInput.addEventListener("change", event => setMirror("x", event.target.checked));
-    if (els.mirrorYInput) els.mirrorYInput.addEventListener("change", event => setMirror("y", event.target.checked));
-    if (els.brushMirrorXInput) els.brushMirrorXInput.addEventListener("change", event => setBrushMirror("x", event.target.checked));
-    if (els.brushMirrorYInput) els.brushMirrorYInput.addEventListener("change", event => setBrushMirror("y", event.target.checked));
-    if (els.flipBrushXButton) els.flipBrushXButton.addEventListener("click", () => flipCurrentBrush("x"));
-    if (els.flipBrushYButton) els.flipBrushYButton.addEventListener("click", () => flipCurrentBrush("y"));
-    if (els.gridModeSelect) els.gridModeSelect.addEventListener("change", event => setGridMode(event.target.value));
-    document.querySelectorAll("[data-paint-source-mode]").forEach(button => {
-      button.addEventListener("pointerup", event => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        button.dataset.pointerHandled = "1";
-        setPaintSourceMode(button.getAttribute("data-paint-source-mode") || "stamp");
-      });
-      button.addEventListener("click", event => {
-        if (button.dataset.pointerHandled === "1") {
-          delete button.dataset.pointerHandled;
-          event.preventDefault();
-          return;
-        }
-        setPaintSourceMode(button.getAttribute("data-paint-source-mode") || "stamp");
-      });
+    canvas.addEventListener("keydown", event => {
+      const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+      if (!step) return;
+      event.preventDefault(); moveTilesetSelection(...step); setStatus("Selected tile " + state.selectedTile + ".");
     });
-    if (els.showGridInput) els.showGridInput.addEventListener("change", event => { state.showGrid = event.target.checked; drawMap(); setStatus(state.showGrid ? "Grid shown." : "Grid hidden."); });
-    if (els.selectAllMapButton) els.selectAllMapButton.addEventListener("click", selectAllMapTiles);
-    if (els.flipSelectionXButton) els.flipSelectionXButton.addEventListener("click", flipSelectionHorizontal);
-    if (els.flipSelectionYButton) els.flipSelectionYButton.addEventListener("click", flipSelectionVertical);
-    if (els.projectNameInput) els.projectNameInput.addEventListener("input", () => { state.projectName = String(els.projectNameInput.value || "tilemap").trim() || "tilemap"; });
-    if (els.smartBrushEnabledInput) els.smartBrushEnabledInput.addEventListener("change", event => setSmartBrushEnabled(event.target.checked));
-    if (els.smartBrushMirrorXInput) els.smartBrushMirrorXInput.addEventListener("change", event => setSmartBrushRoleMirror("x", event.target.checked));
-    if (els.smartBrushMirrorYInput) els.smartBrushMirrorYInput.addEventListener("change", event => setSmartBrushRoleMirror("y", event.target.checked));
-    if (els.addSmartBrushProfileButton) els.addSmartBrushProfileButton.addEventListener("click", () => addSmartBrushProfile(false));
-    if (els.duplicateSmartBrushProfileButton) els.duplicateSmartBrushProfileButton.addEventListener("click", () => addSmartBrushProfile(true));
-    if (els.renameSmartBrushProfileButton) els.renameSmartBrushProfileButton.addEventListener("click", renameSmartBrushProfile);
-    if (els.deleteSmartBrushProfileButton) els.deleteSmartBrushProfileButton.addEventListener("click", deleteSmartBrushProfile);
-    if (els.smartBrushFromSelectionButton) els.smartBrushFromSelectionButton.addEventListener("click", () => autoMapSmartBrushFromSelection(false));
-    if (els.smartBrushAddVariantsFromSelectionButton) els.smartBrushAddVariantsFromSelectionButton.addEventListener("click", () => autoMapSmartBrushFromSelection(true));
-    if (els.smartBrushClearButton) els.smartBrushClearButton.addEventListener("click", () => { activeSmartBrushProfile().roles = {}; renderSmartBrushManager(); setSmartBrushEnabled(false); setStatus("Smart brush profile cleared."); });
-    renderSmartBrushManager();
-    function handleTilesetTabSwitch(event) {
-      const tab = event.target.closest(".tileset-tab");
-      if (!tab || !els.tilesetTabs.contains(tab)) return;
-      if (event.button !== undefined && event.button !== 0) return;
-      event.preventDefault();
-      event.stopPropagation();
-      switchTileset(Number(tab.dataset.tilesetIndex || 0));
-    }
+    $("tilesetZoomIn").addEventListener("click", () => zoomTileset(1.25));
+    $("tilesetZoomOut").addEventListener("click", () => zoomTileset(0.8));
+    els.activeTilesetTileSizeInput.addEventListener("change", () => setActiveTilesetTileSize(els.activeTilesetTileSizeInput.value));
+    els.duplicateTilesetButton.addEventListener("click", duplicateActiveTileset);
+    els.removeTilesetButton.addEventListener("click", removeActiveTileset);
+    els.matchMapSizeButton.addEventListener("click", () => { els.tileSizeInput.value = activeTilesetTileSize(); createGrid(); });
+    els.uploadInput.addEventListener("change", () => { const files = Array.from(els.uploadInput.files); els.uploadInput.value = ""; if (files.length) openFiles(files); });
+    [$("tilesetDrop"), els.canvasStage].forEach(zone => {
+      zone.addEventListener("dragover", event => { event.preventDefault(); zone.classList.add("dragging"); });
+      zone.addEventListener("dragleave", event => { if (!zone.contains(event.relatedTarget)) zone.classList.remove("dragging"); });
+      zone.addEventListener("drop", event => { event.preventDefault(); zone.classList.remove("dragging"); const files = Array.from(event.dataTransfer.files); if (files.length) openFiles(files); });
+    });
+  }
 
-    if (els.tilesetTabs) {
-      els.tilesetTabs.addEventListener("pointerdown", handleTilesetTabSwitch, { capture: true });
-      els.tilesetTabs.addEventListener("mousedown", handleTilesetTabSwitch, { capture: true });
-      els.tilesetTabs.addEventListener("click", handleTilesetTabSwitch, { capture: true });
-      els.tilesetTabs.addEventListener("touchstart", handleTilesetTabSwitch, { capture: true, passive: false });
+  function onKeyDown(event) {
+    // Enter takes a typed value over and gives the shortcuts back.
+    if (event.key === "Enter" && event.target.matches?.(".tool-side input")) { event.target.blur(); return; }
+    if (document.querySelector("dialog[open]") || event.target.matches?.("select, textarea, input:not([type=checkbox], [type=range], [type=file])")) return;
+    const key = event.key.toLowerCase();
+    if (event.ctrlKey || event.metaKey) {
+      if (key === "z") { event.preventDefault(); event.shiftKey ? redo() : undo(); }
+      if (key === "y") { event.preventDefault(); redo(); }
+      if (key === "a") { event.preventDefault(); state.tilesetHovered ? selectEntireTileset() : selectAllMapTiles(); }
+      return;
     }
-    els.resetViewButton.addEventListener("click", resetView); if (els.fitViewButton) els.fitViewButton.addEventListener("click", fitView); els.exportJsonButton.addEventListener("click", exportJson); els.exportTiledButton.addEventListener("click", exportTiledJson); if (els.exportPngButton) els.exportPngButton.addEventListener("click", exportPng);
-    els.importJsonButton.addEventListener("click", () => els.importJsonInput.click());
-    els.importJsonInput.addEventListener("change", async event => {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      try { await importMap(JSON.parse(await file.text())); } catch (error) { setStatus("Import failed: " + (error && error.message || "Invalid JSON")); }
-      event.target.value = "";
-    });
-    els.mapCanvas.addEventListener("mousedown", event => {
-      state.panning = event.button === 1 || event.shiftKey; state.drawing = !state.panning; state.lastX = event.clientX; state.lastY = event.clientY;
-      resetPaintSourceSequenceTracking();
-      const cell = cellFromEvent(event); state.hoverX = cell.x; state.hoverY = cell.y; state.dragStartCell = cell; state.lineAnchor = event.ctrlKey ? cell : null; state.ctrlErase = event.ctrlKey && isEraseGesture(event);
-      if (state.drawing && state.brushMode === "move") {
-        if (state.mapShapeMode === "single" || selectionContains(state.mapSelection, cell)) { startMoveDrag(cell); drawMap(); return; }
-        drawMap(); return;
-      }
-      if (state.drawing && state.mapShapeMode === "single" && !event.ctrlKey) { if (paintCell(cell, event)) pushHistory("Painted map"); updateLayerList(); updateStats(); drawMap(); }
-    });
-    els.mapCanvas.addEventListener("mousemove", event => {
-      const cell = cellFromEvent(event); state.hoverX = cell.x; state.hoverY = cell.y;
-      if (state.panning) { state.offsetX += event.clientX - state.lastX; state.offsetY += event.clientY - state.lastY; state.lastX = event.clientX; state.lastY = event.clientY; drawMap(); return; }
-      if (state.moveDrag) { state.moveDrag.targetX = cell.x - state.moveDrag.offsetX; state.moveDrag.targetY = cell.y - state.moveDrag.offsetY; drawMap(); return; }
-      if (state.drawing && state.mapShapeMode === "single" && !state.lineAnchor && state.brushMode !== "move") { if (paintCell(cell, event)) { updateLayerList(); updateStats(); } drawMap(); return; }
-      drawMap();
-    });
-    window.addEventListener("mouseup", event => {
-      if (state.moveDrag) { if (finishMoveDrag()) pushHistory("Moved tiles"); }
-      else if (state.drawing) {
-        const cell = { x: state.hoverX, y: state.hoverY };
-        let changed = false;
-        if (state.lineAnchor) changed = applyCtrlBrush(state.lineAnchor, cell, event);
-        else if (state.dragStartCell && state.mapShapeMode !== "single") {
-          if (state.brushMode === "pick") changed = pickShapeBrush(state.dragStartCell, cell);
-          else if (state.brushMode === "move") { state.mapSelection = rectFromCells(state.dragStartCell, cell); setStatus("Selected area for moving."); }
-          else changed = applyShapeBrush(state.dragStartCell, cell, event);
-        }
-        if (changed) pushHistory("Painted map");
-      }
-      resetPaintSourceSequenceTracking();
-      state.drawing = false; state.panning = false; state.dragStartCell = null; state.lineAnchor = null; state.ctrlErase = false; updateLayerList(); updateStats(); drawMap();
-    });
-    els.mapCanvas.addEventListener("mouseleave", () => { resetPaintSourceSequenceTracking(); state.drawing = false; state.panning = false; state.dragStartCell = null; state.lineAnchor = null; state.ctrlErase = false; drawMap(); });
-    els.mapCanvas.addEventListener("wheel", event => {
-      event.preventDefault(); const before = worldPoint(event);
-      state.scale = Math.max(0.2, Math.min(6, state.scale * (event.deltaY < 0 ? 1.1 : 0.9)));
-      state.offsetX = event.offsetX - before.x * state.scale; state.offsetY = event.offsetY - before.y * state.scale; drawMap();
-    }, { passive: false });
-    els.mapCanvas.addEventListener("contextmenu", event => event.preventDefault());
-    document.addEventListener("keydown", event => {
-      if (event.target && event.target.matches("input,select,textarea")) return;
-      const key = event.key.toLowerCase();
-      if ((event.ctrlKey || event.metaKey) && key === "z") { event.preventDefault(); event.shiftKey ? redo() : undo(); return; }
-      if ((event.ctrlKey || event.metaKey) && key === "y") { event.preventDefault(); redo(); return; }
-      if ((event.ctrlKey || event.metaKey) && key === "a") { event.preventDefault(); state.tilesetHovered ? selectEntireTileset() : selectAllMapTiles(); return; }
-      if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); deleteSelectedTiles(); return; }
-      if (key === "tab" && state.tilesets.length) { event.preventDefault(); switchTileset(state.activeTilesetIndex + (event.shiftKey ? -1 : 1)); return; }
-      const shortcuts = { p: "paint", e: "erase", f: "fill", i: "pick", m: "move" };
-      const shapeShortcuts = { "1": "single", "2": "rect", "3": "circle", "4": "rectOutline", r: "rect", o: "rectOutline", c: "circle" };
-      if (key === "x") { event.preventDefault(); setMirror("x", !state.mirrorX); return; }
-      if (key === "y") { event.preventDefault(); setMirror("y", !state.mirrorY); return; }
-      if (key === "g") { event.preventDefault(); state.showGrid = !state.showGrid; if (els.showGridInput) els.showGridInput.checked = state.showGrid; drawMap(); setStatus(state.showGrid ? "Grid shown." : "Grid hidden."); return; }
-      if (key === "w") { event.preventDefault(); setSmartBrushEnabled(!state.smartBrush.enabled); return; }
-      if (key === "[") { event.preventDefault(); flipCurrentBrush("x"); return; }
-      if (key === "]") { event.preventDefault(); flipCurrentBrush("y"); return; }
-      if (shortcuts[key]) { event.preventDefault(); setBrushMode(shortcuts[key]); return; }
-      if (shapeShortcuts[key]) { event.preventDefault(); setMapShapeMode(shapeShortcuts[key]); }
-    });
-    els.toggleTilesetPanelButton.addEventListener("click", () => toggleOverlayPanelCollapsed(els.toggleTilesetPanelButton.closest(".overlay-panel")));
-    els.toggleLayersPanelButton.addEventListener("click", () => toggleOverlayPanelCollapsed(els.toggleLayersPanelButton.closest(".overlay-panel")));
-    if (els.toggleSmartWallPanelButton) els.toggleSmartWallPanelButton.addEventListener("click", () => toggleOverlayPanelCollapsed(els.toggleSmartWallPanelButton.closest(".overlay-panel")));
-    els.openMediaTrayButton.addEventListener("click", () => setMediaTrayOpen(true)); els.closeMediaTrayButton.addEventListener("click", () => setMediaTrayOpen(false));
-    els.refreshDashboardMediaButton.addEventListener("click", () => refreshDashboardMedia()); els.imagePoolSelect.addEventListener("change", renderDashboardMedia);
-    els.mediaTrayTabs.forEach(button => button.addEventListener("click", () => setMediaTrayTab(button.getAttribute("data-media-tray-tab") || "pools")));
-    els.floatingMediaTray.querySelector(".tray-head").addEventListener("pointerdown", startTrayDrag);
+    if (event.altKey) return;
+    if (key === "tab" && state.tilesets.length > 1 && (state.pointerOver || state.tilesetHovered)) { event.preventDefault(); switchTileset(state.activeTilesetIndex + (event.shiftKey ? -1 : 1)); return; }
+    const actions = {
+      delete: deleteSelectedTiles, backspace: deleteSelectedTiles,
+      x: () => setMirror("x", !state.mirrorX), y: () => setMirror("y", !state.mirrorY), g: () => setShowGrid(!state.showGrid),
+      w: () => { setSmartBrushEnabled(!state.smartBrush.enabled); setStatus("Auto walls are " + (state.smartBrush.enabled ? "on." : "off.")); },
+      "[": () => flipCurrentBrush("x"), "]": () => flipCurrentBrush("y")
+    };
+    const tools = { p: "paint", e: "erase", f: "fill", i: "pick", m: "move" };
+    const shapes = { "1": "single", "2": "rect", "3": "circle", "4": "rectOutline", r: "rect", o: "rectOutline", c: "circle" };
+    const run = actions[key] || (tools[key] && (() => setBrushMode(tools[key]))) || (shapes[key] && (() => setMapShapeMode(shapes[key])));
+    if (run) { event.preventDefault(); run(); }
+  }
+
+  function setShowGrid(show) {
+    state.showGrid = show; els.showGridInput.checked = show;
+    drawMap(); setStatus(show ? "Grid shown." : "Grid hidden.");
+  }
+
+  function bindEvents() {
+    const click = (node, run) => (typeof node === "string" ? $(node) : node).addEventListener("click", () => run());
+    const toggle = (input, run) => input.addEventListener("change", () => run(input.checked));
+    bindMapEvents(); bindTilesetEvents();
+    click(els.createGridButton, createGrid);
+    els.gridModeSelect.addEventListener("change", () => setGridMode(els.gridModeSelect.value));
+    els.projectNameInput.addEventListener("input", () => { state.projectName = els.projectNameInput.value.trim() || "tilemap"; });
+    click(els.addLayerButton, addLayer); click(els.duplicateLayerButton, duplicateLayer);
+    click(els.clearLayerButton, () => clearLayer(state.currentLayer)); click(els.clearAllButton, clearAllLayers);
+    els.layerSelect.addEventListener("change", () => selectLayer(Number(els.layerSelect.value)));
+    [["data-brush-mode", setBrushMode], ["data-map-shape-mode", setMapShapeMode], ["data-tileset-select-mode", setTilesetSelectMode], ["data-paint-source-mode", setPaintSourceMode], ["data-media-tray-tab", setMediaTrayTab]]
+      .forEach(([attribute, run]) => document.querySelectorAll("[" + attribute + "]").forEach(button => click(button, () => run(button.getAttribute(attribute)))));
+    toggle(els.mirrorXInput, on => setMirror("x", on)); toggle(els.mirrorYInput, on => setMirror("y", on));
+    toggle(els.brushMirrorXInput, on => setBrushMirror("x", on)); toggle(els.brushMirrorYInput, on => setBrushMirror("y", on));
+    toggle(els.smartBrushMirrorXInput, on => setSmartBrushRoleMirror("x", on)); toggle(els.smartBrushMirrorYInput, on => setSmartBrushRoleMirror("y", on));
+    toggle(els.showGridInput, setShowGrid);
+    toggle(els.smartBrushEnabledInput, on => { setSmartBrushEnabled(on); if (on && !smartRoleTiles().length) setStatus("Fill the wall positions first, then paint."); });
+    click(els.flipBrushXButton, () => flipCurrentBrush("x")); click(els.flipBrushYButton, () => flipCurrentBrush("y"));
+    click(els.flipSelectionXButton, flipSelectionHorizontal); click(els.flipSelectionYButton, flipSelectionVertical);
+    click(els.selectAllMapButton, selectAllMapTiles);
+    click(els.addSmartBrushProfileButton, () => addSmartBrushProfile(false)); click(els.duplicateSmartBrushProfileButton, () => addSmartBrushProfile(true));
+    click(els.renameSmartBrushProfileButton, renameSmartBrushProfile); click(els.deleteSmartBrushProfileButton, deleteSmartBrushProfile);
+    click(els.smartBrushFromSelectionButton, () => autoMapSmartBrushFromSelection(false)); click(els.smartBrushAddVariantsFromSelectionButton, () => autoMapSmartBrushFromSelection(true));
+    click(els.smartBrushClearButton, () => { activeSmartBrushProfile().roles = {}; renderSmartBrushManager(); setSmartBrushEnabled(false); setStatus("Cleared all positions."); });
+    click(els.undoButton, undo); click(els.redoButton, redo);
+    click(els.resetViewButton, resetView); click(els.fitViewButton, fitView); click("zoomInButton", () => zoomMap(1.25)); click("zoomOutButton", () => zoomMap(0.8));
+    click("helpButton", () => $("helpDialog").showModal());
+    click(els.exportJsonButton, exportJson); click(els.exportTiledButton, exportTiledJson); click(els.exportPngButton, exportPng);
+    click(els.importJsonButton, () => els.importJsonInput.click());
+    els.importJsonInput.addEventListener("change", () => { const file = els.importJsonInput.files[0]; els.importJsonInput.value = ""; if (file) openMapFile(file); });
+    click(els.openMediaTrayButton, () => setMediaTrayOpen(true)); click(els.closeMediaTrayButton, () => setMediaTrayOpen(false));
+    click(els.refreshDashboardMediaButton, refreshDashboardMedia); els.imagePoolSelect.addEventListener("change", renderDashboardMedia);
+    click("askCancel", () => $("askDialog").close(""));
+    document.querySelectorAll("dialog").forEach(dialog => dialog.addEventListener("pointerdown", event => {
+      const box = dialog.getBoundingClientRect();
+      if (event.target === dialog && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) dialog.close("");
+    }));
+    document.addEventListener("keydown", onKeyDown);
     window.addEventListener("message", event => {
-      const message = event && event.data ? event.data : null;
+      const message = event.data;
       if (!message || message.source !== "urage-dashboard") return;
-      if (message.type === "tool:image-pools") applyDashboardMediaPayload({ pools: message.payload && message.payload.pools });
-      if (message.type === "tilemap-creator:media-tray") { applyDashboardMediaPayload(message.payload || {}); setMediaTrayOpen(message.payload && message.payload.open !== false, message.payload && message.payload.tab || "pools"); }
+      const payload = message.payload || {};
+      if (message.type === "tool:image-pools") applyDashboardMediaPayload({ pools: payload.pools });
+      if (message.type === "tilemap-creator:media-tray") { applyDashboardMediaPayload(payload); setMediaTrayOpen(payload.open !== false, payload.tab || "pools"); }
     });
-    window.addEventListener("resize", () => { resizeMapCanvas(); constrainOverlayPanels(); });
+    new ResizeObserver(resizeMapCanvas).observe(els.canvasStage);
+    let tilesetWidth = 0;
+    new ResizeObserver(() => { if (tilesetWidth !== els.tilesetView.clientWidth) { tilesetWidth = els.tilesetView.clientWidth; drawTileset(); } }).observe(els.tilesetView);
   }
 
   function init() {
-    syncTheme(); initSidebarSections(); bindEvents(); createGrid(); renderSmartBrushManager(); drawTileset(); resizeMapCanvas();
-    if (els.brushMirrorXInput) els.brushMirrorXInput.checked = state.brushMirrorX;
-    if (els.brushMirrorYInput) els.brushMirrorYInput.checked = state.brushMirrorY;
-    if (els.gridModeSelect) els.gridModeSelect.value = state.gridMode;
-    setPaintSourceMode(state.paintOptions.sourceMode);
-    setStatus("Load a spritesheet, select a tile, then paint the map.");
+    syncTheme(); initSidebarSections(); bindEvents(); createGrid(); renderTilesetTabs(); renderSmartBrushManager(); drawTileset(); resizeMapCanvas();
+    setPaintSourceMode(state.paintOptions.sourceMode); setTilesetSelectMode(state.tilesetSelectMode); setBrushMode(state.brushMode);
+    setStatus("");
   }
 
   init();

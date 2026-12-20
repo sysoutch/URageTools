@@ -22,7 +22,7 @@ A powerful, easy-to-use tool for generating production-ready favicon bundles fro
    - Click the upload area or drag and drop an image file
    - For best results, use a square image (1:1 aspect ratio)
 3. **Preview Icons**: View all generated icons in real-time
-4. **Download Bundle**: Click the "DOWNLOAD ICON BUNDLE (.ZIP)" button
+4. **Download Bundle**: Click the "Download icons (ZIP)" button
 5. **Add to Your Website**: Extract the ZIP file and add the provided HTML code to your website's `<head>` section
 
 ## 📁 Generated Files
@@ -77,10 +77,10 @@ After downloading the bundle, add this code to your website's `<head>` section:
 
 ```html
 <!-- Copy this into your <head> -->
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<link rel="manifest" href="/site.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 ```
 
 ## 📷 Preview

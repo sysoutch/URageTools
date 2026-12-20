@@ -12,7 +12,7 @@ Changing a category label does not move tools. Use the dashboard's transactional
 
 - `index.html`: runnable catalog entry point with a title and description.
 - `app.js`: tool behavior plus dashboard input/output hooks.
-- `style.css`: responsive tool-owned presentation.
+- `style.css`: only what is special about this tool. The look and the layouts come from `shared/css/tool-ui.css`; read [the design system](shared/TOOL_UI.md) first.
 - `README.md`: purpose and integration notes that LazyDev can read through Chat Studio.
 - `tool.json`: machine-readable capabilities and template schema version.
 

@@ -6,7 +6,7 @@ An interactive, procedural house generator built with **Three.js**. Design multi
 
 - Generate houses with **1–4 floors** and **2–9 rooms per floor**.
 - Adjust the house footprint (8–20 m width, with depth calculated automatically).
-- Change the layout using **Balanced**, **Open-plan**, or **Cozy** presets.
+- Change the layout using **Balanced**, **Open**, or **Cozy** presets.
 - Select a design style: **Modern minimalist**, **Scandinavian**, **Warm contemporary**, or **Industrial loft**.
 - Choose flooring: **Natural oak**, **Smoked walnut**, **Polished concrete**, or **Pale stone tile**.
 - Optionally generate furniture, plants, rugs, decorations, windows, interior walls, doors, and staircases.
@@ -21,7 +21,7 @@ An interactive, procedural house generator built with **Three.js**. Design multi
 
 1. Download or copy `house-generator.html`.
 2. Open it in a modern browser.
-3. Use the controls on the left and select **Generate house**.
+3. Use the controls on the left and change any setting; the house is rebuilt at once.
 
 **Internet access is required** to download Three.js modules from the jsDelivr CDN. Some browsers restrict ES module imports when opening local `file://` URLs. If the 3D scene is blank, use the local-server option below.
 
@@ -50,10 +50,10 @@ No build step, npm installation, or backend is required.
 | Pan camera | Right-click and drag |
 | Reset to angled view | **3D view** |
 | Look from above | **Floor plan** |
-| Rotate automatically | **Auto-rotate** |
-| Show all stories or one story | **Visible floor** dropdown |
-| Generate with current settings | **Generate house** |
-| Create a new random configuration | **Randomize seed** |
+| Rotate automatically | **Turn slowly** |
+| Show all stories or one story | **All floors** dropdown |
+| Build again and center the view | **Rebuild** |
+| Create a new random configuration | **New house** |
 | Download screenshot | **Save image** |
 
 ## How generation works

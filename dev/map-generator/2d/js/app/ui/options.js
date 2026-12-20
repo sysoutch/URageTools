@@ -18,7 +18,12 @@ function setGeneratorOptions() {
 
     function generateMapIfReady() {
       if (canvas && ctx) {
-        generateMap();
+        keepAutomaticSeed = true;
+        try {
+          generateMap();
+        } finally {
+          keepAutomaticSeed = false;
+        }
       }
     }
     window.generateMapIfReady = generateMapIfReady;
@@ -28,48 +33,32 @@ function setGeneratorOptions() {
       return input ? input.value : fallback;
     }
 
-    function setGeneratorMode(mode) {
-      generatorMode = mode === "sidescroller" || mode === "isometric" ? mode : "topdown";
+    function isThreeQuarterStyle() {
       var renderStyle = document.getElementById("topdownRenderStyle");
-      if (renderStyle && generatorMode === "topdown" && renderStyle.value !== "threequarter") {
-        renderStyle.value = "topdown";
-      }
-      var topdownTab = document.getElementById("topdownModeTab");
-      var threeQuarterTab = document.getElementById("threeQuarterModeTab");
-      var isometricTab = document.getElementById("isometricModeTab");
-      var sidescrollerTab = document.getElementById("sidescrollerModeTab");
-      var topdownPanel = document.getElementById("topdownModePanel");
-      var threeQuarterPanel = document.getElementById("threeQuarterModePanel");
-      var isometricPanel = document.getElementById("isometricModePanel");
-      var sidescrollerPanel = document.getElementById("sidescrollerModePanel");
+      return generatorMode === "topdown" && !!renderStyle && renderStyle.value === "threequarter";
+    }
 
-      if (topdownTab) {
-        topdownTab.classList.toggle("active", generatorMode === "topdown");
-      }
-      if (threeQuarterTab) {
-        threeQuarterTab.classList.toggle("active", false);
-      }
-      if (isometricTab) {
-        isometricTab.classList.toggle("active", generatorMode === "isometric");
-      }
-      if (sidescrollerTab) {
-        sidescrollerTab.classList.toggle("active", generatorMode === "sidescroller");
-      }
-      if (topdownPanel) {
-        topdownPanel.hidden = generatorMode !== "topdown";
-      }
-      if (threeQuarterPanel) {
-        threeQuarterPanel.hidden = generatorMode !== "topdown" || !(renderStyle && renderStyle.value === "threequarter");
-      }
-      if (isometricPanel) {
-        isometricPanel.hidden = generatorMode !== "isometric";
-      }
-      if (sidescrollerPanel) {
-        sidescrollerPanel.hidden = generatorMode !== "sidescroller";
-      }
-
+    function showGeneratorMode(mode) {
+      generatorMode = mode === "sidescroller" || mode === "isometric" ? mode : "topdown";
+      ["topdown", "isometric", "sidescroller"].forEach(function(name) {
+        var tab = document.getElementById(name + "ModeTab");
+        tab.classList.toggle("active", generatorMode === name);
+        tab.setAttribute("aria-pressed", String(generatorMode === name));
+        document.getElementById(name + "ModePanel").hidden = generatorMode !== name;
+      });
+      updateThreeQuarterPanel();
       updateCanvasScrollHint();
+    }
 
+    function updateThreeQuarterPanel() {
+      document.getElementById("threeQuarterModePanel").hidden = !isThreeQuarterStyle();
+      document.querySelectorAll("[data-flat-only]").forEach(function(node) {
+        node.hidden = isThreeQuarterStyle();
+      });
+    }
+
+    function setGeneratorMode(mode) {
+      showGeneratorMode(mode);
       generateMapIfReady();
     }
 
@@ -99,7 +88,7 @@ function setGeneratorOptions() {
     function setSidescrollerOptions() {
       sideTilesX = readNumber("sideTilesX", 26, 1);
       sideTilesY = readNumber("sideTilesY", 13, 1);
-      sideStartX = readNumber("sideStartX", 64, -9999);
+      sideStartX = readNumber("sideStartX", 96, -9999);
       sideStartY = readNumber("sideStartY", 64, -9999);
       sideEndX = readNumber("sideEndX", 96, 0);
       sideEndY = readNumber("sideEndY", 64, 0);
@@ -133,6 +122,7 @@ function setGeneratorOptions() {
       var oldTilesX = isoTilesX;
       var oldTilesY = isoTilesY;
       var oldPlacePlayers = isoPlacePlayers;
+      var oldPlayerCount = isoPlayerCount;
       isoTilesX = readNumber("isoTilesX", 14, 1);
       isoTilesY = readNumber("isoTilesY", 10, 1);
       isoStartX = readNumber("isoStartX", 0, -9999);
@@ -167,7 +157,7 @@ function setGeneratorOptions() {
         window.updateIsoMirrorShapePreview();
       }
       var mirrorChanged = oldMirrorPattern !== isoMirrorPattern || oldMirrorRepeatX !== isoMirrorRepeatX || oldMirrorRepeatY !== isoMirrorRepeatY || oldMirrorCenterRowOnce !== isoMirrorCenterRowOnce || oldMirrorCenterColOnce !== isoMirrorCenterColOnce;
-      var needsNewLayout = oldTilesX !== isoTilesX || oldTilesY !== isoTilesY || oldPlacePlayers !== isoPlacePlayers || mirrorChanged || !currentMap.length;
+      var needsNewLayout = oldTilesX !== isoTilesX || oldTilesY !== isoTilesY || oldPlacePlayers !== isoPlacePlayers || oldPlayerCount !== isoPlayerCount || mirrorChanged || !currentMap.length;
       if (!needsNewLayout && generatorMode === "isometric" && typeof window.refreshIsometricPreviewOnly === "function") {
         window.refreshIsometricPreviewOnly();
         return;
@@ -212,6 +202,7 @@ function setGeneratorOptions() {
       var reader = new FileReader();
       reader.onload = function(e) {
         setModeBackgroundSource(mode || getActiveBackgroundMode(), e.target.result, generateMapIfReady);
+        updateBackgroundButtons();
       };
       reader.readAsDataURL(file);
     }
@@ -224,12 +215,28 @@ function setGeneratorOptions() {
     }
     window.replaceBackgroundFromUrl = replaceBackgroundFromUrl;
 
+    function updateBackgroundButtons() {
+      document.querySelectorAll("[data-clear-background]").forEach(function(button) {
+        var item = backgrounds[button.dataset.clearBackground];
+        button.hidden = !(item && item.dataset.source);
+      });
+    }
+
+    function initBackgroundButtons() {
+      document.querySelectorAll("[data-clear-background]").forEach(function(button) {
+        button.addEventListener("click", function() {
+          var input = button.parentElement.querySelector("input");
+          delete backgrounds[button.dataset.clearBackground];
+          input.value = "";
+          showFileName(input, "");
+          updateBackgroundButtons();
+          generateMapIfReady();
+        });
+      });
+    }
+
     function setTopdownRenderStyle() {
-      var input = document.getElementById("topdownRenderStyle");
-      var threeQuarterPanel = document.getElementById("threeQuarterModePanel");
-      if (threeQuarterPanel) {
-        threeQuarterPanel.hidden = generatorMode !== "topdown" || !(input && input.value === "threequarter");
-      }
+      updateThreeQuarterPanel();
       updateCanvasScrollHint();
       if (window.ThreeQuarterMapGenerator) {
         window.ThreeQuarterMapGenerator.setOptions(false);

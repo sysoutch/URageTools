@@ -1,22 +1,20 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-  <script src="../../shared/dashboard-theme.js"></script>
-  <link rel="stylesheet" href="style.css">
-  <script src="../../shared/dashboard-current-output-autodescribe.js" defer></script>
-
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "../../shared/libs/three-0.170.0/build/three.module.min.js",
-        "three/addons/": "../../shared/libs/three-0.170.0/examples/jsm/"
-      }
-    }
-  </script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../shared/libs/three-0.170.0/build/three.module.min.js",
+    "three/addons/": "../../shared/libs/three-0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script src="../../shared/dashboard-current-output-autodescribe.js" defer></script>
 <title>3D Model Sharer | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/3d-model-sharer/">
 <meta name="description" content="Preview 3D models in your browser and prepare them for sharing.">
@@ -33,264 +31,219 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/3d-model-sharer/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <div id="app">
-    <aside class="left" data-dashboard-tool-sidebar-ignore>
-      <section id="tabSketchfab" class="tabPanel">
-        <div class="card stack">
-          <h2>Sketchfab Search</h2>
-          <input id="queryInput" value="robot" />
-          <div class="row">
-            <select id="sortInput">
-              <option value="-likeCount">Most liked</option>
-              <option value="-viewCount">Most viewed</option>
-              <option value="-publishedAt">Newest</option>
-              <option value="-downloadCount">Most downloaded</option>
-            </select>
-            <label class="check"><input id="downloadableInput" type="checkbox" checked /> Downloadable</label>
-          </div>
-          <button id="searchBtn" class="primary">Search</button>
-        </div>
-        <div id="results" class="results"><p class="muted">Search Sketchfab to show models here.</p></div>
-      </section>
-    </aside>
-
-    <main class="viewer">
-      <canvas id="sketchfab-viewer"></canvas>
-      <div class="viewerTop">
-        <div class="glass toolset">
-          <button id="frameBtn">Frame</button>
-          <button id="wireBtn">Wire</button>
-          <button id="gridBtn">Grid</button>
-        </div>
+  <div id="app" class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>3D Model Sharer</h1>
+        <p>Look at a 3D model, then publish it on Sketchfab.</p>
       </div>
-      <div id="status" class="status glass">Ready. Choose/drop GLB, glTF, ZIP, or FBX to preview.</div>
-    </main>
+    </header>
 
-    <aside class="right" data-dashboard-tool-sidebar-ignore>
-      <section class="card stack">
-        <h2>Upload / Import Model</h2>
-        <div id="dropzone" class="dropzone">
-          <input id="modelFileInput" type="file" multiple accept=".glb,.gltf,.zip,.fbx,.obj,.mtl,.dae,.stl,.ply,.blend,.png,.jpg,.jpeg,.webp,.tga,.bmp,.gif" />
-          <input id="modelFolderInput" type="file" multiple webkitdirectory directory />
-          <div class="dropIcon">⬆</div>
-          <strong>Drop model here</strong>
-          <small>For FBX textures: choose/drop the entire folder, including the .fbm texture folder.</small>
-          <div class="toolbar" style="justify-content:center">
-            <button id="chooseModelBtn" class="primary" type="button">Choose files</button>
-            <button id="chooseFolderBtn" type="button">Choose folder</button>
+    <div class="tool-editor">
+      <aside class="tool-side left" aria-label="Choose a model" data-dashboard-tool-sidebar-ignore>
+        <div class="share-tabs">
+          <div class="tool-segments" role="tablist" aria-label="Where the model comes from">
+            <button id="filesTabBtn" type="button" role="tab" aria-controls="tabFiles" aria-selected="true">Your files</button>
+            <button id="sketchfabTabBtn" type="button" role="tab" aria-controls="tabSketchfab" aria-selected="false">Sketchfab</button>
           </div>
         </div>
-        <div class="filePill">
-          <span id="selectedModelName">No model selected</span>
-          <button id="clearModelBtn">Clear</button>
+        <div class="tool-side-scroll">
+          <div id="tabFiles" role="tabpanel" aria-labelledby="filesTabBtn">
+            <section class="tool-section" aria-label="Model files">
+              <div id="dropzone" class="tool-drop">
+                <input id="modelFileInput" type="file" hidden multiple accept=".glb,.gltf,.zip,.fbx,.obj,.mtl,.dae,.stl,.ply,.blend,.png,.jpg,.jpeg,.webp,.tga,.bmp,.gif">
+                <input id="modelFolderInput" type="file" hidden multiple webkitdirectory directory>
+                <i class="bi bi-box-seam" aria-hidden="true"></i>
+                <strong>Drop a model here</strong>
+                <small>With an FBX, drop the whole folder so its textures come along.</small>
+                <div class="tool-row share-choose">
+                  <button id="chooseModelBtn" class="small" type="button">Choose files</button>
+                  <button id="chooseFolderBtn" class="small" type="button">Choose folder</button>
+                </div>
+              </div>
+              <div class="share-picked">
+                <span id="selectedModelName" class="tool-hint">No model chosen</span>
+                <button id="clearModelBtn" class="small ghost" type="button" disabled>Remove</button>
+              </div>
+            </section>
+
+            <details class="tool-section" id="textureSection">
+              <summary>FBX textures</summary>
+              <div class="tool-fields">
+                <label class="tool-field" for="embeddedTextureExt"><span>Type of packed textures</span>
+                  <select id="embeddedTextureExt">
+                    <option value="png" selected>PNG, or not sure</option>
+                    <option value="jpg">JPEG</option>
+                    <option value="webp">WebP</option>
+                    <option value="bmp">BMP</option>
+                    <option value="tga">TGA</option>
+                  </select>
+                  <small class="tool-hint">Try another type when a packed FBX loads without its textures.</small>
+                </label>
+                <label class="tool-field" for="textureMode"><span>Put texture files on</span>
+                  <select id="textureMode">
+                    <option value="force" selected>Every material</option>
+                    <option value="match">Materials with a similar name</option>
+                    <option value="cycle">Materials one after another</option>
+                    <option value="none">Nothing, keep the FBX as it is</option>
+                  </select>
+                </label>
+                <div id="textureList" class="share-list" role="radiogroup" aria-label="Texture to use"></div>
+                <button id="applyTexturesBtn" type="button" disabled>Apply textures</button>
+              </div>
+            </details>
+          </div>
+
+          <div id="tabSketchfab" role="tabpanel" aria-labelledby="sketchfabTabBtn" hidden>
+            <section class="tool-section" aria-label="Search Sketchfab">
+              <label class="tool-field" for="queryInput"><span>Search for</span><input id="queryInput" type="search" value="robot"></label>
+              <label class="tool-field" for="sortInput"><span>Sort by</span>
+                <select id="sortInput">
+                  <option value="-likeCount">Most liked</option>
+                  <option value="-viewCount">Most viewed</option>
+                  <option value="-publishedAt">Newest</option>
+                  <option value="-downloadCount">Most downloaded</option>
+                </select>
+              </label>
+              <label class="tool-check"><input id="downloadableInput" type="checkbox" checked> Only models I can download</label>
+              <button id="searchBtn" type="button"><i class="bi bi-search" aria-hidden="true"></i>Search</button>
+            </section>
+            <div id="results" class="share-results"><p class="tool-hint">Models you find are listed here. Importing one needs your Sketchfab token.</p></div>
+          </div>
         </div>
-      </section>
+      </aside>
 
-      <section class="card stack">
-        <h2>FBX Texture Preview</h2>
-        <label>Embedded FBX texture type</label>
-        <select id="embeddedTextureExt">
-          <option value="png" selected>PNG / unknown, try PNG first</option>
-          <option value="jpg">JPEG / JPG</option>
-          <option value="webp">WEBP</option>
-          <option value="bmp">BMP</option>
-          <option value="tga">TGA</option>
-        </select>
-        <small class="muted">For packed FBX files that log “Image type fbm is not supported”. This patches embedded .fbm image references before parsing.</small>
-        <label>Texture assignment mode</label>
-        <select id="textureMode">
-          <option value="force" selected>Force first texture on every FBX material</option>
-          <option value="match">Auto-match by material/mesh name</option>
-          <option value="cycle">Cycle textures across materials</option>
-          <option value="none">Do not override FBX materials</option>
-        </select>
-        <button id="applyTexturesBtn">Apply selected textures now</button>
-        <div id="textureList" class="textureList"><p class="muted">No texture files selected.</p></div>
-      </section>
-
-      <section class="card stack">
-        <h2>API Keys</h2>
-        <label>Sketchfab API token</label>
-        <input id="sketchfabToken" type="password" />
-        <div class="toolbar">
-          <button id="saveKeys" class="primary">Save keys</button>
-          <button id="clearKeys">Clear keys</button>
+      <main class="tool-stage" aria-label="Preview">
+        <div class="tool-stage-bar">
+          <p id="status" class="tool-status" role="status" aria-live="polite">Choose a model to start.</p>
+          <div class="tool-row">
+            <button id="frameBtn" class="small" type="button" aria-label="Show the whole model" title="Show the whole model" disabled><i class="bi bi-aspect-ratio" aria-hidden="true"></i><span class="wide-only">Fit</span></button>
+            <button id="wireBtn" class="small" type="button" aria-label="Wireframe" title="Wireframe" aria-pressed="false"><i class="bi bi-bounding-box" aria-hidden="true"></i><span class="wide-only">Wireframe</span></button>
+            <button id="gridBtn" class="small" type="button" aria-label="Grid" title="Grid" aria-pressed="true"><i class="bi bi-grid-3x3" aria-hidden="true"></i><span class="wide-only">Grid</span></button>
+          </div>
         </div>
-      </section>
-
-      <section class="card stack">
-        <h2>Publish Selected Model</h2>
-
-        <input id="uploadName" placeholder="Name" />
-        <textarea id="uploadDescription" placeholder="Description"></textarea>
-        <input id="uploadTags" value="threejs webgl sketchfab" placeholder="Tags, space separated" />
-
-        <label>Categories</label>
-        <div class="toolbar">
-          <button id="refreshCategoriesBtn" type="button">Fetch categories</button>
-          <small id="categoryStatus" class="muted">Categories load from Sketchfab API, with fallback list.</small>
+        <div class="share-viewer" id="viewer">
+          <canvas id="sketchfab-viewer" aria-label="3D preview. Drag to turn, use the mouse wheel to zoom."></canvas>
+          <div id="viewerEmpty" class="tool-empty"><i class="bi bi-box" aria-hidden="true"></i><strong id="emptyTitle">No model yet</strong><span id="emptyText">Drop a GLB, glTF, ZIP or FBX file here, or find one on Sketchfab.</span></div>
         </div>
-        <div id="categoryList" class="categoryGrid"></div>
+        <dl class="share-stats">
+          <div><dt>Meshes</dt><dd id="meshCount">0</dd></div>
+          <div><dt>Triangles</dt><dd id="triCount">0</dd></div>
+          <div><dt>Materials</dt><dd id="matCount">0</dd></div>
+          <div><dt>Model</dt><dd id="sourceName">None</dd></div>
+        </dl>
+      </main>
 
-        <label>Visibility</label>
-        <select id="visibilitySelect">
-          <option value="public" selected>Anyone with the link / public</option>
-          <option value="private">Private — Pro plan required on Sketchfab</option>
-        </select>
-        <div class="proNote">Private and password-protected models require Sketchfab Pro. Free accounts should leave this public.</div>
-
-        <div class="switchRow">
-          <div><span>Publish immediately</span><small>Off uploads as draft.</small></div>
-          <label class="switch"><input id="uploadDraft" type="checkbox" checked><span class="slider"></span></label>
-        </div>
-
-        <div class="switchRow">
-          <div><span>Allow texture inspection</span><small>Allow people to inspect unwrapped textures in Model Inspector</small></div>
-          <label class="switch"><input id="allowTextureInspection" type="checkbox"><span class="slider"></span></label>
-        </div>
-
-        <div class="switchRow">
-          <div><span>Age-restricted content</span><small>Content that is not appropriate for all audiences, like nudity or suggestive content.</small></div>
-          <label class="switch"><input id="ageRestricted" type="checkbox"><span class="slider"></span></label>
-        </div>
-
-        <div class="switchRow">
-          <div><span>Created with generative AI tools (Open Properties Page after Upload)</span><small>Was this model partly or fully created with generative AI tools?</small></div>
-          <label class="switch"><input id="aiReminderUsed" type="checkbox"><span class="slider"></span></label>
-        </div>
-        <div id="aiWarningBox" class="warningBox">
-          <strong>AI-created model reminder</strong><br>
-          Sketchfab's "Created with generative AI tools" setting is not exposed as a public upload API field.
-          If this model used AI, enable that setting manually in Sketchfab after upload.
-        </div>
-
-        <label>Download</label>
-        <div class="segmented" id="downloadModeControl">
-          <button type="button" class="segmentBtn active" data-download-mode="no">No</button>
-          <button type="button" class="segmentBtn" data-download-mode="free">Free</button>
-          <button type="button" class="segmentBtn" data-download-mode="store">Store</button>
-        </div>
-        <input id="downloadMode" type="hidden" value="no" />
-
-        <div id="freeLicensePanel" class="licensePanel">
-          <div class="licenseCurrent">
-            <div>
-              <span class="muted">License</span><br>
-              <strong id="selectedLicenseLabel">CC Attribution</strong>
+      <aside class="tool-side right" aria-label="Publish on Sketchfab" data-dashboard-tool-sidebar-ignore>
+        <div class="tool-side-scroll">
+          <details class="tool-section" id="tokenSection">
+            <summary><span>Sketchfab token</span> <span id="tokenState" class="tool-badge">Missing</span></summary>
+            <div class="tool-fields">
+              <label class="tool-field" for="sketchfabToken"><span>API token</span>
+                <input id="sketchfabToken" type="password" autocomplete="off" spellcheck="false">
+                <small class="tool-hint">You find it on Sketchfab under Settings, Password &amp; API. It is kept in this browser only.</small>
+              </label>
+              <div class="tool-row fill">
+                <button id="clearKeys" type="button">Forget</button>
+                <button id="saveKeys" type="button">Save token</button>
+              </div>
             </div>
-            <button id="changeLicenseBtn" type="button">Change License</button>
+          </details>
+
+          <section class="tool-section" aria-labelledby="publishTitle">
+            <h2 id="publishTitle">About the model</h2>
+            <label class="tool-field" for="uploadName"><span>Name</span><input id="uploadName" type="text"></label>
+            <label class="tool-field" for="uploadDescription"><span>Description</span><textarea id="uploadDescription"></textarea></label>
+            <label class="tool-field" for="uploadTags"><span>Tags, separated by spaces</span><input id="uploadTags" type="text" value="threejs webgl sketchfab"></label>
+          </section>
+
+          <details class="tool-section" id="categorySection">
+            <summary><span>Categories</span> <span id="categoryCount" class="tool-badge" hidden></span></summary>
+            <div class="tool-fields">
+              <div id="categoryList" class="share-list"></div>
+              <div class="tool-panel-head">
+                <small id="categoryStatus" class="tool-hint">Built-in list</small>
+                <button id="refreshCategoriesBtn" class="small" type="button">Load again</button>
+              </div>
+            </div>
+          </details>
+
+          <section class="tool-section" aria-labelledby="accessTitle">
+            <h2 id="accessTitle">Who can see and use it</h2>
+            <label class="tool-field" for="visibilitySelect"><span>Visibility</span>
+              <select id="visibilitySelect">
+                <option value="public" selected>Everyone</option>
+                <option value="private">Private, needs Sketchfab Pro</option>
+              </select>
+            </label>
+            <div class="tool-field">
+              <span id="downloadLabel">Download</span>
+              <div class="tool-segments" id="downloadModeControl" role="group" aria-labelledby="downloadLabel">
+                <button type="button" data-download-mode="no">No</button>
+                <button type="button" data-download-mode="free">Free</button>
+                <button type="button" data-download-mode="store">Store</button>
+              </div>
+              <input id="downloadMode" type="hidden" value="no">
+            </div>
+            <div id="freeLicensePanel" class="share-license" hidden>
+              <div><span class="tool-hint">License</span><strong id="selectedLicenseLabel">CC Attribution</strong></div>
+              <button id="changeLicenseBtn" class="small" type="button">Change</button>
+            </div>
+            <p id="storeHint" class="tool-hint" hidden>Selling cannot be set up from here. Upload the model first, then add it to the store on Sketchfab.</p>
+            <label class="tool-switch" for="uploadDraft"><span>Publish right away<small>Off keeps it as a draft.</small></span><input id="uploadDraft" type="checkbox" checked></label>
+            <label class="tool-switch" for="allowTextureInspection"><span>Allow texture inspection<small>People can look at the unwrapped textures.</small></span><input id="allowTextureInspection" type="checkbox"></label>
+            <label class="tool-switch" for="ageRestricted"><span>Age-restricted<small>Nudity or other content not meant for everyone.</small></span><input id="ageRestricted" type="checkbox"></label>
+            <label class="tool-switch" for="aiReminderUsed"><span>Made with generative AI<small>Partly or fully. Reminds you after the upload.</small></span><input id="aiReminderUsed" type="checkbox"></label>
+            <div id="aiWarningBox" class="share-note" hidden>
+              <p>Sketchfab lets you set this only on its own page. It opens after the upload, with a picture of the switch to turn on.</p>
+              <button id="openAiPropertiesBtn" class="small" type="button"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>Open my Sketchfab settings</button>
+            </div>
+          </section>
+        </div>
+        <div class="tool-side-foot">
+          <div id="postUploadActions" class="tool-row fill share-done" hidden>
+            <a id="openModelLink" class="btn" href="#" target="_blank" rel="noopener">View model</a>
+            <a id="openPropertiesLink" class="btn" href="#" target="_blank" rel="noopener">Edit settings</a>
           </div>
-          <small class="muted">Your model will not be downloadable until you publish it.</small>
+          <button id="uploadSketchfabBtn" class="primary" type="button"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i><span>Upload to Sketchfab</span></button>
         </div>
-
-        <button id="uploadSketchfabBtn" class="primary publishBtn">Upload selected model to Sketchfab</button>
-
-        <div id="postUploadActions" class="successActions">
-          <a id="openModelLink" href="#" target="_blank" rel="noopener">View uploaded model</a>
-          <a id="openPropertiesLink" href="#" target="_blank" rel="noopener">Open model properties</a>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Scene</h2>
-        <div class="stats">
-          <div><span>Meshes</span><strong id="meshCount">0</strong></div>
-          <div><span>Triangles</span><strong id="triCount">0</strong></div>
-          <div><span>Materials</span><strong id="matCount">0</strong></div>
-          <div><span>Source</span><strong id="sourceName">None</strong></div>
-        </div>
-      </section>
-    </aside>
+      </aside>
+    </div>
   </div>
+
+  <dialog id="licenseModalBackdrop" class="tool-dialog" aria-labelledby="licenseModalTitle">
+    <div class="tool-panel-head">
+      <h2 id="licenseModalTitle">Choose a free license</h2>
+      <button id="closeLicenseModalBtn" class="small icon ghost" type="button" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+    <div class="share-licenses">
+      <label class="share-option"><input type="checkbox" id="licenseFreeStandard" value="free-st"><span><strong>Free Standard</strong><small>Others can use your work worldwide, commercially or not, and change it in any way.</small></span></label>
+      <h3>Creative Commons</h3>
+      <label class="share-option"><input type="checkbox" id="licenseAttribution" checked disabled><span><strong>Attribution</strong><small>Others can share and change your work as long as they credit you.</small></span></label>
+      <label class="share-option"><input type="checkbox" id="licenseNonCommercial"><span><strong>Non-commercial</strong><small>Nobody may use your work to make money.</small></span></label>
+      <label class="share-option"><input type="checkbox" id="licenseNoDerivatives"><span><strong>No derivatives</strong><small>Others can share your work, but only whole and unchanged.</small></span></label>
+      <label class="share-option"><input type="checkbox" id="licenseShareAlike"><span><strong>Share alike</strong><small>Changed versions must use this same license.</small></span></label>
+      <p class="tool-hint">A NoAI tag may not fit a Creative Commons license.</p>
+    </div>
+    <div class="tool-row share-actions">
+      <strong id="licensePreview"></strong>
+      <button id="cancelLicenseBtn" type="button">Cancel</button>
+      <button id="selectLicenseBtn" type="button" class="primary">Use this license</button>
+    </div>
+  </dialog>
+
+  <dialog id="aiNoticeModal" class="tool-dialog" aria-labelledby="aiNoticeTitle">
+    <div class="tool-panel-head">
+      <h2 id="aiNoticeTitle">Tell Sketchfab that AI was used</h2>
+      <button id="closeAiNoticeBtn" class="small icon ghost" type="button" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+    <p class="tool-hint">On the settings page of your model, turn on “Created with generative AI tools”.</p>
+    <img class="share-ai-picture" src="ai-notice.png" alt="The switch “Created with generative AI tools” on the Sketchfab settings page">
+    <div class="tool-row share-actions">
+      <button id="continueToPropertiesBtn" class="primary" type="button">Open model settings <span id="aiCountdownInline">(3)</span></button>
+    </div>
+  </dialog>
 
   <script type="module" src="script.js"></script>
-
-  <div id="licenseModalBackdrop" class="modalBackdrop" aria-hidden="true">
-    <div class="licenseModal" role="dialog" aria-modal="true" aria-labelledby="licenseModalTitle">
-      <div class="licenseModalHeader">
-        <h2 id="licenseModalTitle">Choose a Free License</h2>
-        <button id="closeLicenseModalBtn" type="button" aria-label="Close">×</button>
-      </div>
-
-      <div class="licenseModalBody">
-        <div>
-          <div class="licenseGroupTitle">Standard</div>
-          <label class="licenseOption">
-            <input type="radio" name="licensePreset" id="licenseFreeStandard" value="free-st">
-            <div>
-              <strong>Free Standard</strong>
-              <span>Others can use your work worldwide, commercially or not, and in all types of derivative works.</span>
-            </div>
-          </label>
-        </div>
-
-        <div>
-          <div class="licenseGroupTitle">Creative Commons</div>
-          <div class="licenseNote">Note: NoAI tagging may not be compatible with CC licenses.</div>
-          <p class="muted" style="margin:.75rem 0 .25rem">Select what others can and can't do with your model:</p>
-
-          <label class="licenseOption">
-            <input type="checkbox" id="licenseAttribution" checked disabled>
-            <div>
-              <strong>Attribution</strong>
-              <span>Others can distribute, remix, tweak, and build upon your work as long as they credit you for the original creation.</span>
-            </div>
-          </label>
-
-          <label class="licenseOption">
-            <input type="checkbox" id="licenseNonCommercial">
-            <div>
-              <strong>Non Commercial</strong>
-              <span>Others can not use your work commercially.</span>
-            </div>
-          </label>
-
-          <label class="licenseOption">
-            <input type="checkbox" id="licenseNoDerivatives">
-            <div>
-              <strong>No derivatives</strong>
-              <span>Others can redistribute as long as it is passed along unchanged and in whole.</span>
-            </div>
-          </label>
-
-          <label class="licenseOption">
-            <input type="checkbox" id="licenseShareAlike">
-            <div>
-              <strong>Share alike</strong>
-              <span>Others can remix, tweak, and build upon your work as long as they license their new creations under the identical terms.</span>
-            </div>
-          </label>
-        </div>
-      </div>
-
-      <div class="modalActions">
-        <button id="cancelLicenseBtn" type="button">Cancel</button>
-        <button id="selectLicenseBtn" type="button" class="primary">Select</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="aiNoticeModal" class="modalBackdrop" aria-hidden="true">
-    <div class="licenseModal" role="dialog" aria-modal="true">
-      <div class="licenseModalHeader">
-        <h2>Set AI disclosure on Sketchfab</h2>
-        <button id="closeAiNoticeBtn" type="button">×</button>
-      </div>
-
-      <div class="licenseModalBody">
-        <p class="muted">
-          On the Sketchfab properties page, enable the “Created with generative AI tools” toggle.
-        </p>
-        <img src="ai-notice.png" alt="Where to enable AI disclosure on Sketchfab" style="width:100%;border-radius:14px;border:1px solid var(--line)">
-      </div>
-
-      <div class="modalActions">
-        <button id="continueToPropertiesBtn" class="primary" type="button">
-          Open Model Properties <span id="aiCountdownInline">(3)</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
 </body>
 </html>

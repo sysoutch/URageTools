@@ -1,10 +1,10 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../shared/css/tool-ui.css">
   <link rel="stylesheet" href="style.css">
 <title>Video Recorder | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/video/video-recorder/">
@@ -22,46 +22,46 @@
 <meta name="twitter:image" content="https://urage.net/tools/video/video-recorder/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <main class="video-shell">
-    <section class="hero-card">
-      <p class="eyebrow">Video Tool</p>
-      <h1>Video Recorder</h1>
-      <p class="subtitle">Record webcam video with optional microphone audio and export the result back into the dashboard tools pipeline.</p>
-    </section>
-
-    <section class="control-card" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Video Controls">
-      <div class="field-grid">
-        <label>
-          <span>Camera</span>
-          <select id="video-device-select"></select>
-        </label>
-        <label>
-          <span>Microphone</span>
-          <select id="audio-device-select"></select>
-        </label>
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Video Recorder</h1>
+        <p>Record your webcam, with or without sound, and save the video.</p>
       </div>
-      <label class="toggle-row">
-        <input id="include-audio-toggle" type="checkbox" checked>
-        <span>Include microphone audio</span>
-      </label>
-      <div class="button-row">
-        <button id="refresh-devices-button" type="button">Refresh Devices</button>
-        <button id="start-recording-button" type="button">Start Recording</button>
-        <button id="stop-recording-button" class="danger hidden" type="button">Stop</button>
-      </div>
-      <p id="status-output" class="status-line">Ready.</p>
-    </section>
-
-    <section class="preview-card">
-      <video id="live-preview" autoplay muted playsinline></video>
-      <div class="output-panel">
-        <p class="eyebrow">Current Output</p>
-        <h2 id="recording-title">No recording yet</h2>
-        <video id="recording-preview" controls playsinline></video>
-        <a id="download-link" class="download-link hidden" download="video-recording.webm">Download Recording</a>
-      </div>
-    </section>
-  </main>
+    </header>
+    <main class="tool-editor">
+      <section class="tool-side" aria-label="Recording settings" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Video Controls">
+        <div class="tool-side-scroll">
+          <div class="tool-section">
+            <label class="tool-field" for="video-device-select"><span>Camera</span><select id="video-device-select"></select></label>
+            <label class="tool-switch" for="include-audio-toggle">Record sound<input id="include-audio-toggle" type="checkbox" checked></label>
+            <label class="tool-field" for="audio-device-select"><span>Microphone</span><select id="audio-device-select"></select></label>
+            <button id="refresh-devices-button" class="small vr-refresh" type="button"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Refresh devices</button>
+          </div>
+        </div>
+        <div class="tool-side-foot">
+          <button id="start-recording-button" class="primary" type="button"><i class="bi bi-record-circle" aria-hidden="true"></i><span>Start recording</span></button>
+          <button id="stop-recording-button" class="primary" type="button" hidden><i class="bi bi-stop-fill" aria-hidden="true"></i>Stop recording</button>
+        </div>
+      </section>
+      <section class="tool-stage" aria-label="Video">
+        <div class="tool-stage-bar">
+          <p id="status-output" class="tool-status" role="status">Ready.</p>
+          <span class="tool-badge vr-live" id="recording-time" role="timer" hidden>0:00</span>
+          <a id="download-link" class="btn primary" download="video-recording.webm" hidden><i class="bi bi-download" aria-hidden="true"></i><span>Download</span></a>
+        </div>
+        <div class="tool-canvas vr-screen">
+          <div class="tool-empty" id="recorder-empty">
+            <i class="bi bi-camera-video" aria-hidden="true"></i>
+            <strong id="recording-title">No recording yet</strong>
+            <span>Press Start recording and allow the camera. The video stays on your computer.</span>
+          </div>
+          <video id="live-preview" aria-label="Camera" autoplay muted playsinline hidden></video>
+          <video id="recording-preview" aria-label="Your recording" controls playsinline hidden></video>
+        </div>
+      </section>
+    </main>
+  </div>
   <script src="script.js"></script>
   <script src="/tools/shared/dashboard-current-output-autodescribe.js"></script>
 </body>

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
     <link rel="stylesheet" href="style.css">
 <title>Image Metadata Remover | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/image-metadata-remover/">
@@ -22,76 +22,79 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/image-metadata-remover/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-
-<h1>🧹 Image Metadata Remover</h1>
-<p class="subtitle">Strip EXIF, IPTC, XMP &amp; all hidden metadata from your images — right in the browser.</p>
-
-<!-- Drop Zone -->
-<div class="drop-zone" id="dropZone">
-    <svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C8.11 4 5 7.11 5 11.26c0 1.07.23 2.08.64 2.98L1 19l4.02-1.64A7.49 7.49 0 0 0 12 19c3.89 0 7-3.11 7-7 0-1.85-.72-3.58-1.95-4.96zM14 13v4h4v-4h-3V9h-2v4h-3l3 3 3-3z"/></svg>
-    <p>Drag &amp; drop an image here, or <span class="highlight">click to browse</span></p>
-    <input type="file" id="fileInput" accept="image/*">
-</div>
-
-<!-- Results -->
-<div class="results" id="results">
-
-    <!-- Stats -->
-    <div class="stats-bar" id="statsBar"></div>
-
-    <!-- Comparison -->
-    <div class="comparison">
-        <div class="card">
-            <div class="card-header original">
-                Original
-                <span class="badge" id="origSizeBadge"></span>
+    <div class="tool-app">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>Image Metadata Remover</h1>
+                <p>Save a copy of a picture without camera, location, author and editing data.</p>
             </div>
-            <div class="card-body"><img id="originalPreview" alt="Original"></div>
+        </header>
+        <div class="tool-editor">
+            <aside class="tool-side">
+                <div class="tool-side-scroll">
+                    <section class="tool-section">
+                        <label class="tool-drop compact" for="fileInput" id="dropZone">
+                            <input type="file" id="fileInput" class="visually-hidden" accept="image/*">
+                            <i class="bi bi-image" aria-hidden="true"></i>
+                            <strong>Open an image</strong>
+                        </label>
+                    </section>
+                    <section class="tool-section" aria-labelledby="metaTitle">
+                        <h2 id="metaTitle">Hidden data in this file</h2>
+                        <p class="tool-hint" id="metaNote">Open an image to see what it carries.</p>
+                        <ul class="meta-list" id="metaBody"></ul>
+                    </section>
+                    <section class="tool-section" aria-labelledby="saveTitle">
+                        <h2 id="saveTitle">Clean copy</h2>
+                        <label class="tool-field" for="formatSelect"><span>File type</span>
+                            <select id="formatSelect">
+                                <option value="image/png" selected>PNG (lossless)</option>
+                                <option value="image/jpeg">JPEG</option>
+                                <option value="image/webp">WebP</option>
+                            </select>
+                        </label>
+                        <label class="tool-field" id="qualityRow" for="qualitySlider" hidden>
+                            <span>Quality <output id="qualityValue">92%</output></span>
+                            <input type="range" id="qualitySlider" min="10" max="100" value="92">
+                        </label>
+                        <dl class="tool-stats" id="statsBar" hidden>
+                            <div><dt>Original</dt><dd id="origSizeBadge"></dd></div>
+                            <div><dt>Clean copy</dt><dd id="cleanSizeBadge"></dd></div>
+                            <div><dt>Change</dt><dd id="sizeChange"></dd></div>
+                        </dl>
+                    </section>
+                </div>
+                <div class="tool-side-foot">
+                    <button id="resetBtn" type="button" disabled>Close</button>
+                    <button class="primary" id="downloadBtn" type="button" disabled><i class="bi bi-download" aria-hidden="true"></i>Download copy</button>
+                </div>
+            </aside>
+            <main class="tool-stage">
+                <div class="tool-stage-bar">
+                    <p class="tool-status" id="toast" role="status" aria-live="polite">Open an image to start.</p>
+                </div>
+                <div class="tool-canvas" id="previewArea">
+                    <div class="compare" id="results" hidden>
+                        <figure>
+                            <figcaption>Original</figcaption>
+                            <div class="tool-checker"><img id="originalPreview" alt="Original picture"></div>
+                        </figure>
+                        <figure>
+                            <figcaption>Clean copy</figcaption>
+                            <div class="tool-checker"><canvas id="cleanCanvas" aria-label="Clean copy"></canvas></div>
+                        </figure>
+                    </div>
+                    <label class="tool-empty" id="emptyState" for="fileInput">
+                        <i class="bi bi-shield-check" aria-hidden="true"></i>
+                        <strong>Drop, paste or choose an image</strong>
+                        <span>The tool lists the hidden data it finds and saves a copy without it. Nothing is uploaded.</span>
+                    </label>
+                </div>
+            </main>
         </div>
-        <div class="card">
-            <div class="card-header cleaned">
-                Cleaned (Metadata Removed)
-                <span class="badge" id="cleanSizeBadge"></span>
-            </div>
-            <div class="card-body"><canvas id="cleanCanvas"></canvas></div>
-        </div>
     </div>
 
-    <!-- Metadata Details -->
-    <div class="meta-section">
-        <h3>📋 Metadata Analysis</h3>
-        <table class="meta-table" id="metaTable">
-            <thead><tr><th>Tag</th><th>Status</th></tr></thead>
-            <tbody id="metaBody"></tbody>
-        </table>
-    </div>
-
-    <!-- Format & Quality -->
-    <div class="format-row">
-        <label for="formatSelect">Output format:</label>
-        <select id="formatSelect">
-            <option value="image/png" selected>PNG (lossless)</option>
-            <option value="image/jpeg">JPEG</option>
-            <option value="image/webp">WebP</option>
-        </select>
-    </div>
-    <div class="quality-row" id="qualityRow" style="display:none;">
-        <label for="qualitySlider">Quality:</label>
-        <input type="range" id="qualitySlider" min="10" max="100" value="92">
-        <span id="qualityValue" style="color:#6ee7b7;font-weight:600;">92%</span>
-    </div>
-
-    <!-- Actions -->
-    <div class="actions">
-        <button class="btn btn-secondary" id="resetBtn">🔄 Process Another</button>
-        <button class="btn btn-primary" id="downloadBtn">⬇ Download Clean Image</button>
-    </div>
-</div>
-
-<!-- Toast -->
-<div class="toast" id="toast"></div>
-
-<script src="script.js?v=2"></script>
-<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
+    <script src="script.js?v=3"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

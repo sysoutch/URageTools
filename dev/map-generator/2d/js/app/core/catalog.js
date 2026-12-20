@@ -45,7 +45,8 @@
       if (!type.id) {
         return null;
       }
-      type.name = type.name || type.id;
+      type.id = String(type.id).replace(/[^\w-]/g, "-");
+      type.name = String(type.name || type.id);
       type.imageId = type.imageId || ("sprite-" + type.id);
       if (typeof type.removable !== "boolean") {
         type.removable = type.role !== "platform" && type.role !== "hole";

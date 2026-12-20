@@ -15,7 +15,7 @@ Browser-based converter for turning uploaded videos or animated GIFs into GIF ou
 ## Workflow
 
 1. Upload a video or animated GIF.
-2. Choose `Media To GIF` or `Media To PNG Frames`.
+2. Choose `GIF` or `PNG frames`.
 3. Set FPS and width.
 4. Convert, preview, and download the result.
 5. Use Send Resource and choose GIF Viewer to inspect the converted animation frame by frame.

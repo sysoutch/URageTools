@@ -14,8 +14,15 @@ const els = {
   downloadTxtBtn: document.getElementById("downloadTxtBtn"),
   progress: document.getElementById("progress"),
   log: document.getElementById("log"),
-  transcript: document.getElementById("transcript")
+  transcript: document.getElementById("transcript"),
+  fileMeta: document.getElementById("fileMeta"),
+  status: document.getElementById("statusLine"),
+  logPanel: document.getElementById("logPanel"),
+  audioPanel: document.getElementById("audioPanel"),
+  audioPreview: document.getElementById("audioPreview")
 };
+const settingsKey = "urage:video-transcriber:settings";
+const settingFields = ["serverUrl", "outputNodeId", "audioInputNodeId", "audioInputField", "workflowJson"];
 
 let selectedFile = null;
 let extractedAudioBlob = null;
@@ -24,13 +31,46 @@ let extractedAudioObjectUrl = "";
 let busy = false;
 const clientId = crypto.randomUUID();
 
+function showStatus(message, type = "") {
+  els.status.textContent = message;
+  els.status.dataset.tone = type === "ok" ? "success" : type;
+}
+
 function log(message, type = "") {
-  const prefix = type === "error" ? "[error]" : type === "ok" ? "[ok]" : "[info]";
-  els.log.textContent += `\n${prefix} ${message}`;
+  showStatus(message, type);
+  els.log.textContent += (els.log.textContent ? "\n" : "") + (type === "error" ? "Error: " : "") + message;
   els.log.scrollTop = els.log.scrollHeight;
 }
 
-function resetLog(message = "Idle.") { els.log.textContent = message; }
+function resetLog(message, type = "") {
+  els.log.textContent = message;
+  showStatus(message, type);
+}
+
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(settingsKey)) || {};
+    for (const name of settingFields) if (typeof saved[name] === "string") els[name].value = saved[name];
+  } catch {}
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(settingsKey, JSON.stringify(Object.fromEntries(settingFields.map(name => [name, els[name].value]))));
+  } catch {}
+}
+
+// Requests to ComfyUI, with a useful message when the server is off or blocks this page.
+async function comfyFetch(path, options) {
+  const server = normalizeServerUrl();
+  if (!/^https?:\/\//i.test(server)) throw new Error("Enter the ComfyUI server address, starting with http:// or https://.");
+  try {
+    return await fetch(server + path, options);
+  } catch {
+    throw new Error(`ComfyUI does not answer at ${server}. Start it with --enable-cors-header and check the address.`);
+  }
+}
+
 function setProgress(value) { els.progress.value = Math.max(0, Math.min(100, value)); }
 function normalizeServerUrl() { return els.serverUrl.value.trim().replace(/\/$/, ""); }
 
@@ -39,7 +79,10 @@ function setFile(file) {
   extractedAudioBlob = null;
   if (extractedAudioObjectUrl) URL.revokeObjectURL(extractedAudioObjectUrl);
   extractedAudioObjectUrl = "";
-  els.fileLabel.textContent = file ? `${file.name} (${formatBytes(file.size)})` : "No file selected";
+  els.audioPanel.hidden = true;
+  els.audioPreview.removeAttribute("src");
+  els.fileLabel.textContent = file ? file.name : "Drop or choose a video";
+  els.fileMeta.textContent = file ? `${formatBytes(file.size)}. Choose another to replace it.` : "MP4 or WebM with sound";
   els.extractAudioBtn.disabled = !file;
   els.transcribeBtn.disabled = !file;
   els.downloadAudioBtn.disabled = true;
@@ -47,7 +90,7 @@ function setFile(file) {
   els.downloadTxtBtn.disabled = true;
   els.transcript.value = "";
   setProgress(0);
-  resetLog(file ? `Selected: ${file.name}` : "Idle.");
+  resetLog(file ? "Ready. Extract the sound or transcribe the video." : "Choose a video to start.");
 }
 
 function formatBytes(bytes) {
@@ -60,41 +103,41 @@ function formatBytes(bytes) {
 
 async function extractAudio(file) {
   if (extractedAudioBlob) {
-    log(`Using already extracted audio: ${extractedAudioName}`, "ok");
+    log("Using the sound extracted before.");
     return extractedAudioBlob;
   }
 
   if (!window.AudioContext && !window.webkitAudioContext) {
-    throw new Error("This browser does not support AudioContext. Use a current Chromium, Firefox, or Safari build.");
+    throw new Error("This browser cannot read sound from videos. Use a current Chrome, Edge, Firefox or Safari.");
   }
 
   setProgress(8);
-  log("Reading the video locally.");
+  log("Reading the video…");
   const arrayBuffer = await file.arrayBuffer();
 
   setProgress(22);
-  log("Decoding audio in the browser.");
+  log("Decoding the sound…");
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   const audioContext = new AudioContextClass();
   let decodedBuffer;
   try {
     decodedBuffer = await audioContext.decodeAudioData(arrayBuffer);
   } catch {
-    throw new Error("The browser could not decode the audio. Use an MP4 or WebM with a supported audio track.");
+    throw new Error("No sound could be read from this video. Try another MP4 or WebM that has an audio track.");
   } finally {
     await audioContext.close().catch(() => {});
   }
 
   setProgress(55);
-  log("Tool step: converting decoded audio to mono 16 kHz WAV.");
+  log("Converting to mono 16 kHz WAV…");
   const wavBuffer = audioBufferToMonoWav(decodedBuffer, 16000);
   extractedAudioName = safeFileName(file.name || "input.mp4").replace(/\.[^.]+$/, "") + ".wav";
   extractedAudioBlob = new Blob([wavBuffer], { type: "audio/wav" });
   extractedAudioObjectUrl = URL.createObjectURL(extractedAudioBlob);
   els.downloadAudioBtn.disabled = false;
-
-  setProgress(100);
-  log(`Audio extracted: ${extractedAudioName} (${formatBytes(extractedAudioBlob.size)})`, "ok");
+  els.audioPreview.src = extractedAudioObjectUrl;
+  els.audioPanel.hidden = false;
+  log(`Sound extracted: ${extractedAudioName}, ${formatBytes(extractedAudioBlob.size)}`, "ok");
   return extractedAudioBlob;
 }
 
@@ -159,32 +202,31 @@ function writeString(view, offset, string) {
 function safeFileName(name) { return name.replace(/[^a-z0-9._-]+/gi, "_"); }
 
 async function uploadAudioToComfy(audioBlob) {
-  const server = normalizeServerUrl();
   const form = new FormData();
   form.append("image", audioBlob, extractedAudioName);
   form.append("type", "input");
   form.append("overwrite", "true");
 
-  setProgress(10);
-  log("Uploading the extracted WAV to ComfyUI.");
-  const res = await fetch(`${server}/upload/image`, { method: "POST", body: form });
-  if (!res.ok) throw new Error(`Upload failed: HTTP ${res.status} ${await res.text()}`);
+  setProgress(62);
+  log("Sending the sound to ComfyUI…");
+  const res = await comfyFetch("/upload/image", { method: "POST", body: form });
+  if (!res.ok) throw new Error(`ComfyUI refused the sound file (error ${res.status}). ${await res.text()}`);
   const json = await res.json();
   const uploadedName = json.name || extractedAudioName;
-  setProgress(35);
-  log(`Uploaded to ComfyUI as: ${uploadedName}`, "ok");
+  setProgress(72);
+  log(`Uploaded as ${uploadedName}.`);
   return uploadedName;
 }
 
 function readWorkflow() {
   let workflow;
   try { workflow = JSON.parse(els.workflowJson.value); }
-  catch (err) { throw new Error(`Workflow JSON is invalid: ${err.message}`); }
+  catch (err) { throw new Error(`The workflow is not valid JSON: ${err.message}`); }
 
   const nodeId = els.audioInputNodeId.value.trim();
   const field = els.audioInputField.value.trim();
   if (!workflow || !Object.hasOwn(workflow, nodeId) || typeof workflow[nodeId] !== "object" || !workflow[nodeId] || !field) {
-    throw new Error(`Set an audio input field and a valid workflow node ID (currently ${nodeId || "empty"}).`);
+    throw new Error(`The workflow has no node ${nodeId || "(empty)"}, or the audio field is empty. Check the ComfyUI connection.`);
   }
   return { workflow, nodeId, field };
 }
@@ -197,39 +239,38 @@ function buildPrompt({ workflow, nodeId, field }, audioName) {
 }
 
 async function queuePrompt(prompt) {
-  const server = normalizeServerUrl();
-  log("Queueing ComfyUI transcription workflow.");
-  const res = await fetch(`${server}/prompt`, {
+  log("Starting the workflow…");
+  const res = await comfyFetch("/prompt", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ prompt, client_id: clientId })
   });
-  if (!res.ok) throw new Error(`Prompt failed: HTTP ${res.status} ${await res.text()}`);
+  if (!res.ok) throw new Error(`ComfyUI refused the workflow (error ${res.status}). ${await res.text()}`);
   const json = await res.json();
-  if (!json.prompt_id) throw new Error("ComfyUI did not return a prompt_id.");
-  setProgress(52);
-  log(`Prompt queued: ${json.prompt_id}`, "ok");
+  if (!json.prompt_id) throw new Error("ComfyUI did not accept the workflow. Check it in ComfyUI.");
+  setProgress(80);
+  log(`Workflow queued as ${json.prompt_id}.`);
   return json.prompt_id;
 }
 
 async function pollHistory(promptId) {
-  const server = normalizeServerUrl();
-  log("Polling ComfyUI history for result.");
+  log("Waiting for ComfyUI to finish…");
   const startedAt = Date.now();
   const timeoutMs = 30 * 60 * 1000;
 
   while (Date.now() - startedAt < timeoutMs) {
-    const res = await fetch(`${server}/history/${promptId}`);
-    if (!res.ok) throw new Error(`History poll failed: HTTP ${res.status}`);
+    const res = await comfyFetch(`/history/${promptId}`);
+    if (!res.ok) throw new Error(`ComfyUI stopped answering (error ${res.status}).`);
     const history = await res.json();
     if (history[promptId]) {
-      setProgress(82);
-      log("ComfyUI job completed.", "ok");
+      setProgress(94);
+      if (history[promptId].status?.status_str === "error") throw new Error("The workflow failed in ComfyUI. Its console shows the reason.");
+      log("ComfyUI is done.");
       return history[promptId];
     }
     await sleep(1500);
   }
-  throw new Error("Timed out waiting for ComfyUI result.");
+  throw new Error("ComfyUI did not finish within 30 minutes.");
 }
 
 async function extractTranscriptFromHistory(item) {
@@ -238,7 +279,7 @@ async function extractTranscriptFromHistory(item) {
   const output = outputs[outputNodeId];
   if (!output) {
     const available = Object.keys(outputs).join(", ") || "none";
-    throw new Error(`No output found for node ${outputNodeId}. Available output nodes: ${available}`);
+    throw new Error(`Node ${outputNodeId || "(empty)"} has no output. Nodes with output: ${available}.`);
   }
 
   const directText = findTextDeep(output);
@@ -247,7 +288,7 @@ async function extractTranscriptFromHistory(item) {
   const fileRef = findTextFileRef(output);
   if (fileRef) return await fetchComfyTextFile(fileRef);
 
-  throw new Error("Could not find transcript text in the selected ComfyUI output node.");
+  throw new Error(`Node ${outputNodeId} returned no text.`);
 }
 
 function findTextDeep(value) {
@@ -290,14 +331,13 @@ function findTextFileRef(value) {
 }
 
 async function fetchComfyTextFile(fileRef) {
-  const server = normalizeServerUrl();
   const params = new URLSearchParams({
     filename: fileRef.filename,
     subfolder: fileRef.subfolder || "",
     type: fileRef.type || "output"
   });
-  const res = await fetch(`${server}/view?${params.toString()}`);
-  if (!res.ok) throw new Error(`Could not fetch transcript file: HTTP ${res.status}`);
+  const res = await comfyFetch(`/view?${params}`);
+  if (!res.ok) throw new Error(`The transcript file could not be loaded (error ${res.status}).`);
   return await res.text();
 }
 
@@ -314,12 +354,10 @@ function downloadBlob(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
-els.dropzone.addEventListener("click", event => {
-  if (!busy && event.target !== els.fileInput) els.fileInput.click();
-});
 els.fileInput.addEventListener("change", event => {
   const file = event.target.files?.[0];
   if (file) validateAndSetFile(file);
+  event.target.value = "";
 });
 
 ["dragenter", "dragover"].forEach(name => {
@@ -344,7 +382,7 @@ els.dropzone.addEventListener("drop", event => {
 function validateAndSetFile(file) {
   if (busy) return;
   if (!/^video\/(?:mp4|webm)$/i.test(file.type) && !/\.(mp4|webm)$/i.test(file.name)) {
-    resetLog("Choose an MP4 or WebM video with an audio track.");
+    showStatus(`${file.name} is not an MP4 or WebM video.`, "error");
     return;
   }
   setFile(file);
@@ -359,16 +397,22 @@ function setBusy(nextBusy) {
   els.transcribeBtn.disabled = busy || !selectedFile;
 }
 
+function updateTextButtons() {
+  els.copyBtn.disabled = els.downloadTxtBtn.disabled = !els.transcript.value.trim();
+}
+
 els.extractAudioBtn.addEventListener("click", async () => {
   if (!selectedFile || busy) return;
   setBusy(true);
-  resetLog("Starting audio extraction.");
+  resetLog("Reading the video…");
   setProgress(1);
   try {
     await extractAudio(selectedFile);
-    log("Audio is ready. Download button is active.", "ok");
+    setProgress(100);
   } catch (err) {
+    setProgress(0);
     log(err.message || String(err), "error");
+    els.status.scrollIntoView({ block: "nearest" });
   } finally {
     setBusy(false);
   }
@@ -380,13 +424,12 @@ els.transcribeBtn.addEventListener("click", async () => {
   els.copyBtn.disabled = true;
   els.downloadTxtBtn.disabled = true;
   els.transcript.value = "";
-  resetLog("Starting extraction and transcription.");
+  resetLog("Starting…");
   setProgress(1);
 
   try {
     const workflow = readWorkflow();
     const audio = await extractAudio(selectedFile);
-    setProgress(5);
     const uploadedAudioName = await uploadAudioToComfy(audio);
     const prompt = buildPrompt(workflow, uploadedAudioName);
     const promptId = await queuePrompt(prompt);
@@ -394,12 +437,14 @@ els.transcribeBtn.addEventListener("click", async () => {
     const transcript = await extractTranscriptFromHistory(historyItem);
 
     els.transcript.value = transcript.trim();
-    els.copyBtn.disabled = !els.transcript.value;
-    els.downloadTxtBtn.disabled = !els.transcript.value;
+    updateTextButtons();
     setProgress(100);
-    log("Transcript ready.", "ok");
+    log("The transcript is ready.", "ok");
+    document.querySelector(".tool-stage").scrollIntoView({ block: "nearest" });
   } catch (err) {
+    setProgress(0);
     log(err.message || String(err), "error");
+    els.status.scrollIntoView({ block: "nearest" });
   } finally {
     setBusy(false);
   }
@@ -409,14 +454,18 @@ els.downloadAudioBtn.addEventListener("click", () => {
   if (extractedAudioBlob) downloadBlob(extractedAudioBlob, extractedAudioName);
 });
 
+els.transcript.addEventListener("input", updateTextButtons);
+for (const name of settingFields) els[name].addEventListener("change", saveSettings);
+loadSettings();
+
 els.copyBtn.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(els.transcript.value);
-    log("Transcript copied to clipboard.", "ok");
+    log("Transcript copied.", "ok");
   } catch {
     els.transcript.focus();
     els.transcript.select();
-    log("Transcript selected. Use your browser’s Copy command or download the text file.");
+    log("The browser blocked copying. The text is selected, press Ctrl+C.");
   }
 });
 

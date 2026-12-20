@@ -18,16 +18,17 @@ It runs in the browser with a tiny Node/Express backend and supports local visio
 - Runtime switch in GUI: `Ollama` or `LM Studio`
 - Per-provider endpoint URLs configurable in GUI
 - Dynamic model list based on selected runtime
-- Adjustable AI detection prompt in `AI Settings`
-- LLM debug panel with sent prompt, raw reply, and extracted JSON
+- Adjustable AI detection prompt under `Find sprites with AI`
+- `Show the last answer` dialog with sent prompt, raw reply, and extracted JSON
 - Sprite preview rendering in a scrollable grid
-- `Cut down to sprites only` option (default off for strict grid splitting)
+- PNG download per sprite and a ZIP with all sprites
+- `Cut to figures only` option (default off for strict grid splitting)
 - Transparency toggle for sprite rendering/export
 - GIF preview generation + GIF download
 
 ## Tech Stack
 
-- Frontend: Vanilla HTML + JavaScript + Tailwind CDN
+- Frontend: Vanilla HTML, CSS and JavaScript on the shared tool design system
 - Backend: Node.js + Express
 - Local model runtimes: Ollama and LM Studio
 
@@ -36,6 +37,8 @@ It runs in the browser with a tiny Node/Express backend and supports local visio
 ```text
 spritesheet-utility/
 |-- index.html   # UI (upload, provider/model selection, grid, previews)
+|-- script.js    # Slicing, AI detection, GIF and downloads
+|-- style.css
 |-- server.js    # Local proxy API for Ollama + LM Studio
 |-- README.md
 ```
@@ -142,12 +145,12 @@ Also supported for diagonal/non-rectangular separation:
 
 ## Workflow Tips
 
-- Use `Auto Split (Diagonal)` when sprites are separated by angled boundaries.
-- Keep `Debug overlay lines` enabled to inspect what was detected on the input preview.
-- Keep `Cut down to sprites only` unchecked for strict row/column slicing that respects spritesheet borders.
+- Use `Split without a grid > Split automatically` when sprites are separated by angled boundaries.
+- Keep `Show outlines` enabled to inspect what was detected on the input preview.
+- Keep `Cut to figures only` off for strict row/column slicing that respects spritesheet borders.
 - Toggle `Keep transparency` depending on whether you want alpha preserved in sprite output and GIF.
-- Use `Generate GIF Preview` to test animation order, then `Download GIF`.
-- Tune `AI Settings > Detection prompt` and inspect `LLM Debug` to iterate quickly.
+- Use `Make GIF` to test animation order, then `Download GIF`.
+- Tune `Find sprites with AI > What to ask` and open `Show the last answer` to iterate quickly.
 
 ## API Endpoints
 
@@ -176,7 +179,7 @@ Request body for `/api/detect`:
 
 ### Image uploads but was not visible
 
-This is now fixed: uploaded images are shown immediately in the `Input Preview` panel.
+This is now fixed: uploaded images are shown immediately in the middle of the window.
 
 If preview is still blank:
 - Try a PNG/JPG file

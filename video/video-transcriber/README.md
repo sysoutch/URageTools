@@ -11,7 +11,7 @@ This is a browser-only HTML5 tool for:
 
 ## Files
 
-- `index.html` - UI and styling.
+- `index.html`, `style.css` - page and styling.
 - `script.js` - MP4 audio extraction, WAV encoding, ComfyUI upload/prompt/history logic.
 - `README.md` - this file.
 
@@ -52,13 +52,13 @@ http://127.0.0.1:8188
 
 ## ComfyUI workflow setup
 
-Paste your ComfyUI API-format workflow JSON into the textarea.
+Open ComfyUI connection and paste your API-format workflow. The settings are saved in this browser.
 
 Then set:
 
-- `Audio file input node ID` - the node that receives the uploaded audio filename.
-- `Audio filename field` - the input field name on that node, for example `audio`.
-- `Transcript output node ID` - the output node that returns text or a text file.
+- `Audio node ID` - the node that receives the uploaded audio filename.
+- `Its file field` - the input field name on that node, for example `audio`.
+- `Transcript node ID` - the output node that returns text or a text file.
 
 The app patches the selected node field with the uploaded WAV filename before calling `/prompt`.
 

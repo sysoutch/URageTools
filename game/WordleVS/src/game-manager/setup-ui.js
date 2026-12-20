@@ -1,4 +1,6 @@
-﻿export function installGameManagerSetupMethods(GameManager) {
+import { clampWordLength } from '../shared.js';
+
+export function installGameManagerSetupMethods(GameManager) {
     class SetupUIMethods {
         getSetupStepKeys() {
             const steps = ['basics', 'engine'];
@@ -9,26 +11,10 @@
             return steps;
         }
 
-        getSetupStepMeta(stepKey) {
-            const meta = {
-                basics: 'Players, mode, and board rules.',
-                engine: 'Word generation model and candidate rules.',
-                ai: 'Shared AI behavior and per-board models.',
-                sources: 'Optional uploads, memory, and wordlist builder.'
-            };
-            return meta[stepKey] || 'Setup';
-        }
-
         getSelectedModeLabel() {
             const input = document.getElementById('game-mode');
             if (!input) return 'Standard';
             return input.options[input.selectedIndex]?.text || 'Standard';
-        }
-
-        getSelectedPeekModeLabel() {
-            const input = document.getElementById('peek-mode');
-            if (!input) return 'Open letters';
-            return input.options[input.selectedIndex]?.text || 'Open letters';
         }
 
         getSelectedAITacticLabel() {
@@ -37,54 +23,28 @@
             return input.options[input.selectedIndex]?.text || 'Balanced';
         }
 
-        getSelectedAIBackendLabel() {
-            const input = document.getElementById('ai-backend');
-            if (!input) return 'LLM';
-            return input.options[input.selectedIndex]?.text || 'LLM';
-        }
-
-        getSelectedAIWordKnowledgeLabel() {
-            const input = document.getElementById('ai-word-knowledge');
-            if (!input) return 'Sample seed';
-            return input.options[input.selectedIndex]?.text || 'Sample seed';
-        }
-
-        getSelectedAIDecisionModeLabel() {
-            const input = document.getElementById('ai-decision-mode');
-            if (!input) return 'LLM-led';
-            return input.options[input.selectedIndex]?.text || 'LLM-led';
-        }
-
         getSelectedTeamModeLabel() {
-            return this.isTeamModeEnabled() ? 'Teams enabled' : 'Free-for-all';
+            return this.isTeamModeEnabled() ? 'two teams' : '';
         }
 
         getSetupSourceSummary() {
-            const uploadedEnabled = this.isUploadedWordsEnabled();
-            const memoryEnabled = this.isLLMMemoryEnabled();
-            if (uploadedEnabled && memoryEnabled) {
-                return 'Reusable list + memory bank';
-            }
-            if (uploadedEnabled) {
-                return 'Reusable word source';
-            }
-            if (memoryEnabled) {
-                return 'Fresh LLM pool + memory bank';
-            }
-            return 'Fresh LLM pool';
+            const memory = this.isLLMMemoryEnabled() ? ', with memory' : '';
+            if (this.isUploadedWordsEnabled()) return `Own word list${memory}`;
+            if (this.ollamaReady === false) return 'Built-in words';
+            return `${this.getSelectedModel('word-model', 'custom-word-model', 'Ollama')}${memory}`;
         }
 
         updateSetupSidebarSummary() {
             const humanCount = this.getSelectedHumanPlayerCount();
             const aiCount = this.getSelectedAIPlayerCount();
             const language = this.getSelectedLanguage() || 'English';
-            const wordLength = this.getSelectedWordLength();
-            const rosterText = `${humanCount} human${humanCount === 1 ? '' : 's'} / ${aiCount} AI${aiCount === 1 ? '' : 's'}`;
-            const modeText = `${this.getSelectedModeLabel()} · ${this.getSelectedPeekModeLabel()} · ${this.getSelectedTeamModeLabel()}`;
-            const formatText = `${language} · ${wordLength} letters`;
-            const aiText = aiCount <= 0
-                ? 'No AI players'
-                : `${aiCount} AI · ${this.getSelectedAIBackendLabel()} · ${this.getSelectedAITacticLabel()} · ${this.getSelectedAIWordKnowledgeLabel()}${this.getSelectedAIBackend() === 'llm' ? ` · ${this.getSelectedAIDecisionModeLabel()}` : ''}`;
+            const wordLength = clampWordLength(document.getElementById('word-length').value);
+            const people = humanCount === 1 ? '1 person' : `${humanCount} people`;
+            const ais = `${aiCount} AI${aiCount === 1 ? '' : 's'}`;
+            const rosterText = [humanCount && people, aiCount && ais].filter(Boolean).join(', ') || 'Nobody yet';
+            const modeText = [this.getSelectedModeLabel(), this.getSelectedTeamModeLabel()].filter(Boolean).join(', ');
+            const formatText = `${language}, ${wordLength} letters`;
+            const aiText = aiCount <= 0 ? 'None' : `${this.getSelectedAIBackend() === 'llm' ? 'Ollama' : 'Computer'}, ${this.getSelectedAITacticLabel().split(',')[0].toLowerCase()}`;
             const sourceText = this.getSetupSourceSummary();
 
             const setText = (id, value) => {
@@ -119,11 +79,10 @@
             const nextPanel = ['upload', 'memory', 'builder'].includes(panelKey) ? panelKey : 'upload';
             this.currentSetupSourcePanel = nextPanel;
             document.querySelectorAll('.setup-source-tab').forEach(button => {
-                button.classList.toggle('is-active', button.dataset.sourcePanel === nextPanel);
+                button.setAttribute('aria-selected', String(button.dataset.sourcePanel === nextPanel));
             });
             document.querySelectorAll('.setup-source-panel').forEach(panel => {
-                panel.classList.toggle('hidden', panel.id !== `setup-source-${nextPanel}`);
-                panel.classList.toggle('is-active', panel.id === `setup-source-${nextPanel}`);
+                panel.hidden = panel.id !== `setup-source-${nextPanel}`;
             });
         }
 
@@ -136,47 +95,16 @@
             const stepIndex = visibleSteps.indexOf(this.currentSetupStepKey);
             document.querySelectorAll('.setup-step').forEach(panel => {
                 const isActive = panel.dataset.stepKey === this.currentSetupStepKey;
-                panel.classList.toggle('hidden', !isActive);
-                panel.classList.toggle('is-active', isActive);
-                if (panel.tagName === 'DETAILS') {
-                    panel.open = isActive;
-                }
+                panel.hidden = !isActive;
             });
 
             document.querySelectorAll('.setup-wizard-tab').forEach(button => {
                 const stepKey = button.dataset.stepKey || '';
                 const enabled = visibleSteps.includes(stepKey);
                 const isActive = stepKey === this.currentSetupStepKey;
-                button.classList.toggle('is-active', isActive);
-                button.classList.toggle('hidden', !enabled);
+                button.hidden = !enabled;
                 button.setAttribute('aria-selected', String(isActive));
             });
-
-            const stepCountElement = document.getElementById('setup-step-count');
-            if (stepCountElement) {
-                stepCountElement.innerHTML = `<span>${stepIndex + 1}</span> Step ${stepIndex + 1} of ${visibleSteps.length}`;
-            }
-
-            const stepHintElement = document.getElementById('setup-step-hint');
-            if (stepHintElement) {
-                const hintLabel = this.getSetupStepMeta(this.currentSetupStepKey);
-                stepHintElement.innerHTML = `<span>${stepIndex + 1}</span> ${hintLabel}`;
-            }
-
-            const summaryLine = document.getElementById('setup-summary-line');
-            if (summaryLine) {
-                summaryLine.textContent = this.getSetupStepMeta(this.currentSetupStepKey);
-            }
-            const sidebarTitle = document.getElementById('setup-sidebar-step-title');
-            if (sidebarTitle) {
-                sidebarTitle.textContent = this.getSetupStepMeta(this.currentSetupStepKey);
-            }
-            const sidebarCopy = document.getElementById('setup-sidebar-step-copy');
-            if (sidebarCopy) {
-                sidebarCopy.textContent = stepIndex >= visibleSteps.length - 1
-                    ? 'Review the source and memory settings, then launch the match.'
-                    : 'Tune this section, then use Next to keep moving without losing your place.';
-            }
 
             const prevButton = document.getElementById('setup-prev');
             const nextButton = document.getElementById('setup-next');
@@ -193,18 +121,10 @@
 
         updateAIOptionsVisibility() {
             const aiCount = this.getSelectedAIPlayerCount();
-            const aiOptions = document.getElementById('ai-options');
-            const aiBackend = this.getSelectedAIBackend();
-            const aiModelGroup = document.getElementById('ai-model-group');
-            const aiDecisionGroup = document.getElementById('ai-decision-group');
-            aiOptions.classList.toggle('hidden', aiCount <= 0);
-            aiOptions.open = aiCount > 0;
-            if (aiModelGroup) {
-                aiModelGroup.classList.toggle('hidden', aiBackend !== 'llm');
-            }
-            if (aiDecisionGroup) {
-                aiDecisionGroup.classList.toggle('hidden', aiBackend !== 'llm');
-            }
+            const usesModel = this.getSelectedAIBackend() === 'llm';
+            ['ai-model-group', 'ai-decision-group', 'ai-knowledge-group', 'ai-pool-group'].forEach(id => {
+                document.getElementById(id).hidden = !usesModel;
+            });
             this.renderAIModelControls();
             this.updateSetupWizard();
         }

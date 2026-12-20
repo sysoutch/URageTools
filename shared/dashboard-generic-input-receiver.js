@@ -47,7 +47,12 @@
         input.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    if (typeof window.registerDashboardToolBridge === "function") {
-        window.registerDashboardToolBridge({ onLoadAsset: loadAsset });
+    // A tool that already takes resources itself keeps its own handler, and registering must not drop its describers.
+    if (typeof window.registerDashboardToolBridge === "function" && typeof window.__urageToolLoadAssetPayload !== "function") {
+        window.registerDashboardToolBridge({
+            onLoadAsset: loadAsset,
+            onDescribeCurrentAsset: window.__urageToolDescribeCurrentAsset,
+            onDescribeCurrentAssets: window.__urageToolDescribeCurrentAssets
+        });
     }
 })();

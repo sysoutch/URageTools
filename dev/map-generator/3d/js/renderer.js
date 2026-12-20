@@ -49,9 +49,9 @@ function ensureRenderer(canvas) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x07111f, 0.018);
   const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x111827, 1.9);
   const key = new THREE.DirectionalLight(0xffffff, 2.4);
   key.position.set(8, 12, 7);
@@ -74,8 +74,9 @@ function ensureRenderer(canvas) {
 function resizeRenderer(canvas) {
   const renderer = rendererState.renderer;
   const rect = canvas.getBoundingClientRect();
-  const width = Math.max(640, Math.floor(rect.width));
-  const height = Math.max(420, Math.floor(rect.height));
+  // A hidden tab has no size yet; it still needs a picture for exports.
+  const width = Math.floor(rect.width) || 1280;
+  const height = Math.floor(rect.height) || 820;
   const needsResize = canvas.width !== Math.floor(width * renderer.getPixelRatio()) || canvas.height !== Math.floor(height * renderer.getPixelRatio());
   if (needsResize) {
     renderer.setSize(width, height, false);
@@ -83,21 +84,22 @@ function resizeRenderer(canvas) {
   return { width, height, aspect: width / Math.max(1, height) };
 }
 
-let _userInteracted = false;
 let _needsRender = false;
+let _cameraMoved = false;
+let _shown = null;
 
 function ensureControls(camera) {
   if (rendererState._controlsInitialized || !rendererState.renderer || !camera) return null;
   const controls = new OrbitControls(camera, rendererState.renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
-  controls.minDistance = 5;
-  controls.maxDistance = 120;
+  controls.minDistance = 2;
+  controls.maxDistance = 600;
   controls.target.set(0, 0, 0);
   controls.enablePan = true;
   controls.enabled = true;
 
-  const onStart = () => { _userInteracted = true; _needsRender = true; };
+  const onStart = () => { _cameraMoved = true; _needsRender = true; };
   const onEnd = () => { _needsRender = true; };
   controls.addEventListener("start", onStart);
   controls.addEventListener("end", onEnd);
@@ -139,15 +141,21 @@ function updateCamera(config, viewport) {
   const mode = config.renderMode || config.mode;
   const mapWidth = getMapWidth(config);
   const mapDepth = getMapDepth(config);
-  const mapSize = Math.max(mapWidth, mapDepth, 8);
   const isFlatView = mode === "sidescroller" || mode === "topdown-flat";
-  const viewSize = isFlatView ? Math.max(mapWidth, mapDepth, 8) : mapSize;
-  const yawDegrees = isFlatView ? 0 : mode === "isometric" ? 45 : config.yaw;
-  const pitchDegrees = isFlatView ? 0 : mode === "isometric" ? 35.264 : config.pitch;
+  const yawDegrees = isFlatView ? 0 : config.yaw;
+  const pitchDegrees = isFlatView ? 0 : config.pitch;
   const yaw = yawDegrees * Math.PI / 180;
   const pitch = pitchDegrees * Math.PI / 180;
-  const distance = Math.max(10, viewSize * (1.7 - (config.zoom - 45) / 170));
   const target = isFlatView ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(0, 0.2, 0);
+  // Fit the whole map into the view, whatever shape the window has.
+  const cos = Math.abs(Math.cos(yaw));
+  const sin = Math.abs(Math.sin(yaw));
+  const seenWidth = isFlatView ? mapWidth : mapWidth * cos + mapDepth * sin;
+  const seenHeight = isFlatView ? mapDepth : (mapWidth * sin + mapDepth * cos) * Math.sin(pitch) + 2;
+  const zoomOut = 1.08 * 82 / config.zoom;
+  const frustumHeight = Math.max(5, Math.max(seenHeight, seenWidth / viewport.aspect) * zoomOut + 1);
+  const fov = 36;
+  const distance = frustumHeight / 2 / Math.tan(fov * Math.PI / 360) + (isFlatView ? 0 : Math.max(mapWidth, mapDepth) * 0.45);
   camera.position.set(
     Math.sin(yaw) * Math.cos(pitch) * distance,
     Math.sin(pitch) * distance,
@@ -164,9 +172,8 @@ function updateCamera(config, viewport) {
   }
   if (camera.isPerspectiveCamera) {
     camera.aspect = viewport.aspect;
-    camera.fov = mode === "overhead" ? Math.max(18, Math.min(44, 58 - config.zoom * 0.2)) : Math.max(25, Math.min(62, 78 - config.zoom * 0.34));
+    camera.fov = fov;
   } else {
-    const frustumHeight = Math.max(5, viewSize * (1.45 - (config.zoom - 45) / 180));
     camera.left = -frustumHeight * viewport.aspect * 0.5;
     camera.right = frustumHeight * viewport.aspect * 0.5;
     camera.top = frustumHeight * 0.5;
@@ -263,8 +270,12 @@ function createSpriteBillboard(layer, config) {
   }
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
   const tile = config.map[layer.z] && config.map[layer.z][layer.x];
-  const height = Math.max(0.72, (tile && tile.height || 0) + 0.72);
-  sprite.position.set(layer.x + 0.5, height, layer.z + 0.5);
+  const mode = config.renderMode || config.mode;
+  if (mode === "sidescroller" || mode === "topdown-flat") {
+    sprite.position.set(layer.x + 0.5, getMapDepth(config) - layer.z - 0.5, Math.max(0.35, tile && tile.height || 0) + 0.1);
+  } else {
+    sprite.position.set(layer.x + 0.5, Math.max(0.72, (tile && tile.height || 0) + 0.5), layer.z + 0.5);
+  }
   sprite.scale.set(layer.player ? 1.15 : 0.95, layer.player ? 1.15 : 0.95, 1);
   sprite.renderOrder = 2;
   return sprite;
@@ -283,12 +294,12 @@ function createMapRoot(config) {
     floor: makeMaterial(palette.ground, 0.9)
   };
   if (mode === "sidescroller" || mode === "topdown-flat") {
-    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(mapWidth + 4, mapDepth + 4), materials.floor);
+    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(mapWidth + 2, mapDepth + 2), materials.floor);
     backdrop.position.set(mapWidth / 2, mapDepth / 2, -0.1);
     backdrop.receiveShadow = true;
     root.add(backdrop);
   } else {
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(mapWidth + 8, mapDepth + 8), materials.floor);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(mapWidth + 2, mapDepth + 2), materials.floor);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(mapWidth / 2, -0.012, mapDepth / 2);
     floor.receiveShadow = true;
@@ -326,15 +337,22 @@ function updateSceneTheme(config) {
   const palette = palettes[config.palette] || palettes.ruins;
   const background = makeColor(getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || palette.void);
   rendererState.scene.background = background;
-  rendererState.scene.fog.color.copy(rendererState.scene.background);
   rendererState.renderer.setClearColor(background, 1);
   if (rendererState.lights) {
+    // The shadow has to cover the whole map, not just its middle.
+    const key = rendererState.lights.key;
+    const reach = Math.hypot(getMapWidth(config), getMapDepth(config)) / 2 + 2;
+    const flat = config.mode !== "isometric";
+    key.position.set(...(flat ? [-0.35, 0.45, 1] : [0.55, 1, 0.35]).map(value => value * reach * 1.5));
+    Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.1, far: reach * 4 });
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.normalBias = 0.04;
     rendererState.lights.hemi.color = makeColor(palette.top);
     rendererState.lights.key.color = makeColor("#ffffff");
   }
 }
 
-let _manualRenderActive = false;
 
 function startRenderLoop() {
   if (rendererState._loopStarted) return;
@@ -343,14 +361,10 @@ function startRenderLoop() {
   function loop() {
     requestAnimationFrame(loop);
     const controls = rendererState.controls;
-    if (_needsRender && _manualRenderActive === false) {
+    // Draw only when the camera or the map changed, so a still map costs nothing.
+    const moved = controls && controls.enabled && controls.update();
+    if (moved || _needsRender) {
       _needsRender = false;
-      if (controls) {
-        controls.update();
-      }
-      rendererState.renderer.render(rendererState.scene, rendererState.camera);
-    } else if (controls && controls.enabled && _manualRenderActive === false) {
-      controls.update();
       rendererState.renderer.render(rendererState.scene, rendererState.camera);
     }
   }
@@ -359,6 +373,8 @@ function startRenderLoop() {
 
 export function renderMap(canvas, config) {
   const renderConfig = config.mode === "topdown" ? { ...config, renderMode: "topdown-flat" } : config;
+  _shown = renderConfig;
+  _cameraMoved = false;
   ensureRenderer(canvas);
   startRenderLoop();
   const viewport = resizeRenderer(canvas);
@@ -369,7 +385,6 @@ export function renderMap(canvas, config) {
   }
   syncControlsToCamera(camera);
 
-  _manualRenderActive = true;
   const controls = rendererState.controls;
   if (controls) {
     controls.enabled = false;
@@ -383,6 +398,7 @@ export function renderMap(canvas, config) {
   }
   rendererState.mapRoot = createMapRoot(renderConfig);
   rendererState.scene.add(rendererState.mapRoot);
+  rendererState.renderer.shadowMap.needsUpdate = true;
   rendererState.scene.updateMatrixWorld(true);
 
   if (controls) {
@@ -390,7 +406,6 @@ export function renderMap(canvas, config) {
   }
   rendererState.renderer.render(rendererState.scene, camera);
 
-  _manualRenderActive = false;
 
   requestAnimationFrame(() => {
     if (controls) {
@@ -412,7 +427,25 @@ export function getSceneStats() {
 export function setupScrollZoom(canvas) {
   canvas.style.pointerEvents = "auto";
   canvas.tabIndex = 0;
-  canvas.title = "Scroll to zoom, drag to rotate, right-click to pan.";
+}
+
+// Shows the current scene at a new size and leaves a camera the person has moved alone.
+export function resizeView(canvas) {
+  const camera = rendererState.camera;
+  if (!rendererState.renderer || !camera || !canvas.getBoundingClientRect().width) return;
+  const viewport = resizeRenderer(canvas);
+  const { aspect } = viewport;
+  if (!_cameraMoved && _shown) {
+    updateCamera(_shown, viewport);
+  } else if (camera.isPerspectiveCamera) {
+    camera.aspect = aspect;
+  } else {
+    const halfHeight = (camera.top - camera.bottom) / 2;
+    camera.left = -halfHeight * aspect;
+    camera.right = halfHeight * aspect;
+  }
+  camera.updateProjectionMatrix();
+  rendererState.renderer.render(rendererState.scene, camera);
 }
 
 export function rerenderMap(config) {

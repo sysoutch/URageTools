@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html>
+<html lang="en" data-tool-ui>
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-
 <script src="../../shared/dashboard-theme.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
 <link rel="stylesheet" href="style.css">
 <title>Blender Control Center | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/blender-control-center/">
@@ -22,12 +21,50 @@
 <meta name="twitter:description" content="Use Blender Control Center online with this free URage browser tool.">
 <meta name="twitter:image" content="https://urage.net/tools/dev/blender-control-center/thumbnail.png">
 </head>
+<body data-dashboard-theme="fire">
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Blender Control Center</h1>
+        <p>See and control Blender on this computer from a browser tab.</p>
+      </div>
+    </header>
 
-<body data-dashboard-theme="dark">
-<img id="screen" draggable="false">
-<div id="stream-status"><p>Blender Browser Stream is not connected. Start the local Blender stream service to control its desktop session; this dashboard page cannot create that service.</p></div>
+    <main id="stream-status" class="blend-setup">
+      <div class="blend-intro">
+        <span class="tool-badge"><i class="bi bi-plug" aria-hidden="true"></i>Not connected</span>
+        <h2>Connect to Blender on this computer</h2>
+        <p class="tool-hint">This page shows the picture a small stream service sends, and passes your mouse and keyboard back. It cannot start the service for you.</p>
+      </div>
+      <ol class="blend-steps">
+        <li><strong>Open Blender</strong><span>Use the same computer as this browser.</span></li>
+        <li><strong>Start the Blender Browser Stream service</strong><span>It listens at <code id="address">ws://127.0.0.1:8765</code>.</span></li>
+        <li><strong>Connect</strong><span>The Blender window appears here as soon as the service answers.</span></li>
+      </ol>
+      <div class="tool-row">
+        <button id="connect" class="primary" type="button"><i class="bi bi-plug" aria-hidden="true"></i><span>Connect</span></button>
+        <label class="tool-check"><input id="keepTrying" type="checkbox"> Keep trying until it answers</label>
+      </div>
+      <p id="message" class="tool-status" role="status" aria-live="polite"></p>
+    </main>
 
-<script src="script.js"></script>
-<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
+    <main id="session" class="tool-stage blend-session" hidden>
+      <div class="tool-stage-bar">
+        <span class="tool-badge blend-live"><i class="bi bi-broadcast" aria-hidden="true"></i>Connected</span>
+        <p id="sessionInfo" class="tool-status" role="status" aria-live="polite"></p>
+        <div class="tool-row">
+          <button id="fullscreen" class="small" type="button" aria-label="Full screen" title="Full screen"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i><span class="wide-only">Full screen</span></button>
+          <button id="disconnect" class="small" type="button">Disconnect</button>
+        </div>
+      </div>
+      <div id="screenArea" class="blend-screen" tabindex="0" role="application" aria-label="Blender screen. Click to send mouse and keys, Shift and Escape to stop.">
+        <img id="screen" alt="" draggable="false" hidden>
+        <div id="waiting" class="tool-empty"><i class="bi bi-hourglass-split" aria-hidden="true"></i><strong>Waiting for the first picture</strong><span>The service answered but has not sent an image yet. Check that the Blender window is open and not minimized.</span></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

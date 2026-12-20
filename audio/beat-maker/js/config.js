@@ -17,8 +17,10 @@ const laneMeta = [
   { key: 'fx', label: 'FX', icon: 'fa-wind', hint: 'air & accents', colorClass: 'fx' }
 ];
 
-// Font Awesome icon markup (shared/libs/fontawesome, works offline).
-const icon = (name) => '<i class="fas ' + name + '" aria-hidden="true"></i>';
+const AUTO_KEY = 'mini-studio-auto-v1';
+
+// Icon markup: instruments come from Font Awesome (fa-), everything else from Bootstrap Icons (bi-).
+const icon = (name) => '<i class="' + (name.startsWith('fa-') ? 'fas ' : 'bi ') + name + '" aria-hidden="true"></i>';
 
 // Helper functions needed before PRESETS IIFE evaluation
 const makeSteps = (active = [], length = MAX_STEPS) => Array.from({ length }, (_, i) => active.includes(i));

@@ -1,0 +1,96 @@
+/* Map Generator: the shell and both views. Layout and controls come from shared/css/tool-ui.css. */
+
+/* ---------- Shell ---------- */
+.map-shell { height: 100vh; height: 100dvh; overflow: hidden; }
+.map-shell .tool-head { flex: none; }
+.tab-bar { display: flex; flex: 0 1 auto; align-items: center; gap: 12px; min-width: 0; }
+.tab-bar .tool-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-tool-framed] .tab-bar { flex: 1 1 100%; }
+html[data-tool-framed] .map-shell .tool-head { display: flex; padding-block: 8px; }
+html[data-tool-framed] #syncMapButton { margin-left: auto; }
+.tab-content { position: relative; flex: 1 1 auto; min-height: 0; }
+.tab-panel { display: none; height: 100%; }
+.tab-panel.active { display: block; }
+.tab-panel iframe { display: block; width: 100%; height: 100%; border: 0; }
+@media (max-width: 899.98px) { .tab-bar { flex: 1 1 100%; } #syncMapButton { margin-left: auto; } }
+@media (max-width: 619.98px) {
+  .map-shell .tool-title p { display: none; }
+  .tab-bar .tool-status { display: none; }
+}
+
+/* ---------- Settings ---------- */
+.side-top { padding: 10px var(--ui-gap); border-bottom: 1px solid var(--ui-line); }
+.tool-side { container-type: inline-size; }
+.tool-side .tool-segments > button { flex: 1 1 0; padding-inline: 6px; }
+.tool-side .tool-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); }
+@container (max-width: 340px) { .side-top .bi { display: none; } }
+.count-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.count-row > .tool-check { flex: 1 1 auto; min-width: 0; }
+.count-row > :is(input[type="number"], input[type="color"]) { width: 72px; flex: none; }
+.file-row, .seed-row, .generate-row { display: flex; align-items: end; gap: 8px; min-width: 0; }
+.file-row > .tool-drop { flex: 1 1 auto; min-width: 0; padding-block: 8px; }
+/* Keeps the hidden file input next to its button, so focusing it does not scroll the page away. */
+.tool-drop { position: relative; }
+.tool-drop strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-row { align-items: stretch; }
+.file-row > .icon { height: auto; }
+.seed-row > .tool-field { flex: 1 1 auto; }
+.seed-row, .generate-row { flex: 1 1 100%; }
+.generate-row > .primary { flex: 1 1 auto; }
+.generate-row > .danger { flex: 0 0 auto; }
+.auto-interval { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-height: var(--ui-control); font-size: 13px; white-space: nowrap; }
+.auto-interval input { width: 68px; }
+
+.sprite-list { display: grid; gap: 8px; }
+.sprite-card { min-width: 0; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: var(--ui-raised); }
+.sprite-card > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px 4px 6px; border-radius: inherit; list-style: none; cursor: pointer; }
+.sprite-card > summary::-webkit-details-marker { display: none; }
+.sprite-card > summary:hover { background: var(--ui-hover); }
+.sprite-card > summary > :is(img, .bi) { width: 34px; height: 34px; flex: none; object-fit: contain; border-radius: 5px; background: var(--ui-field); }
+.sprite-card > summary > .bi { align-items: center; justify-content: center; color: var(--ui-muted); }
+.sprite-card strong { flex: 1 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.sprite-card small { white-space: nowrap; }
+.sprite-card > .tool-fields { padding: 12px; border-top: 1px solid var(--ui-line); }
+.iso-options { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.iso-options > legend { margin-bottom: 12px; padding: 0; font-size: 13px; font-weight: 600; }
+
+.swatch-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.swatch { flex-direction: column; gap: 6px; padding: 6px 6px 8px; font-size: 13px; }
+.swatch::before { content: ""; width: 100%; height: 26px; border-radius: 5px; background: linear-gradient(90deg, var(--swatch-a) 50%, var(--swatch-b) 0); }
+.asset-list { display: grid; gap: 6px; color: var(--ui-muted); font-size: 13px; }
+.asset-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.asset-row strong { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--ui-text); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Preview ---------- */
+.preview-stats { display: flex; flex-wrap: wrap; gap: 2px 16px; min-width: 0; color: var(--ui-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+#mapStats { display: contents; }
+.preview-stats strong { color: var(--ui-text); font-weight: 600; }
+.stat-seed { overflow: hidden; max-width: 22ch; text-overflow: ellipsis; white-space: nowrap; }
+.save-image { display: flex; }
+.save-image > button { border-radius: var(--ui-radius) 0 0 var(--ui-radius); }
+.save-image > select { width: 84px; min-height: 30px; margin-left: -1px; padding-block: 3px; border-color: var(--ui-line); border-radius: 0 var(--ui-radius) var(--ui-radius) 0; font-size: 13px; }
+.map-view { position: relative; flex: 1 1 auto; min-height: 0; }
+.canvas-scroll-wrap { display: flex; position: absolute; inset: 0; padding: 16px 16px 60px; overflow: auto; }
+.canvas-scroll-wrap.can-pan { cursor: grab; }
+.canvas-scroll-wrap.is-dragging { cursor: grabbing; user-select: none; }
+.canvas-scroll-wrap > canvas { flex: none; max-width: none; margin: auto; background: conic-gradient(var(--ui-checker-a) 25%, var(--ui-checker-b) 0 50%, var(--ui-checker-a) 0 75%, var(--ui-checker-b) 0) 0 0 / 20px 20px; }
+.map-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--ui-line-strong); border-radius: calc(var(--ui-radius) + 2px); background: var(--ui-panel); }
+.map-zoom output { min-width: 44px; font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
+.pan-buttons { display: flex; margin-right: 4px; padding-right: 4px; border-right: 1px solid var(--ui-line); }
+#mapCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.map-help { position: absolute; left: 12px; bottom: 12px; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--ui-panel) 82%, transparent); color: var(--ui-muted); font-size: 12.5px; pointer-events: none; }
+@media (max-width: 859.98px) {
+  .canvas-scroll-wrap { padding: 8px 8px 56px; }
+  .tool-editor > .tool-stage { height: 50dvh; }
+  .tool-side-foot { display: contents; }
+  .tool-side-foot > :is(.seed-row, .generate-row) { flex: none; }
+  .seed-row { padding: 12px var(--ui-gap); border-top: 1px solid var(--ui-line); background: var(--ui-panel); }
+  .generate-row { position: sticky; bottom: 0; z-index: 4; padding: 10px var(--ui-gap); border-top: 1px solid var(--ui-line); background: var(--ui-panel); }
+  .map-help { display: none; }
+  .map-zoom { right: 8px; bottom: 8px; }
+  .save-image > select { min-height: 36px; }
+}
+@media (max-width: 520px) {
+  .preview-stats > :nth-child(n + 2), #mapStats > :nth-child(n + 3) { display: none; }
+  .save-image > select { width: 82px; padding-left: 8px; font-size: 13px; }
+}

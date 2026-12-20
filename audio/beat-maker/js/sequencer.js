@@ -73,7 +73,7 @@ function scheduler() {
 
 function setPlayState(on) {
   state.isPlaying = on;
-  ui.playBtn.innerHTML = on ? icon('fa-pause') + '<span>Pause</span>' : icon('fa-play') + '<span>Play</span>';
+  ui.playBtn.innerHTML = on ? icon('bi-pause-fill') + '<span>Pause</span>' : icon('bi-play-fill') + '<span>Play</span>';
   ui.led.classList.toggle('on', on);
   if (!on) {
     showArrangement(null);
@@ -118,7 +118,7 @@ async function startPlayback() {
     await state.audio.resume();
     if (version === transport.version) beginSchedule();
   } catch (error) {
-    projectStatus('Audio could not start in this browser');
+    projectStatus('Audio could not start in this browser', 'error');
   }
 }
 

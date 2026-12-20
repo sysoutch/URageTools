@@ -1,4 +1,4 @@
-﻿import {
+import {
     clearMemoryForModel,
     clampWordLength,
     clampWordPoolSize,
@@ -39,14 +39,17 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
             return document.getElementById('enable-llm-memory').checked;
         }
 
-        updateWordFileStatus(message) {
-            const element = document.getElementById('word-file-status');
-            if (element) element.textContent = message;
+        setStatus(element, message, tone) {
+            element.textContent = message;
+            element.dataset.tone = tone;
         }
 
-        updateWordlistStatus(message) {
-            const element = document.getElementById('wordlist-status');
-            if (element) element.textContent = message;
+        updateWordFileStatus(message, tone = '') {
+            this.setStatus(document.getElementById('word-file-status'), message, tone);
+        }
+
+        updateWordlistStatus(message, tone = '') {
+            this.setStatus(document.getElementById('wordlist-status'), message, tone);
         }
 
         applyMatchPreset(preset) {
@@ -56,7 +59,11 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
             const peekInput = document.getElementById('peek-mode');
             if (!humanInput || !aiInput || !modeInput || !peekInput) return;
 
-            if (preset === 'ai-vs-ai') {
+            if (preset === 'two-players') {
+                humanInput.value = '2';
+                aiInput.value = '0';
+                modeInput.value = 'standard';
+            } else if (preset === 'ai-vs-ai') {
                 humanInput.value = '0';
                 aiInput.value = '2';
                 modeInput.value = 'standard';
@@ -68,11 +75,12 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
                 peekInput.value = 'open';
             }
 
-            document.getElementById('timed-options').classList.add('hidden');
-            document.getElementById('elimination-options').classList.add('hidden');
+            document.getElementById('timed-options').hidden = true;
+            document.getElementById('elimination-options').hidden = true;
             this.peekMode = this.getSelectedPeekMode();
             document.body.dataset.peekMode = this.peekMode;
             this.currentSetupStepKey = 'basics';
+            this.setSetupMessage('');
             this.updateAIOptionsVisibility();
         }
 
@@ -89,25 +97,21 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
 
             previewElement.innerHTML = '';
             if (!Array.isArray(words) || words.length === 0) {
-                const emptyElement = document.createElement('div');
-                emptyElement.className = 'empty-preview';
-                emptyElement.textContent = 'Generated words will appear here.';
-                previewElement.appendChild(emptyElement);
                 this.setWordlistDownloadEnabled(false);
                 return;
             }
 
             words.slice(0, 36).forEach(word => {
                 const chip = document.createElement('span');
-                chip.className = 'word-chip';
+                chip.className = 'tool-badge';
                 chip.textContent = word;
                 previewElement.appendChild(chip);
             });
 
             if (words.length > 36) {
                 const moreChip = document.createElement('span');
-                moreChip.className = 'word-chip';
-                moreChip.textContent = `+${words.length - 36} more`;
+                moreChip.className = 'tool-badge';
+                moreChip.textContent = `and ${words.length - 36} more`;
                 previewElement.appendChild(moreChip);
             }
 
@@ -123,9 +127,9 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
             );
             this.renderWordlistPreview(currentWords);
             if (currentWords.length > 0) {
-                this.updateWordlistStatus(`Current reusable source contains ${currentWords.length} words for this selection.`);
+                this.updateWordlistStatus(`${currentWords.length} words are loaded.`);
             } else {
-                this.updateWordlistStatus('No generated wordlist yet for the current selection.');
+                this.updateWordlistStatus('A model in Ollama writes a list for the chosen language and length.');
             }
         }
 
@@ -135,19 +139,11 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
             const styleOptions = this.getWordStyleOptions(true);
             const words = this.getUploadedWordsForLanguage(language, wordLength, styleOptions);
             if (words.length === 0) {
-                this.updateWordFileStatus(`No reusable ${wordLength}-letter word source for ${language}.`);
+                this.updateWordFileStatus(`No ${language || 'own'} list with ${wordLength} letters is loaded.`);
                 return;
             }
             const meta = this.getWordSourceMeta(language, wordLength, styleOptions);
-            if (meta && meta.kind === 'file') {
-                this.updateWordFileStatus(`Loaded ${words.length} ${wordLength}-letter words for ${language} from ${meta.label}.`);
-                return;
-            }
-            if (meta && meta.kind === 'llm') {
-                this.updateWordFileStatus(`Generated ${words.length} ${wordLength}-letter words for ${language} with ${meta.model}.`);
-                return;
-            }
-            this.updateWordFileStatus(`Loaded ${words.length} reusable ${wordLength}-letter words for ${language}.`);
+            this.updateWordFileStatus(`${words.length} ${language} words with ${wordLength} letters from ${meta?.label || meta?.model || 'your list'}.`, 'success');
         }
 
         normalizeWordList(words, wordLength, styleOptions = this.wordStyleOptions) {
@@ -216,7 +212,7 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
             const explicitWords = [];
             const wordNodes = xml.querySelectorAll('word');
             wordNodes.forEach(node => {
-                const languageAttr = normalizeBucketKey(node.getAttribute('lang') || node.getAttribute('language') || '');
+                const languageAttr = normalizeBucketKey(node.getAttribute('lang') || node.getAttribute('language'), selectedTag);
                 if (languageAttr && languageAttr !== selectedTag) return;
                 explicitWords.push(node.textContent || '');
             });
@@ -260,8 +256,7 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
             }
         }
 
-        async handleWordFileUpload(event) {
-            const file = event.target.files && event.target.files[0];
+        async handleWordFileUpload(file) {
             if (!file) {
                 this.refreshWordSourceState();
                 return;
@@ -274,7 +269,7 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
                 const text = await file.text();
                 const words = this.parseWordFile(file.name, text, selectedLanguage, selectedWordLength, styleOptions);
                 if (words.length === 0) {
-                    this.updateWordFileStatus(`No valid ${selectedWordLength}-letter words found in ${file.name} for ${selectedLanguage}.`);
+                    this.updateWordFileStatus(`${file.name} has no ${selectedLanguage} words with ${selectedWordLength} letters.`, 'error');
                     return;
                 }
 
@@ -283,14 +278,12 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
                     label: file.name,
                     count: words.length
                 });
-                this.updateWordlistStatus(`Loaded ${words.length} words from ${file.name}.`);
-                this.renderWordlistPreview(words);
-                this.setWordlistDownloadEnabled(true);
-                this.updateWordFileStatus(`Loaded ${words.length} ${selectedWordLength}-letter words for ${selectedLanguage} from ${file.name}.`);
+                document.getElementById('use-uploaded-words').checked = true;
+                this.refreshWordSourceState();
+                this.updateSetupSidebarSummary();
             } catch (error) {
-                console.error('Failed to parse uploaded word file', error);
-                this.updateWordFileStatus(`Failed to parse ${file.name}.`);
-                this.updateWordlistStatus(`Failed to parse ${file.name}.`);
+                console.warn('Could not read the word list', error);
+                this.updateWordFileStatus(`${file.name} cannot be read as a word list.`, 'error');
             }
         }
 
@@ -386,7 +379,7 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
             const normalizedLength = clampWordLength(wordLength);
             const normalizedGuess = normalizeToWordLength(guess, normalizedLength, styleOptions);
             if (normalizedGuess.length !== normalizedLength) {
-                return { allowed: false, reason: `Guess must be exactly ${normalizedLength} letters.` };
+                return { allowed: false, reason: `The word needs ${normalizedLength} letters.` };
             }
 
             const allowedWords = this.getAllowedGuessWords(language, normalizedLength, styleOptions);
@@ -398,7 +391,7 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
                 return { allowed: true, reason: '' };
             }
 
-            return { allowed: false, reason: 'Guess is not in the active reusable wordlist.' };
+            return { allowed: false, reason: `${normalizedGuess} is not in the word list.` };
         }
 
         pickUploadedWord(language, wordLength = this.wordLength, styleOptions = this.wordStyleOptions) {
@@ -550,10 +543,7 @@ export function installGameManagerWordSourceMethods(GameManager, constants = {})
             const selectedAIModels = [...new Set(this.getSelectedAIModels())];
             clearMemoryForModel(selectedWordModel, 'word');
             selectedAIModels.forEach(model => clearMemoryForModel(model, 'ai'));
-            const aiModelLabel = selectedAIModels.length > 0
-                ? selectedAIModels.map(model => `"${model}"`).join(', ')
-                : 'none selected';
-            this.updateRoundStatus(`Cleared LLM memory for word-model "${selectedWordModel}" and ai-models ${aiModelLabel}.`);
+            this.setStatus(document.getElementById('memory-status'), `Forgot everything from ${[...new Set([selectedWordModel, ...selectedAIModels])].join(', ')}.`, 'success');
         }
 
         getRoundMemoryWords(language, wordLength = this.wordLength, styleOptions = this.wordStyleOptions, limit = ROUND_MEMORY_POOL_LIMIT) {
@@ -745,11 +735,13 @@ ${mismatched.slice(0, 40).join(', ')}`;
         }
 
         async generateWordListWithLLM() {
-            const button = document.getElementById('generate-wordlist');
-            if (button) {
-                button.disabled = true;
-                button.textContent = 'Generating...';
+            if (this.ollamaReady === false) {
+                this.updateWordlistStatus('Ollama is not running. Start it, then check again.', 'error');
+                return;
             }
+            const button = document.getElementById('generate-wordlist');
+            button.disabled = true;
+            button.lastElementChild.textContent = 'Working...';
 
             const language = this.getSelectedLanguage();
             const wordLength = this.getSelectedWordLength();
@@ -760,7 +752,7 @@ ${mismatched.slice(0, 40).join(', ')}`;
             const maxBatches = Math.max(3, Math.ceil(targetSize / WORDLIST_BATCH_LIMIT) + 2);
             const ruleLines = this.getWordPromptRuleLines(language, wordLength, styleOptions);
 
-            this.updateWordlistStatus(`Generating ${targetSize} words for ${language}...`);
+            this.updateWordlistStatus(`Asking for ${targetSize} ${language} words...`);
 
             try {
                 for (let batchIndex = 0; batchIndex < maxBatches && collected.size < targetSize; batchIndex++) {
@@ -779,7 +771,6 @@ ${ruleLines.join('\n')}
 ${exclusionRule}
 - Do not output anything except valid JSON.`;
 
-                    console.log('[Wordlist Builder Prompt]', prompt);
                     const data = await generateWithOllama({
                         model,
                         prompt,
@@ -795,7 +786,7 @@ ${exclusionRule}
 
                     const batchWords = this.parseWordArrayResponse(extractOllamaText(data), wordLength, styleOptions);
                     batchWords.forEach(word => collected.add(word));
-                    this.updateWordlistStatus(`Generating ${language} wordlist... ${collected.size}/${targetSize} collected.`);
+                    this.updateWordlistStatus(`${collected.size} of ${targetSize} words so far...`);
                 }
 
                 const finalWords = Array.from(collected).slice(0, targetSize);
@@ -814,19 +805,14 @@ ${exclusionRule}
                 this.renderWordlistPreview(finalWords);
                 this.refreshWordFileStatus();
 
-                if (finalWords.length < targetSize) {
-                    this.updateWordlistStatus(`Generated ${finalWords.length}/${targetSize} words for ${language}. The partial list is ready and enabled as the round source.`);
-                } else {
-                    this.updateWordlistStatus(`Generated ${finalWords.length} words for ${language} and enabled them as the round source.`);
-                }
+                this.updateSetupSidebarSummary();
+                this.updateWordlistStatus(`${finalWords.length < targetSize ? `The model only found ${finalWords.length} of ${targetSize} words. They are` : `${finalWords.length} words are`} ready, and the next match uses them.`, 'success');
             } catch (error) {
-                console.error('Failed to generate LLM wordlist', error);
-                this.updateWordlistStatus(`Wordlist generation failed: ${error.message || error}`);
+                console.warn('Could not make a word list', error);
+                this.updateWordlistStatus(`The list could not be made. ${error.message || error}`, 'error');
             } finally {
-                if (button) {
-                    button.disabled = false;
-                    button.textContent = 'Generate with LLM';
-                }
+                button.disabled = false;
+                button.lastElementChild.textContent = 'Make the list';
             }
         }
 
@@ -837,7 +823,7 @@ ${exclusionRule}
             const words = this.getUploadedWordsForLanguage(language, wordLength, styleOptions);
 
             if (words.length === 0) {
-                this.updateWordlistStatus(`No reusable wordlist available for ${language} to download.`);
+                this.updateWordlistStatus('There is no list to download yet.', 'error');
                 return;
             }
 
@@ -858,7 +844,7 @@ ${exclusionRule}
             link.click();
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
-            this.updateWordlistStatus(`Downloaded ${words.length} words for ${language}.`);
+            this.updateWordlistStatus(`Saved ${words.length} words as ${link.download}.`, 'success');
         }
 
         buildRoundCandidatePool(candidates, memoryWords, rejectedWords, wordLength = this.wordLength, styleOptions = this.wordStyleOptions) {

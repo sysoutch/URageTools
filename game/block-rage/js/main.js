@@ -36,6 +36,7 @@ const renderer = new Renderer({ boardCanvas: els.board, holdCanvas: els.hold, ne
 renderer.showGhost = saved.ghost;
 
 let isNewBest = false;
+let overAt = -Infinity;
 const game = new Game(handleGameEvent);
 
 // ---- game events ----------------------------------------------------------
@@ -61,6 +62,7 @@ function handleGameEvent(event) {
             sound.play('rage');
             break;
         case 'over':
+            overAt = performance.now();
             if (game.score > saved.best) {
                 saved.best = game.score;
                 isNewBest = true;
@@ -91,6 +93,8 @@ const playActions = {
 function perform(action) {
     sound.ensureContext();
     if (game.state === 'ready' || game.state === 'over') {
+        // A drop pressed just after losing must not skip the result.
+        if (action !== 'start' && performance.now() - overAt < 700) return;
         if (action === 'start' || action === 'hardDrop' || action === 'tap') game.start();
         return;
     }
@@ -139,7 +143,7 @@ document.addEventListener('visibilitychange', () => {
         input.releaseAll();
     }
 });
-window.addEventListener('resize', () => renderer.resize());
+new ResizeObserver(() => renderer.resize()).observe(els.board);
 
 // ---- HUD ------------------------------------------------------------------
 
@@ -152,8 +156,8 @@ function setText(name, value) {
 }
 
 const OVERLAY = {
-    ready: { title: 'Block Rage', text: 'Clear lines to fill your rage meter. When it is full, burn away the bottom of the stack.', button: 'Play' },
-    paused: { title: 'Paused', text: 'Take a breath.', button: 'Resume' },
+    ready: { title: 'Block Rage', text: 'Clear lines to feed the fire. When it is full, burn the bottom of the stack.', button: 'Play' },
+    paused: { title: 'Paused', text: 'The blocks wait for you.', button: 'Resume' },
     over: { title: 'Game over', text: '', button: 'Play again' }
 };
 
@@ -166,14 +170,20 @@ function updateHud() {
     const rage = `${Math.round(game.rage)}%`;
     if (hudCache.rage !== rage) {
         hudCache.rage = rage;
-        els.rageFill.forEach(node => { node.style.width = rage; });
+        els.rageFill.forEach(node => { node.style.height = rage; });
         els.rageMeters.forEach(node => node.setAttribute('aria-valuenow', String(Math.round(game.rage))));
     }
     const ready = game.rageReady && game.state === 'playing';
     document.body.classList.toggle('rage-ready', ready);
     els.rageButton.disabled = !ready;
 
-    els.pauseButton.textContent = game.state === 'paused' ? 'Resume' : 'Pause';
+    if (hudCache.state !== game.state) {
+        hudCache.state = game.state;
+        const label = game.state === 'paused' ? 'Resume' : 'Pause';
+        els.pauseButton.setAttribute('aria-label', label);
+        els.pauseButton.querySelector('span').textContent = label;
+        els.pauseButton.querySelector('i').className = `bi bi-${game.state === 'paused' ? 'play' : 'pause'}-fill`;
+    }
     els.pauseButton.disabled = game.state === 'ready' || game.state === 'over';
 
     const overlay = OVERLAY[game.state];
@@ -182,7 +192,7 @@ function updateHud() {
         hudCache.overlay = game.state;
         els.overlayTitle.textContent = overlay.title;
         els.overlayText.textContent = game.state === 'over'
-            ? `${isNewBest ? 'New best! ' : ''}Score ${game.score.toLocaleString()} · ${game.lines} lines · level ${game.level}`
+            ? `${isNewBest ? 'New best! ' : ''}Score ${game.score.toLocaleString()}, ${game.lines} lines, level ${game.level}`
             : overlay.text;
         els.overlayButton.textContent = overlay.button;
     } else if (!overlay) {

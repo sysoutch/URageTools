@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <script src="../../shared/dashboard-theme.js"></script>
-    <link rel="stylesheet" href="/tools/shared/css/upload-btn.css">
-    <link rel="stylesheet" href="css/base.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="../../shared/dashboard-theme.js"></script>
+  <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="css/base.css">
 <title>Markdown Viewer | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/markdown-viewer/">
 <meta name="description" content="This tool allows you to view and preview Markdown or other text files in various formats. It&#39;s useful for quickly checking documentation or previewing markdown content.">
@@ -23,22 +22,46 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/markdown-viewer/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-    <div class="file-input">
-        <h2>README Viewer</h2>
-        <p>Select a README.md file to display</p>
-        <label class="upload-btn" for="fileInput">
-          <span class="upload-btn-icon">📄</span>
-          <span class="upload-btn-text">Upload Markdown File (.md)</span>
-          <input type="file" id="fileInput" accept=".md" hidden>
+  <div class="tool-app mdv" data-view="empty">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Markdown Viewer</h1>
+        <p>Read, edit and convert Markdown files.</p>
+      </div>
+      <div class="tool-actions">
+        <label class="btn" for="fileInput">
+          <input type="file" id="fileInput" class="visually-hidden" accept=".md,.markdown,.mdown,.txt,text/markdown,text/plain">
+          <i class="bi bi-folder2-open" aria-hidden="true"></i>Open file
         </label>
-        <br>
-        <button onclick="loadFile()">Load README</button>
-    </div>
-    <div id="readmeContent" class="readme-content" style="display: none;"></div>
+        <div class="tool-segments" role="group" aria-label="View">
+          <button type="button" data-view-button="read" aria-pressed="false">Read</button>
+          <button type="button" data-view-button="edit" aria-pressed="false">Edit</button>
+        </div>
+      </div>
+      <p class="tool-status mdv-status" id="viewerStatus" role="status"></p>
+      <div class="tool-actions mdv-output">
+        <button type="button" id="copyHtml" aria-label="Copy HTML" title="Copy HTML" disabled><i class="bi bi-copy" aria-hidden="true"></i><span class="wide-only">Copy HTML</span></button>
+        <button type="button" id="saveMarkdown" aria-label="Download Markdown" title="Download Markdown" disabled><i class="bi bi-markdown" aria-hidden="true"></i><span class="wide-only">Download .md</span></button>
+        <button type="button" id="saveHtml" aria-label="Download HTML" title="Download HTML" disabled><i class="bi bi-filetype-html" aria-hidden="true"></i><span class="wide-only">Download .html</span></button>
+      </div>
+    </header>
 
-    <script src="js/markdown-parser.js"></script>
-    <script src="js/app.js"></script>
+    <main class="mdv-work">
+      <label class="file-input tool-drop" for="fileInput">
+        <i class="bi bi-markdown" aria-hidden="true"></i>
+        <strong>Drop a Markdown file here or choose one</strong>
+        <span>Or pick Edit and write or paste your text. Nothing is uploaded.</span>
+      </label>
+      <nav class="mdv-outline" id="outline" aria-label="Sections" hidden></nav>
+      <textarea class="tool-code mdv-source" id="markdownSource" aria-label="Markdown text" placeholder="# Write or paste Markdown here" spellcheck="false"></textarea>
+      <div class="mdv-scroll" id="readScroll" tabindex="0" role="region" aria-label="Formatted text">
+        <article id="readmeContent" class="readme-content"></article>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/markdown-parser.js"></script>
+  <script src="js/app.js"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
 </body>
 </html>

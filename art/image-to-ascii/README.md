@@ -26,29 +26,29 @@ Everything runs locally in the browser: no uploads, no server, and no network re
 ## How to Use
 
 1. **Upload Images**
-   - Click "Choose images" and pick one or more browser-supported images (JPG, PNG, GIF, WebP, …) — the selection order becomes the frame order
+   - Click "Add images" (or drop or paste them) and pick one or more browser-supported images (JPG, PNG, GIF, WebP, …) — the selection order becomes the frame order
    - Animated `.gif` files are decoded into all of their frames at once; the FPS slider is set from the GIF's average delay so it plays at its native speed
-   - Pick again any time to append more frames; use the × on a thumbnail to remove it or "Clear all" to start over
+   - Pick again any time to append more frames; use the × on a thumbnail to remove it or "Clear" to start over
    - The preview renders immediately and starts playing when there is more than one frame
 
 2. **Tune the Output**
    - Set the target width with the slider (30–250 characters)
-   - Pick a character set that fits the subject (Blocks for bold shapes, Detailed for fine texture)
+   - Pick a style that fits the subject (Blocks for bold shapes, Detailed for fine texture)
    - Adjust contrast and brightness until the tonal mapping looks right
 
 3. **Remove the Background** *(optional)*
    - **Manual**: choose White, Black, or Transparent, then tune Tolerance (0–150) and Edge softness (0–60). Softness fades removed pixels in gradually instead of cutting them hard
-   - **Automatic**: choose *Auto — dominant ASCII* to blank out the most frequent character in the whole grid, or *Auto — edge ASCII* to use the most common border character. The status line reports which character was detected
+   - **Automatic**: choose *Automatic, most used character* to blank out the most frequent character in the whole grid, or *Automatic, from the edges* to use the most common border character. The status line reports which character was detected
 
 4. **Choose Color Mode and Empty Character**
-   - Monochrome for plain-text pasting, Original colors or Terminal green for the HTML export
-   - Keep "Invisible — Discord safe" (U+2800) unless you specifically want visible spaces or dots
+   - White for plain-text pasting, Original or Terminal green for the HTML export
+   - Keep "Invisible character, safe for Discord" (U+2800) unless you specifically want visible spaces or dots
 
 5. **Animate the Sequence** *(only with multiple frames)*
    - Use **Play/Pause** to stop and start playback, click any thumbnail to jump straight to that frame (this also pauses), and set the speed with the FPS slider (2–30)
 
 6. **Export**
-   - **Copy ASCII**: copies the current frame's plain text to the clipboard
+   - **Copy text**: copies the current frame's plain text to the clipboard
    - **Copy HTML / Download HTML**: produces a self-contained page with a black background and monospace `<pre>` — ideal for sharing colored output. With multiple frames it embeds all of them and plays the animation automatically; single images keep the static export
    - **Download PNG**: renders the current frame to an image (16px Courier New on black) honoring the selected color mode, so the art can be shared where monospace fonts don't render — `ascii-art.png` for a single frame, `ascii-art-frame-N.png` when several frames are loaded
     - **Download GIF**: encodes every frame into an animated `ascii-art.gif` (16px Courier New on black, same rendering as the PNG export) with per-frame delay from the FPS slider — multi-frame exports loop forever; a single image produces a one-frame GIF
@@ -63,8 +63,8 @@ Everything runs locally in the browser: no uploads, no server, and no network re
 | Character set | Dense · Blocks · Detailed · Classic | Detailed |
 | Contrast | 0.5–2.5 (step 0.1) | 1.0 |
 | Brightness | −100 to +100 | 0 |
-| Color mode | Monochrome · Original colors · Terminal green | Original colors |
-| Remove | Nothing · White · Black · Transparent · Auto — dominant · Auto — edge | Nothing |
+| Color | White · Original · Terminal green | Original |
+| Remove | Nothing · White · Black · Transparent parts · Automatic, from the edges · Automatic, most used character | Nothing |
 | Tolerance (manual removal) | 0–150 | 30 |
 | Edge softness (manual removal) | 0–60 | 10 |
 | FPS (animation, multiple frames only) | 2–30 | 10 |

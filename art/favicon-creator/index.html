@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-    <meta charset="UTF-8">
-
-    <script src="../../shared/dashboard-theme.js"></script>
-    <script src="../../shared/dashboard-tool-bridge.js"></script>
-    <link rel="stylesheet" href="../../shared/css/components/upload-card.css">
-    <link rel="stylesheet" href="style.css?v=2">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<script src="../../shared/dashboard-tool-bridge.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css?v=3">
 <title>Favicon Creator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/favicon-creator/">
 <meta name="description" content="A powerful, easy-to-use tool for generating production-ready favicon bundles from any image. This tool creates all necessary favicon formats including 16x16, 32x32, 180x180, 192x192, and 512x512 pixel icons, along with a Web App Manifest file for modern web applications.">
@@ -22,47 +22,80 @@
 <meta name="twitter:description" content="A powerful, easy-to-use tool for generating production-ready favicon bundles from any image. This tool creates all necessary favicon formats including 16x16, 32x32, 180x180, 192x192, and 512x512 pixel icons, along with a Web App Manifest file for modern web applications.">
 <meta name="twitter:image" content="https://urage.net/tools/art/favicon-creator/thumbnail.png">
 </head>
-<body class="favicon-tool" data-dashboard-theme="fire">
-
-<div class="app-wrapper">
-<div class="card">
-    <h2>Favicon Creator</h2>
-    <p>Choose or drop an image to generate your production-ready bundle.</p>
-    
-     <div id="favicon-upload-wrapper">
-         <label class="upload-card" for="fileInput">
-             <span class="upload-card-icon arrow-icon">&#8595;</span>
-             <strong>Choose an image</strong>
-             <span>or drag it here.</span>
-             <input type="file" id="fileInput" hidden accept="image/*">
-         </label>
-     </div>
-
-    <div id="result">
-        <div class="preview-grid" id="previewGrid">
-            <div class="preview-item"><img id="p16"><br><small>16x16</small></div>
-            <div class="preview-item"><img id="p32"><br><small>32x32</small></div>
-            <div class="preview-item"><img id="p180"><br><small>180x180</small></div>
-        </div>
-        
-        <button id="dlBtn" style="display:none;" onclick="downloadBundle()">DOWNLOAD ICON BUNDLE (.ZIP)</button>
-        <div id="status" class="status" role="status"></div>
-        
-        <code id="codeSnippet" style="display:none;">&lt;!-- Copy this into your &lt;head&gt; --&gt;
-&lt;link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png"&gt;
+<body data-dashboard-theme="fire">
+<div class="tool-app">
+  <header class="tool-head">
+    <div class="tool-title">
+      <h1>Favicon Creator</h1>
+      <p>One picture in, every icon a website needs out: browser tab, iPhone, Android and the web manifest.</p>
+    </div>
+  </header>
+  <div class="tool-editor">
+    <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Favicon settings">
+      <div class="tool-side-scroll">
+        <section class="tool-section" id="favicon-upload-wrapper">
+          <label class="tool-drop compact" for="fileInput">
+            <input type="file" id="fileInput" class="visually-hidden" accept="image/*">
+            <i class="bi bi-image" aria-hidden="true"></i>
+            <strong>Open an image</strong>
+          </label>
+          <p class="tool-hint">Best is a square picture of 512 px or more. Others use their middle square.</p>
+        </section>
+        <section class="tool-section" aria-labelledby="manifestTitle">
+          <h2 id="manifestTitle">Web manifest</h2>
+          <label class="tool-field" for="siteName"><span>Site name</span><input type="text" id="siteName" value="My site" maxlength="80"></label>
+          <label class="tool-field" for="siteShortName"><span>Name under the home screen icon</span><input type="text" id="siteShortName" value="My site" maxlength="24"></label>
+          <div class="tool-grid">
+            <label class="tool-field" for="themeColor"><span>Theme color</span><input type="color" id="themeColor" value="#00ffcc"></label>
+            <label class="tool-field" for="backgroundColor"><span>Splash color</span><input type="color" id="backgroundColor" value="#121212"></label>
+          </div>
+        </section>
+      </div>
+      <div class="tool-side-foot">
+        <button class="primary" id="dlBtn" type="button" disabled><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>Download icons (ZIP)</button>
+      </div>
+    </aside>
+    <main class="tool-stage" id="result">
+      <div class="tool-stage-bar"><p class="tool-status" id="status" role="status">Open an image to start.</p></div>
+      <label class="tool-empty fav-empty" id="emptyState" for="fileInput">
+        <i class="bi bi-app-indicator" aria-hidden="true"></i>
+        <strong>Drop, paste or choose an image</strong>
+        <span>You get five PNG icons, a web manifest and the HTML to paste. Nothing is uploaded.</span>
+      </label>
+      <div class="fav-result" id="previewGrid" hidden>
+        <section class="fav-tabs" aria-label="In a browser tab">
+          <div class="fav-bar" data-look="light">
+            <div class="fav-tab"><img class="p16" id="p16" alt=""><span class="fav-site">My site</span><i class="bi bi-x-lg" aria-hidden="true"></i></div>
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          </div>
+          <div class="fav-bar" data-look="dark">
+            <div class="fav-tab"><img class="p16" alt=""><span class="fav-site">My site</span><i class="bi bi-x-lg" aria-hidden="true"></i></div>
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          </div>
+        </section>
+        <ul class="fav-icons">
+          <li><div class="tool-checker"><img class="p16" alt="16 pixel icon"></div><strong>Browser tab</strong><span>16 × 16</span></li>
+          <li><div class="tool-checker"><img id="p32" alt="32 pixel icon"></div><strong>Bookmarks</strong><span>32 × 32</span></li>
+          <li><div class="tool-checker"><img id="p180" class="fav-ios" alt="180 pixel icon"></div><strong>iPhone, iPad</strong><span>180 × 180</span></li>
+          <li><div class="tool-checker"><img id="p192" class="fav-android" alt="192 pixel icon"></div><strong>Android</strong><span>192 × 192</span></li>
+          <li><div class="tool-checker"><img id="p512" alt="512 pixel icon"></div><strong>Splash screen</strong><span>512 × 512</span></li>
+        </ul>
+        <section class="tool-panel" aria-labelledby="codeTitle">
+          <div class="tool-panel-head">
+            <h2 id="codeTitle">Paste this into your page’s &lt;head&gt;</h2>
+            <button class="small" id="copyCode" type="button"><i class="bi bi-copy" aria-hidden="true"></i>Copy</button>
+          </div>
+          <pre class="tool-code" id="codeSnippet" tabindex="0">&lt;link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png"&gt;
 &lt;link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png"&gt;
 &lt;link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png"&gt;
-&lt;link rel="manifest" href="site.webmanifest"&gt;</code>
-    </div>
+&lt;link rel="manifest" href="site.webmanifest"&gt;</pre>
+        </section>
+      </div>
+    </main>
+  </div>
 </div>
-</div>
-
-<canvas id="canvas" style="display:none;"></canvas>
-
 <script src="../../shared/zip-writer.js"></script>
-<script src="script.js?v=2"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
-
+<script src="script.js?v=3"></script>
+<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

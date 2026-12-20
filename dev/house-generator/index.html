@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-<script src="../../shared/dashboard-theme.js"></script>
-<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-
-<style>
-:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#eaeef4;background:#0c1017}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}#app{display:grid;grid-template-columns:340px minmax(0,1fr);height:100vh;min-height:600px}.sidebar{background:#111721;border-right:1px solid #27303d;overflow-y:auto;padding:26px 23px}.brand{display:flex;gap:11px;align-items:center;margin-bottom:29px}.brandmark{width:39px;height:39px;border:1px solid #6fe0c2;border-radius:12px;display:grid;place-items:center;background:#15362f;color:#8df1d3;font-size:23px}.brand strong{display:block;font-size:17px;letter-spacing:-.5px}.brand small{color:#8e9bad;font-size:11px;letter-spacing:1.7px}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:1.9px;color:#789080;font-weight:800;margin:22px 0 12px}.heading{font-size:26px;font-weight:760;line-height:1.13;letter-spacing:-1px;margin:0 0 7px}.sub{color:#8d99ab;font-size:12px;line-height:1.6;margin:0 0 22px}.field{margin-bottom:17px}.rowlabel{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;font-weight:600;color:#c6d0da}.value{font-variant-numeric:tabular-nums;color:#87e8c8;font-weight:700}select{background:#1a2330;border:1px solid #344050;border-radius:9px;color:#e8edf3;width:100%;padding:11px 12px;outline:none}input[type=range]{width:100%;accent-color:#82e9c8;cursor:pointer}.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.chip{background:#19222f;color:#b9c4d0;border:1px solid #34404f;border-radius:8px;padding:10px 5px;font-size:12px}.chip.active{background:#17382f;color:#8ef3d2;border-color:#4cc6a1}.checks{display:grid;gap:10px}.check{display:flex;align-items:center;gap:10px;font-size:12px;color:#c3ceda;cursor:pointer}.check input{accent-color:#75dcbc;width:16px;height:16px}.section-line{height:1px;background:#27303c;margin:21px 0}.primary{border:0;background:#8be8c7;color:#09251c;padding:14px 18px;border-radius:10px;font-weight:800;width:100%;margin-top:22px;box-shadow:0 8px 32px #58d7af19}.primary:hover{background:#a2f5d8}.secondary{border:1px solid #3d4859;background:#1a2431;color:#e5ebf4;padding:10px 14px;border-radius:9px;font-size:12px}.main{position:relative;min-width:0;background:radial-gradient(circle at 55% 45%,#26323e,#101720 76%);overflow:hidden}#view{width:100%;height:100%;display:block}.topbar{position:absolute;z-index:2;left:29px;right:28px;top:25px;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}.topbar>*{pointer-events:auto}.title2{font-size:22px;font-weight:730;letter-spacing:-.7px}.meta{font-size:12px;color:#a4b2c0;margin-top:4px}.glass{border:1px solid #ffffff25;background:#121a24cc;backdrop-filter:blur(14px);border-radius:12px;padding:8px;display:flex;gap:7px}.viewbtn{background:transparent;border:0;color:#a8b9c7;font-size:12px;border-radius:8px;padding:9px 12px}.viewbtn.active{color:#0d2b22;background:#91e7c9;font-weight:700}.bottom{position:absolute;bottom:23px;left:29px;right:29px;display:flex;align-items:end;justify-content:space-between;pointer-events:none;gap:15px}.stats{background:#111a25d9;border:1px solid #ffffff20;border-radius:13px;padding:14px 18px;display:flex;gap:24px;backdrop-filter:blur(9px)}.stat span{display:block;font-size:10px;color:#95a4b4;letter-spacing:.5px;text-transform:uppercase;margin-bottom:3px}.stat strong{font-size:20px;letter-spacing:-.7px}.help{color:#a5b4c3;font-size:11px;text-align:right;line-height:1.7}.legend{position:absolute;z-index:2;top:101px;right:29px;background:#111a25d9;border:1px solid #ffffff1c;padding:12px 14px;border-radius:11px;color:#b2c1ce;font-size:11px;line-height:1.8;pointer-events:none}.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:8px}#toast{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);background:#e5fff6;color:#143b2c;font-size:12px;font-weight:700;padding:10px 16px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none}@media(max-width:850px){#app{grid-template-columns:1fr;height:auto}.sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 17px;max-height:none;padding:20px}.brand,.heading,.sub,.section-line,.primary{grid-column:1/-1}.eyebrow{grid-column:1/-1}.main{height:65vh;min-height:460px}.legend{display:none}.topbar{left:16px;right:16px;top:16px}.bottom{left:16px;right:16px;bottom:15px}.stats{gap:14px;padding:11px}.stat strong{font-size:16px}.help{display:none}}@media(max-width:460px){.sidebar{grid-template-columns:1fr}.main{height:62vh}.glass{padding:4px;gap:1px}.viewbtn{padding:7px;font-size:10px}.title2{font-size:17px}.stats{gap:12px}}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
 <title>House Generator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/house-generator/">
 <meta name="description" content="An interactive, procedural house generator built with Three.js. Design multi-story homes, explore furnished rooms in 3D, and export screenshots, all from a single HTML file.">
@@ -22,25 +21,101 @@
 <meta name="twitter:description" content="An interactive, procedural house generator built with Three.js. Design multi-story homes, explore furnished rooms in 3D, and export screenshots, all from a single HTML file.">
 <meta name="twitter:image" content="https://urage.net/tools/shared/tool-cover.png">
 </head>
-<body data-dashboard-theme="fire"><div id="app"><aside class="sidebar"><div class="brand"><div class="brandmark">⌂</div><div><strong>Habitat Lab</strong><small>PROCEDURAL ARCHITECTURE</small></div></div><h1 class="heading">Design your space.</h1><p class="sub">Choose your layout, finish and furniture. Generate a brand-new 3D home in one click.</p>
-<div class="eyebrow">01 / Layout</div>
-<div class="field"><div class="rowlabel"><label for="size">Footprint</label><span class="value" id="sizeV">12 × 10 m</span></div><input type="range" id="size" min="8" max="20" step="2" value="12"/></div>
-<div class="field"><div class="rowlabel"><label for="stories">Number of floors</label><span class="value" id="storiesV">2</span></div><input type="range" id="stories" min="1" max="4" value="2" step="1"/></div>
-<div class="field"><div class="rowlabel"><label for="roomCount">Rooms per floor</label><span class="value" id="roomsV">5</span></div><input type="range" id="roomCount" min="2" max="9" value="5"/></div>
-<div class="field"><div class="rowlabel"><label for="seed">Layout seed</label><span class="value" id="seedV">1284</span></div><input type="range" id="seed" min="1" max="9999" value="1284"/></div>
-<div class="field"><div class="rowlabel">Floor layout</div><div class="chips" id="layoutChips"><button class="chip active" data-layout="balanced">Balanced</button><button class="chip" data-layout="open">Open-plan</button><button class="chip" data-layout="cozy">Cozy</button></div></div>
-<div class="section-line"></div><div class="eyebrow">02 / Appearance</div>
-<div class="field"><div class="rowlabel"><label for="style">Interior style</label></div><select id="style"><option value="modern">Modern minimalist</option><option value="scandi">Scandinavian</option><option value="warm">Warm contemporary</option><option value="industrial">Industrial loft</option></select></div>
-<div class="field"><div class="rowlabel"><label for="floor">Floor finish</label></div><select id="floor"><option value="wood">Natural oak</option><option value="dark">Smoked walnut</option><option value="concrete">Polished concrete</option><option value="tile">Pale stone tile</option></select></div>
-<div class="section-line"></div><div class="eyebrow">03 / Interior</div><div class="checks"><label class="check"><input type="checkbox" id="furniture" checked/> Generate furniture</label><label class="check"><input type="checkbox" id="plants" checked/> Add indoor plants</label><label class="check"><input type="checkbox" id="decor" checked/> Add rugs & decorations</label><label class="check"><input type="checkbox" id="windows" checked/> Add exterior windows</label><label class="check"><input type="checkbox" id="walls" checked/> Show interior walls</label><label class="check"><input type="checkbox" id="doors" checked/> Add working doors</label><label class="check"><input type="checkbox" id="stairs" checked/> Add staircases</label></div>
-<button class="primary" id="generate">✦ Generate house</button><div style="display:flex;gap:9px;margin-top:9px"><button class="secondary" id="randomize" style="flex:1">↻ Randomize seed</button><button class="secondary" id="screenshot" style="flex:1">↓ Save image</button></div><p style="font-size:10px;color:#77899a;line-height:1.55;margin-top:17px">Concept-level procedural model, not an engineering or construction plan.</p></aside>
-<main class="main"><canvas id="view"></canvas><div class="topbar"><div><div class="title2">Your generated home</div><div class="meta" id="description">5 rooms · 120 m² · Modern minimalist</div></div><div class="glass"><select id="floorView" aria-label="Visible floor" style="background:#202b38;color:#edf6f4;border:1px solid #536575;border-radius:7px;padding:6px 8px"><option value="all">All floors</option></select><button class="viewbtn active" id="iso">3D view</button><button class="viewbtn" id="top">Floor plan</button><button class="viewbtn" id="spin">Auto-rotate</button></div></div><div class="legend"><div><span class="dot" style="background:#ddb57e"></span>Living / dining</div><div><span class="dot" style="background:#9bbab2"></span>Bedroom</div><div><span class="dot" style="background:#c2b2d1"></span>Kitchen</div><div><span class="dot" style="background:#91b6d4"></span>Bathroom</div><div><span class="dot" style="background:#cfaf9b"></span>Other</div></div><div class="bottom"><div class="stats"><div class="stat"><span>Total area</span><strong id="areaStat">120 m²</strong></div><div class="stat"><span>Rooms</span><strong id="roomsStat">5</strong></div><div class="stat"><span>Bedrooms</span><strong id="bedsStat">2</strong></div></div><div class="help">Drag to orbit · Scroll to zoom<br/>Right-click to pan</div></div><div id="toast">House generated</div></main></div>
-<script type="importmap">{"imports":{"three":"../../shared/libs/three-0.170.0/build/three.module.min.js","three/addons/":"../../shared/libs/three-0.170.0/examples/jsm/"}}</script>
+<body data-dashboard-theme="fire">
+    <div class="tool-app">
+        <header class="tool-head">
+            <div class="tool-title">
+                <h1>House Generator</h1>
+                <p>Build a furnished 3D house from a few settings. A concept model, not a construction plan.</p>
+            </div>
+        </header>
+        <div class="tool-editor">
+            <aside class="tool-side">
+                <div class="tool-side-scroll">
+                    <section class="tool-section" aria-labelledby="layoutTitle">
+                        <h2 id="layoutTitle">Layout</h2>
+                        <label class="tool-field" for="size"><span>Footprint <output id="sizeV">12 × 10 m</output></span>
+                            <input type="range" id="size" min="8" max="20" step="2" value="12"></label>
+                        <label class="tool-field" for="stories"><span>Floors <output id="storiesV">2</output></span>
+                            <input type="range" id="stories" min="1" max="4" value="2"></label>
+                        <label class="tool-field" for="roomCount"><span>Rooms per floor <output id="roomsV">5</output></span>
+                            <input type="range" id="roomCount" min="2" max="9" value="5"></label>
+                        <div class="tool-field"><span id="planTitle">Room plan</span>
+                            <div class="tool-segments" id="layoutChips" role="group" aria-labelledby="planTitle">
+                                <button type="button" aria-pressed="true" data-layout="balanced">Balanced</button>
+                                <button type="button" aria-pressed="false" data-layout="open">Open</button>
+                                <button type="button" aria-pressed="false" data-layout="cozy">Cozy</button>
+                            </div></div>
+                        <label class="tool-field" for="seed"><span>Seed</span>
+                            <input type="number" id="seed" min="1" max="9999" value="1284" inputmode="numeric">
+                            <small class="tool-hint">The same seed and settings always give the same house.</small></label>
+                    </section>
+                    <section class="tool-section" aria-labelledby="lookTitle">
+                        <h2 id="lookTitle">Look</h2>
+                        <label class="tool-field" for="style"><span>Interior style</span>
+                            <select id="style"><option value="modern">Modern minimalist</option><option value="scandi">Scandinavian</option><option value="warm">Warm contemporary</option><option value="industrial">Industrial loft</option></select></label>
+                        <label class="tool-field" for="floor"><span>Floor finish</span>
+                            <select id="floor"><option value="wood">Natural oak</option><option value="dark">Smoked walnut</option><option value="concrete">Polished concrete</option><option value="tile">Pale stone tile</option></select></label>
+                    </section>
+                    <section class="tool-section" aria-labelledby="partsTitle">
+                        <h2 id="partsTitle">Show</h2>
+                        <div class="switches">
+                            <label class="tool-switch" for="furniture">Furniture<input type="checkbox" id="furniture" checked></label>
+                            <label class="tool-switch" for="plants">Plants<input type="checkbox" id="plants" checked></label>
+                            <label class="tool-switch" for="decor">Rugs<input type="checkbox" id="decor" checked></label>
+                            <label class="tool-switch" for="windows">Windows<input type="checkbox" id="windows" checked></label>
+                            <label class="tool-switch" for="walls">Inner walls<input type="checkbox" id="walls" checked></label>
+                            <label class="tool-switch" for="doors">Doors<input type="checkbox" id="doors" checked></label>
+                            <label class="tool-switch" for="stairs">Stairs<input type="checkbox" id="stairs" checked></label>
+                        </div>
+                    </section>
+                </div>
+                <div class="tool-side-foot">
+                    <button id="generate" type="button" title="Build the house again and center the view">Rebuild</button>
+                    <button class="primary" id="randomize" type="button"><i class="bi bi-shuffle" aria-hidden="true"></i>New house</button>
+                </div>
+            </aside>
+            <main class="tool-stage">
+                <div class="tool-stage-bar">
+                    <div class="tool-row">
+                        <div class="tool-segments" role="group" aria-label="View">
+                            <button type="button" id="iso" aria-pressed="true">3D view</button>
+                            <button type="button" id="top" aria-pressed="false">Floor plan</button>
+                        </div>
+                        <select id="floorView" aria-label="Visible floor"><option value="all">All</option></select>
+                    </div>
+                    <div class="tool-row">
+                        <button type="button" id="spin" aria-pressed="false" aria-label="Turn slowly"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span class="spare">Turn slowly</span></button>
+                        <button type="button" id="screenshot" aria-label="Save image"><i class="bi bi-download" aria-hidden="true"></i><span class="spare">Save image</span></button>
+                    </div>
+                </div>
+                <div class="house-view">
+                    <canvas id="view" tabindex="0" aria-label="3D house. Drag to turn, scroll to zoom, right-drag to move."></canvas>
+                    <p class="house-stats" id="description"><strong id="areaStat"></strong><span id="floorsStat"></span><span id="roomsStat"></span><span id="bedsStat"></span></p>
+                    <ul class="house-legend" aria-label="Room colors">
+                        <li style="--room:#ddb57e">Living and dining</li>
+                        <li style="--room:#9bbab2">Bedroom</li>
+                        <li style="--room:#c2b2d1">Kitchen</li>
+                        <li style="--room:#91b6d4">Bathroom</li>
+                        <li style="--room:#cfaf9b">Study and office</li>
+                    </ul>
+                    <p class="house-help">Drag to turn, scroll to zoom, right-drag to move</p>
+                    <p id="toast" role="status" aria-live="polite"></p>
+                    <div class="tool-empty" id="noWebgl" hidden>
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <strong>3D is not available</strong>
+                        <span>This browser cannot start WebGL. Turn on hardware acceleration in its settings and open the tool again.</span>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    <script type="importmap">{"imports":{"three":"../../shared/libs/three-0.170.0/build/three.module.min.js","three/addons/":"../../shared/libs/three-0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const $=id=>document.getElementById(id), canvas=$('view');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.7;
+let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true})}catch(error){$('noWebgl').hidden=false;throw error}renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.7;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#19232e');const camera=new THREE.PerspectiveCamera(43,1,.1,200);camera.position.set(17,20,21);const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.08;controls.minDistance=8;controls.maxDistance=65;controls.maxPolarAngle=Math.PI/2.03;controls.target.set(0,0,0);
 scene.add(new THREE.HemisphereLight(0xd7ebff,0x6d6256,2.7));const sun=new THREE.DirectionalLight(0xffedce,3);sun.position.set(-12,22,13);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-30;sun.shadow.camera.right=30;sun.shadow.camera.top=30;sun.shadow.camera.bottom=-30;sun.shadow.bias=-.0002;scene.add(sun);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(150,150),new THREE.MeshStandardMaterial({color:'#263540',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);const grid=new THREE.GridHelper(100,100,0x40505d,0x34414d);grid.position.y=-.105;grid.material.opacity=.22;grid.material.transparent=true;scene.add(grid);
@@ -96,9 +171,25 @@ const seen=new Set();rooms.forEach((a,i)=>rooms.slice(i+1).forEach((b,j)=>{let x
 function setVisibleFloor(){
  const v=$('floorView').value;
  levelGroups.forEach((g,i)=>g.visible=v==='all'||Number(v)===i);
- const centerY=v==='all'?(storeys-1)*LEVEL_H/2:Number(v)*LEVEL_H;
- controls.target.set(0,centerY,0);
+ const y=v==='all'?(storeys-1)*LEVEL_H/2:Number(v)*LEVEL_H;
+ camera.position.y+=y-controls.target.y;controls.target.y=y;
  controls.update();
+}
+let plan=false;const trims=[]; // room colors, stronger in the floor plan
+function centerView(){
+ const v=$('floorView').value,levels=v==='all'?storeys:1;
+ controls.target.set(0,v==='all'?(storeys-1)*LEVEL_H/2:Number(v)*LEVEL_H,0);
+ const back=Math.max(1,1.35/camera.aspect);
+ // Almost straight down, so the plan keeps its long side across the screen.
+ const offset=plan?new THREE.Vector3(0,Math.max(currentD*1.55,currentW*1.55/Math.max(1,camera.aspect))*(camera.aspect<1?1/camera.aspect:1)+levels*LEVEL_H,.02):new THREE.Vector3(currentW*.95,currentW*.95+levels*1.6,currentW*1.15).multiplyScalar(back);
+ camera.position.copy(controls.target).add(offset);
+ controls.update();
+}
+function showPlan(on){
+ plan=on;$('top').setAttribute('aria-pressed',String(on));$('iso').setAttribute('aria-pressed',String(!on));
+ for(const m of trims)m.opacity=on?.5:.25;
+ if(on&&spin)$('spin').click();
+ centerView();
 }
 function generate(){
  house.traverse(object=>{
@@ -107,8 +198,8 @@ function generate(){
   object.material.dispose();
  });
  house.clear();levelGroups=[];activeDoors=[];
- const root=house;
- let W=+$('size').value,D=Math.max(7,W-2),count=+$('roomCount').value,seed=+$('seed').value;
+ const root=house;trims.length=0;
+ let W=+$('size').value,D=Math.max(7,W-2),count=+$('roomCount').value,seed=readSeed();
  storeys=+$('stories').value;currentW=W;currentD=D;
  const p=styles[$('style').value],floorColors={wood:'#d2b28b',dark:'#7a5c46',concrete:'#aeb5b3',tile:'#d9d5cc'};
  const tint={Living:'#ddb57e',Bedroom:'#9bbab2',Kitchen:'#c2b2d1',Bathroom:'#91b6d4',Dining:'#ddb57e',Office:'#cfaf9b',Guest:'#9bbab2',Study:'#cfaf9b'};
@@ -138,7 +229,7 @@ function generate(){
    ] : [r];
    tiles.forEach(t=>{if(t.w<.08||t.d<.08)return;
     let floor=box(house,t.w-.045,.017,t.d-.045,floorColors[$('floor').value],t.x+t.w/2,.103,t.z+t.d/2);floor.material.roughness=.95;
-    let trim=box(house,t.w-.1,.012,t.d-.1,tint[names[i]],t.x+t.w/2,.116,t.z+t.d/2);trim.material.transparent=true;trim.material.opacity=.11;
+    let trim=box(house,t.w-.1,.012,t.d-.1,tint[names[i]],t.x+t.w/2,.116,t.z+t.d/2);trim.material.transparent=true;trim.material.opacity=plan?.5:.25;trims.push(trim.material);
    });
    if(!intersects)furniture(r,names[i],p,rng);
   });
@@ -150,19 +241,31 @@ function generate(){
  }
  house=root;
  const selector=$('floorView'),previous=selector.value;
- selector.innerHTML='<option value="all">All floors</option>'+levelGroups.map((_,i)=>`<option value="${i}">Floor ${i+1}</option>`).join('');
+ selector.innerHTML='<option value="all">All</option>'+levelGroups.map((_,i)=>`<option value="${i}">Floor ${i+1}</option>`).join('');
  selector.value=previous==='all'?'all':Math.min(Number(previous)||0,storeys-1).toString();
- $('areaStat').textContent=W*D*storeys+' m²';$('roomsStat').textContent=totalRooms;$('bedsStat').textContent=totalBeds;
- $('description').textContent=`${storeys} floor${storeys===1?'':'s'} · ${totalRooms} rooms · ${W*D*storeys} m²`;
+ const many=(n,word)=>n+' '+word+(n===1?'':'s');
+ $('areaStat').textContent=W*D*storeys+' m²';$('floorsStat').textContent=many(storeys,'floor');$('roomsStat').textContent=many(totalRooms,'room');$('bedsStat').textContent=many(totalBeds,'bedroom');
  setVisibleFloor();
- if($('top').classList.contains('active'))camera.position.set(0,Math.max(W,D)*2.3+storeys*LEVEL_H,.02);
- else camera.position.set(W*1.25,W*1.12+storeys*LEVEL_H,D*1.7);
- controls.update();toast('House generated · '+storeys+' floor(s) · seed '+seed);
 }
-let toastTimeout;function toast(text){$('toast').textContent=text;$('toast').style.opacity=1;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').style.opacity=0,2200)}
-$('floorView').onchange=setVisibleFloor;$('stories').oninput=e=>$('storiesV').textContent=e.target.value;$('size').oninput=e=>$('sizeV').textContent=`${e.target.value} × ${Math.max(7,+e.target.value-2)} m`;$('roomCount').oninput=e=>$('roomsV').textContent=e.target.value;$('seed').oninput=e=>$('seedV').textContent=e.target.value;document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{chosenLayout=b.dataset.layout;document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('active',c===b))});$('generate').onclick=generate;$('randomize').onclick=()=>{let v=Math.floor(Math.random()*9999)+1;$('seed').value=v;$('seedV').textContent=v;generate()};$('iso').onclick=()=>{camera.up.set(0,1,0);camera.position.set(currentW*1.15,currentW*1.36,currentD*1.45);controls.target.set(0,($('floorView').value==='all'?(storeys-1)/2:+$('floorView').value)*LEVEL_H,0);controls.update();$('iso').classList.add('active');$('top').classList.remove('active')};$('top').onclick=()=>{camera.up.set(0,0,-1);camera.position.set(0,Math.max(currentW,currentD)*1.75,.001);controls.target.set(0,($('floorView').value==='all'?(storeys-1)/2:+$('floorView').value)*LEVEL_H,0);controls.update();$('top').classList.add('active');$('iso').classList.remove('active')};$('spin').onclick=()=>{spin=!spin;controls.autoRotate=spin;controls.autoRotateSpeed=1.4;$('spin').classList.toggle('active',spin)};$('screenshot').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.download='habitat-lab-house.png';a.href=canvas.toDataURL('image/png');a.click();toast('Image saved')};function resize(){const r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);resize();generate();function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+function readSeed(){return Math.min(9999,Math.max(1,Math.round(+$('seed').value)||1))}
+let toastTimeout;function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').classList.remove('show'),2200)}
+// Every setting rebuilds the house at once and keeps the camera where it is.
+let pending=0;function rebuild(){cancelAnimationFrame(pending);pending=requestAnimationFrame(generate)}
+function showValues(){const w=+$('size').value;$('sizeV').textContent=`${w} × ${Math.max(7,w-2)} m`;$('storiesV').textContent=$('stories').value;$('roomsV').textContent=$('roomCount').value}
+for(const id of ['size','stories','roomCount'])$(id).oninput=()=>{showValues();rebuild()};
+for(const id of ['style','floor','furniture','plants','decor','windows','walls','doors','stairs'])$(id).onchange=rebuild;
+$('seed').onchange=()=>{$('seed').value=readSeed();rebuild()};
+$('floorView').onchange=setVisibleFloor;
+document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>{chosenLayout=b.dataset.layout;document.querySelectorAll('[data-layout]').forEach(c=>c.setAttribute('aria-pressed',String(c===b)));rebuild()});
+$('generate').onclick=()=>{$('seed').value=readSeed();generate();centerView();toast('House built with seed '+readSeed())};
+$('randomize').onclick=()=>{$('seed').value=Math.floor(Math.random()*9999)+1;generate();centerView();toast('New house, seed '+$('seed').value)};
+$('iso').onclick=()=>showPlan(false);$('top').onclick=()=>showPlan(true);
+$('spin').onclick=()=>{spin=!spin;if(spin&&plan)showPlan(false);controls.autoRotate=spin;controls.autoRotateSpeed=1.4;$('spin').setAttribute('aria-pressed',String(spin))};
+$('screenshot').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.download='habitat-lab-house.png';a.href=canvas.toDataURL('image/png');a.click();toast('Image saved')};
+function resize(){const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);resize();showValues();generate();centerView();function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 </script>
-<script src="../../shared/dashboard-tool-bridge.js"></script>
-<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-<script src="../../shared/dashboard-generic-input-receiver.js"></script>
-</body></html>
+    <script src="../../shared/dashboard-tool-bridge.js"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
+    <script src="../../shared/dashboard-generic-input-receiver.js"></script>
+</body>
+</html>

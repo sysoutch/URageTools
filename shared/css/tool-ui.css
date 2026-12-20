@@ -23,6 +23,7 @@
   --ui-accent-text: var(--ui-accent);
   --ui-on-accent: #16100d;
   --ui-tick: var(--ui-accent);
+  --ui-thumb: var(--ui-on-accent);
   --ui-success: #6fd99a;
   --ui-warning: #f2c14e;
   --ui-danger: #ff8080;
@@ -50,6 +51,7 @@ html[data-dashboard-theme="light"] {
   --ui-accent-soft: color-mix(in srgb, var(--ui-accent) 24%, transparent);
   --ui-accent-text: color-mix(in srgb, var(--ui-accent) 48%, var(--ui-text));
   --ui-tick: color-mix(in srgb, var(--ui-accent) 62%, var(--ui-text));
+  --ui-thumb: #fff;
   --ui-success: #17753f;
   --ui-warning: #8a5a00;
   --ui-danger: #b3263a;
@@ -78,6 +80,8 @@ body {
 :where(img, video, canvas) { max-width: 100%; }
 :where(.bi) { display: inline-flex; flex: none; line-height: 1; font-size: 1.1em; }
 .bi::before { vertical-align: 0; }
+
+[data-tool-switching] *, [data-tool-switching] *::before, [data-tool-switching] *::after { transition: none !important; }
 
 /* ---------- Controls ---------- */
 :where(button, input, select, textarea) { font: inherit; color: inherit; }
@@ -138,10 +142,11 @@ html[data-tool-framed] .tool-head:not(:has(.tool-actions, .tool-segments)) { dis
 .tool-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--ui-panel); }
 .tool-side-scroll { flex: 1 1 auto; min-height: 0; }
 .tool-side-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px var(--ui-gap); border-top: 1px solid var(--ui-line); background: var(--ui-panel); }
-.tool-side-foot > :where(button, .btn) { flex: 1 1 120px; }
+.tool-side-foot > :where(button, .btn) { flex: 1 1 auto; }
+.tool-side-foot > .primary { flex-grow: 4; }
 .tool-stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.tool-stage-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 52px; padding: 8px var(--ui-gap); border-bottom: 1px solid var(--ui-line); }
-.tool-canvas { position: relative; display: grid; flex: 1 1 auto; place-items: center; min-height: 0; padding: var(--ui-gap); overflow: auto; }
+.tool-stage-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 52px; padding: 8px var(--ui-gap); border-bottom: 1px solid var(--ui-line); }
+.tool-canvas { position: relative; display: grid; flex: 1 1 0; place-items: center; min-height: 0; padding: var(--ui-gap); overflow: auto; }
 .tool-canvas > :where(canvas, img, video) { max-width: 100%; max-height: 100%; object-fit: contain; }
 
 @media (min-width: 860px) {
@@ -154,7 +159,9 @@ html[data-tool-framed] .tool-head:not(:has(.tool-actions, .tool-segments)) { dis
 }
 @media (min-width: 1800px) { .tool-editor { grid-template-columns: 420px minmax(0, 1fr); } }
 @media (max-width: 859.98px) {
-  /* The result stays in view above the settings while they scroll. */
+  /* The result stays in view above the settings while they scroll, and never hides the focused field. */
+  html:has(.tool-editor), body:has(.tool-editor) { scroll-padding: calc(46vh + 12px) 0 80px; }
+  .tool-editor { grid-template-rows: auto 1fr; }
   .tool-editor > .tool-stage { order: -1; position: sticky; top: 0; z-index: 5; height: 46vh; height: 46dvh; min-height: 260px; border-bottom: 1px solid var(--ui-line-strong); background: var(--ui-bg); }
   .tool-side-foot { position: sticky; bottom: 0; z-index: 4; }
   .tool-canvas { padding: 10px; }
@@ -186,11 +193,11 @@ details.tool-section > summary::after { content: ""; width: 7px; height: 7px; ma
 details.tool-section[open] > summary::after { transform: rotate(225deg) translate(-3px, -3px); }
 details.tool-section > .tool-fields { padding-bottom: 16px; }
 .tool-fields { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
-.tool-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); align-items: end; }
+.tool-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); align-items: end; }
 .tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tool-row.fill > * { flex: 1 1 0; min-width: min(100%, 96px); }
 
-.tool-field { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 500; }
+.tool-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; font-size: 13px; font-weight: 500; }
 .tool-field > span:first-child, .tool-field > label { display: flex; justify-content: space-between; gap: 8px; }
 .tool-field output, .tool-field .value { color: var(--ui-muted); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tool-hint { color: var(--ui-muted); font-size: 12.5px; font-weight: 400; line-height: 1.45; }
@@ -199,14 +206,14 @@ details.tool-section > .tool-fields { padding-bottom: 16px; }
 .tool-switch input[type="checkbox"], input[type="checkbox"].switch { appearance: none; position: relative; width: 36px; height: 20px; border-radius: 10px; background: var(--ui-line-strong); transition: background-color .15s; }
 .tool-switch input[type="checkbox"]::after, input[type="checkbox"].switch::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .tool-switch input[type="checkbox"]:checked, input[type="checkbox"].switch:checked { background: var(--ui-tick); }
-.tool-switch input[type="checkbox"]:checked::after, input[type="checkbox"].switch:checked::after { transform: translateX(16px); background: var(--ui-on-accent); }
+.tool-switch input[type="checkbox"]:checked::after, input[type="checkbox"].switch:checked::after { transform: translateX(16px); background: var(--ui-thumb); }
 
 .tool-segments { display: flex; gap: 2px; max-width: 100%; padding: 3px; overflow-x: auto; border: 1px solid var(--ui-line); border-radius: calc(var(--ui-radius) + 2px); background: var(--ui-field); scrollbar-width: none; }
 .tool-segments > button { flex: 1 0 auto; min-height: 30px; padding: 4px 12px; border-color: transparent; background: transparent; color: var(--ui-muted); font-size: 13px; white-space: nowrap; }
 .tool-segments > button:hover { color: var(--ui-text); background: var(--ui-hover); }
 .tool-segments > button:is([aria-selected="true"], [aria-pressed="true"], .active, .is-active) { background: var(--ui-accent-soft); border-color: transparent; color: var(--ui-text); box-shadow: inset 0 0 0 1px var(--ui-accent); }
 
-.tool-drop { display: grid; justify-items: center; align-content: center; gap: 6px; width: 100%; padding: 20px 16px; border: 1.5px dashed var(--ui-line-strong); border-radius: var(--ui-radius-lg); background: var(--ui-field); color: var(--ui-text); text-align: center; cursor: pointer; transition: border-color .12s, background-color .12s; }
+.tool-drop { position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; width: 100%; padding: 20px 16px; border: 1.5px dashed var(--ui-line-strong); border-radius: var(--ui-radius-lg); background: var(--ui-field); color: var(--ui-text); text-align: center; cursor: pointer; transition: border-color .12s, background-color .12s; }
 .tool-drop > .bi { color: var(--ui-accent-text); font-size: 24px; }
 .tool-drop strong { font-weight: 600; }
 .tool-drop :is(span, small) { color: var(--ui-muted); font-size: 13px; font-weight: 400; }
@@ -239,6 +246,7 @@ textarea.tool-code { resize: none; }
 label:has(> input.visually-hidden:focus-visible) { box-shadow: var(--ui-focus); }
 
 /* Button text that may go when space is short; the button needs an icon and an aria-label. */
+@media (max-width: 350px) { .tool-segments > button { gap: 4px; padding-inline: 4px; } }
 @media (max-width: 520px) { .wide-only { display: none !important; } .tool-stage-bar { gap: 8px; padding-block: 8px; } }
 
 @media (pointer: coarse), (max-width: 859.98px) {

@@ -1,11 +1,11 @@
-// The cut-out itself, with no page attached: colour keying with a soft edge.
+// The cut-out itself, with no page attached: color keying with a soft edge.
 // Every pixel's alpha comes from its distance (in RGB) to the nearest key
-// colour: closer than `tolerance` is fully transparent, farther than
+// color: closer than `tolerance` is fully transparent, farther than
 // `tolerance + softness` stays opaque, in between it fades.
 
 const MAX_DISTANCE = Math.sqrt(3 * 255 * 255);
 
-// Distance from a pixel to the nearest key colour, and which colour that was.
+// Distance from a pixel to the nearest key color, and which color that was.
 function nearestKey(r, g, b, keys) {
     let best = Infinity;
     let index = 0;
@@ -23,7 +23,7 @@ function nearestKey(r, g, b, keys) {
 }
 
 // Marks the pixels that are background-like AND connected to the image border,
-// so matching colours inside the subject (white eyes, a white shirt) survive.
+// so matching colors inside the subject (white eyes, a white shirt) survive.
 function edgeConnected(width, height, isCandidate) {
     const reached = new Uint8Array(width * height);
     const queue = new Int32Array(width * height);
@@ -55,14 +55,14 @@ function edgeConnected(width, height, isCandidate) {
 }
 
 /**
- * Removes the key colours from an image.
+ * Removes the key colors from an image.
  * @param {ImageData} source
  * @param {object} options
- * @param {number[][]} options.colors   key colours as [r, g, b]
+ * @param {number[][]} options.colors   key colors as [r, g, b]
  * @param {number} options.tolerance    0-1, share of the largest RGB distance
  * @param {number} options.softness     0-1, width of the fade beyond the tolerance
  * @param {boolean} options.edgesOnly   only remove background touching the border
- * @param {boolean} options.despill     un-mix the key colour from fading edge pixels
+ * @param {boolean} options.despill     un-mix the key color from fading edge pixels
  * @returns {ImageData}
  */
 export function keyImage(source, { colors, tolerance, softness, edgesOnly, despill }) {
@@ -103,9 +103,9 @@ export function keyImage(source, { colors, tolerance, softness, edgesOnly, despi
 }
 
 /**
- * Suggests key colours from the image border: the four corners and the middle
+ * Suggests key colors from the image border: the four corners and the middle
  * of each side, merged when they are close to each other.
- * @returns {number[][]} up to three colours
+ * @returns {number[][]} up to three colors
  */
 export function suggestKeyColors(source, mergeDistance = 40) {
     const { width, height, data } = source;

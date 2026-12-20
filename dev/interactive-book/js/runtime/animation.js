@@ -1,5 +1,5 @@
 export function registerAnimationModule(app) {
-    const { state, pageWidth } = app;
+    const { els, state, pageWidth } = app;
 
     function isClosedStart() {
         return state.currentPage === 0 && !state.isAnimating;
@@ -171,7 +171,7 @@ export function registerAnimationModule(app) {
 
     function goToFirstPage() {
         const pagesData = state.pagesData?.length ? state.pagesData : app.buildPagesData();
-        if (state.currentPage === 0) return;
+        if (state.sealed || state.isAnimating || state.isPreparingFlip || state.currentPage === 0) return;
         state.currentPage = 0;
         state.viewOffsetX = getClosedCoverTargetOffset(1);
         state.animationStartOffset = state.viewOffsetX;
@@ -183,7 +183,7 @@ export function registerAnimationModule(app) {
 
     function goToLastPage() {
         const pagesData = state.pagesData?.length ? state.pagesData : app.buildPagesData();
-        if (state.currentPage >= pagesData.length - 1) return;
+        if (state.sealed || state.isAnimating || state.isPreparingFlip || state.currentPage >= pagesData.length - 1) return;
         state.currentPage = pagesData.length - 1;
         state.viewOffsetX = getClosedCoverTargetOffset(-1);
         state.animationStartOffset = state.viewOffsetX;
@@ -227,13 +227,28 @@ export function registerAnimationModule(app) {
         const pagesData = state.pagesData?.length ? state.pagesData : app.buildPagesData();
         const projectedPage = getQueuedTargetPage(pagesData);
         if (!canTurnFromPage(projectedPage, nextDirection, pagesData)) return false;
+        // A single turn keeps the chosen speed; only turns that pile up go fast.
+        if (!state.isAnimating && !state.isPreparingFlip) {
+            state.flipSpeed = 'normal';
+            void beginPageFlip(nextDirection);
+            return true;
+        }
         state.queuedPageFlips = Array.isArray(state.queuedPageFlips) ? state.queuedPageFlips : [];
         if (state.queuedPageFlips.length >= 10) state.queuedPageFlips.shift();
         state.queuedPageFlips.push(nextDirection);
         state.flipSpeed = 'fast';
-        app.setStatus(`Queued ${state.queuedPageFlips.length} page turn${state.queuedPageFlips.length === 1 ? '' : 's'}.`);
-        drainQueuedPageFlips();
+                drainQueuedPageFlips();
         return true;
+    }
+
+    function updatePageBar(pagesData) {
+        const last = pagesData.length - 1;
+        const page = getTargetPageIndex(pagesData);
+        const text = page === 0 ? 'Front cover' : page >= last ? 'Back cover' : `Pages ${page - 1} and ${page} of ${last - 2}`;
+        if (els.pageCounter && els.pageCounter.textContent !== text) els.pageCounter.textContent = text;
+        if (els.previousPageButton) els.previousPageButton.disabled = state.sealed || !canTurnFromPage(page, -1, pagesData);
+        if (els.nextPageButton) els.nextPageButton.disabled = state.sealed || !canTurnFromPage(page, 1, pagesData);
+        if (els.resetBookButton) els.resetBookButton.disabled = state.sealed || page === 0;
     }
 
     function drainQueuedPageFlips() {
@@ -450,6 +465,7 @@ export function registerAnimationModule(app) {
     }
 
     Object.assign(app, {
+        updatePageBar,
         isClosedStart,
         isClosedEnd,
         getTargetPageIndex,

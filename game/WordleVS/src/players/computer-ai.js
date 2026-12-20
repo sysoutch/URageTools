@@ -10,16 +10,12 @@ export class ComputerAI extends OllamaAI {
     constructor(...args) {
         super(...args);
         this.isLocalHeuristic = true;
-    }
-
-    getTacticLabel() {
-        if (this.tactic === 'calm') return 'Local strategist';
-        if (this.tactic === 'impatient') return 'Local sprinter';
-        return 'Local heuristic';
+        this.knownWordsProvider = args[8]?.knownWordsProvider || (() => []);
     }
 
     getLocalCandidateUniverse(guessEntries) {
         return this.normalizeCandidatePoolForHeuristics([
+            ...this.knownWordsProvider(),
             ...this.getKnownWordUniverse(guessEntries, true),
             ...this.allowedWordsProvider(this.language, this.wordLength, this.styleOptions)
         ]);

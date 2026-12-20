@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
     <meta charset="UTF-8">
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="../../shared/dashboard-theme.js"></script>
-    <script src="../../shared/dashboard-tool-bridge.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
     <link rel="stylesheet" href="style.css">
 <title>Svg Editor | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/svg-editor/">
@@ -22,49 +22,104 @@
 <meta name="twitter:image" content="https://urage.net/tools/art/svg-editor/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
+<div class="tool-app">
+    <header class="tool-head">
+        <div class="tool-title">
+            <h1>SVG Editor</h1>
+            <p>Draw, move and color shapes, or change the code. Both sides stay in step.</p>
+        </div>
+    </header>
+    <div class="tool-editor">
+        <section class="tool-side" id="code-side" aria-labelledby="codeTitle">
+            <div class="svg-code-head">
+                <h2 id="codeTitle"><label for="svgInput">SVG code</label></h2>
+                <button class="small" id="copyCode" type="button"><i class="bi bi-copy" aria-hidden="true"></i>Copy</button>
+            </div>
+            <textarea id="svgInput" class="tool-fill" spellcheck="false" autocapitalize="off" autocomplete="off"><svg width="500" height="500" viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg">
+</svg></textarea>
+            <p class="tool-status" id="status" role="status" aria-live="polite"></p>
+        </section>
 
-<div id="toolbar">
-    <button class="tool-btn active" id="tool-select" onclick="setTool('select')">↖</button>
-    <button class="tool-btn" id="tool-rect" onclick="setTool('rect')">█</button>
-    <button class="tool-btn" id="tool-circle" onclick="setTool('circle')">●</button>
-    <button class="tool-btn" id="tool-ellipse" onclick="setTool('ellipse')">◉</button>
-    <button class="tool-btn" id="tool-text" onclick="setTool('text')">T</button>
-</div>
+        <main class="tool-stage">
+            <div class="tool-stage-bar">
+                <div class="tool-segments" id="toolbar" role="toolbar" aria-label="Tools">
+                    <button class="tool-btn active" id="tool-select" type="button" title="Select and move (V)" aria-label="Select and move" aria-pressed="true" onclick="setTool('select')"><i class="bi bi-cursor" aria-hidden="true"></i></button>
+                    <button class="tool-btn" id="tool-rect" type="button" title="Rectangle (R)" aria-label="Rectangle" aria-pressed="false" onclick="setTool('rect')"><i class="bi bi-square" aria-hidden="true"></i></button>
+                    <button class="tool-btn" id="tool-circle" type="button" title="Circle (C)" aria-label="Circle" aria-pressed="false" onclick="setTool('circle')"><i class="bi bi-circle" aria-hidden="true"></i></button>
+                    <button class="tool-btn" id="tool-ellipse" type="button" title="Ellipse (E)" aria-label="Ellipse" aria-pressed="false" onclick="setTool('ellipse')"><i class="bi bi-circle svg-ellipse" aria-hidden="true"></i></button>
+                    <button class="tool-btn" id="tool-text" type="button" title="Text (T)" aria-label="Text" aria-pressed="false" onclick="setTool('text')"><i class="bi bi-fonts" aria-hidden="true"></i></button>
+                </div>
+                <div class="svg-zoom" role="group" aria-label="Zoom">
+                    <button class="small icon ghost" id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                    <button class="small ghost" id="zoomFit" type="button" title="Fit to the window">100%</button>
+                    <button class="small icon ghost" id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                </div>
+                <div class="tool-row">
+                    <button class="small" id="undoButton" type="button" onclick="undo()" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="svg-bar-text">Undo</span></button>
+                    <button class="small" id="redoButton" type="button" onclick="redo()" aria-label="Redo" title="Redo (Ctrl+Y)" disabled><i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span class="svg-bar-text">Redo</span></button>
+                </div>
+            </div>
+            <div class="svg-work">
+                <div class="svg-scroll" id="canvas-side" tabindex="0" role="group" aria-label="Drawing">
+                    <div class="svg-paper">
+                        <div id="svg-render"></div>
+                        <div id="selection" aria-hidden="true"></div>
+                        <div id="h-tl" class="handle" hidden></div>
+                        <div id="h-tr" class="handle" hidden></div>
+                        <div id="h-bl" class="handle" hidden></div>
+                        <div id="h-br" class="handle" hidden></div>
+                    </div>
+                </div>
+            </div>
+        </main>
 
-<div id="code-side">
-    <div style="padding:10px; background:#252526; font-size:12px;">XML SOURCE</div>
-    <textarea id="svgInput" spellcheck="false"><svg width="500" height="500" viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg"></svg></textarea>
-</div>
-
-<div id="canvas-side" tabindex="0">
-    <div id="svg-render"></div>
-    <div id="h-tl" class="handle" style="cursor:nw-resize; display:none;"></div>
-    <div id="h-tr" class="handle" style="cursor:ne-resize; display:none;"></div>
-    <div id="h-bl" class="handle" style="cursor:sw-resize; display:none;"></div>
-    <div id="h-br" class="handle" style="cursor:se-resize; display:none;"></div>
-</div>
-
-<div id="inspector-side">
-    <h3>Inspector</h3>
-    <div style="display:flex; gap:5px; margin-bottom:15px;">
-        <button class="action-btn" onclick="undo()">Undo</button>
-        <button class="action-btn" onclick="redo()">Redo</button>
+        <aside class="tool-side" id="inspector-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="SVG Editor">
+            <div class="tool-side-scroll">
+                <section class="tool-section" aria-labelledby="shapeTitle">
+                    <div class="tool-panel-head">
+                        <h2 id="shapeTitle">Shape</h2>
+                        <span class="tool-badge" id="sel-count">0 selected</span>
+                    </div>
+                    <p class="tool-hint" id="noSelection">Click a shape to change it, or pick a tool and draw one.</p>
+                    <div class="tool-fields" id="controls" hidden>
+                        <label class="tool-field" id="textField" for="textInput" hidden><span>Text</span><input type="text" id="textInput"></label>
+                        <div class="svg-paint">
+                            <label class="tool-check"><input type="checkbox" id="fillOn"> Fill</label>
+                            <input type="color" id="fillPicker" aria-label="Fill color">
+                        </div>
+                        <div class="svg-paint">
+                            <label class="tool-check"><input type="checkbox" id="strokeOn"> Outline</label>
+                            <input type="color" id="strokePicker" aria-label="Outline color">
+                        </div>
+                        <label class="tool-field" for="strokeWidth"><span>Outline width <output id="strokeWidthValue">1</output></span>
+                            <input type="range" id="strokeWidth" min="0" max="20" step="1">
+                        </label>
+                        <div class="tool-row fill">
+                            <button class="action-btn" type="button" onclick="moveLayer('front')" title="Bring to front"><i class="bi bi-front" aria-hidden="true"></i>Front</button>
+                            <button class="action-btn" type="button" onclick="moveLayer('back')" title="Send to back"><i class="bi bi-back" aria-hidden="true"></i>Back</button>
+                        </div>
+                        <button class="danger" id="deleteButton" type="button" title="Delete (Del)"><i class="bi bi-trash" aria-hidden="true"></i>Delete</button>
+                        <p class="tool-hint svg-keys"><kbd>Ctrl</kbd> snaps to the grid while you move. <kbd>Shift</kbd> and click selects more. Arrow keys move by 1, with <kbd>Shift</kbd> by 10.</p>
+                    </div>
+                </section>
+                <section class="tool-section" aria-labelledby="docTitle">
+                    <h2 id="docTitle">Drawing</h2>
+                    <div class="svg-size">
+                        <label class="tool-field" for="docWidth"><span>Width</span><input type="number" id="docWidth" min="1" max="20000"></label>
+                        <label class="tool-field" for="docHeight"><span>Height</span><input type="number" id="docHeight" min="1" max="20000"></label>
+                    </div>
+                </section>
+            </div>
+            <div class="tool-side-foot">
+                <label class="btn" for="svgFile"><input type="file" id="svgFile" class="visually-hidden" accept=".svg,image/svg+xml,image/*"><i class="bi bi-folder2-open" aria-hidden="true"></i>Open</label>
+                <button class="primary" id="downloadSvg" type="button"><i class="bi bi-download" aria-hidden="true"></i>Download SVG</button>
+            </div>
+        </aside>
     </div>
-    <div id="sel-count" style="font-size:12px; color:var(--accent);">0 selected</div>
-    <div id="controls" style="display:none; margin-top:15px;">
-        <label style="font-size:10px;">FILL</label>
-        <input type="color" id="fillPicker" style="width:100%;">
-        <label style="font-size:10px; margin-top:10px;">STROKE</label>
-        <input type="color" id="strokePicker" style="width:100%;">
-		<label style="font-size:10px; margin-top:10px; display:block;">STROKE WIDTH</label>
-		<input type="range" id="strokeWidth" min="0" max="20" step="1" style="width:100%;">
-        <button class="action-btn" style="margin-top:15px;" onclick="moveLayer('front')">Front</button>
-        <button class="action-btn" onclick="moveLayer('back')">Back</button>
-    </div>
 </div>
 
+<script src="../../shared/dashboard-tool-bridge.js"></script>
 <script src="script.js"></script>
-  <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
+<script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 </body>
 </html>

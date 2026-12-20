@@ -1,180 +1,33 @@
-function findGroups(dice) {
-
-    const groups = [];
-
-    if (!dice || dice.length === 0) {
-        return groups;
-    }
-
-
-    const counts = {};
-
-    dice.forEach(v => {
-        counts[v] = (counts[v] || 0) + 1;
-    });
-
-
-    // singles
-    dice.forEach((v, i) => {
-
-        if (v === 1 || v === 5) {
-            groups.push([i]);
-        }
-
-    });
-
-
-    // triples or more
-    Object.keys(counts).forEach(number => {
-
-        if (counts[number] >= 3) {
-
-            const group = [];
-
-            dice.forEach((v, i) => {
-
-                if (v == number) {
-                    group.push(i);
-                }
-
-            });
-
-
-            groups.push(group);
-
-        }
-
-    });
-
-
-    return groups;
-
+function countValues(values) {
+  const counts = {};
+  for (const value of values) counts[value] = (counts[value] || 0) + 1;
+  return counts;
 }
 
-
+const hasStraight = values => values.length === 6 && new Set(values).size === 6;
 
 function getScore(values) {
-
-    if (!values || values.length === 0)
-        return 0;
-
-
-    let score = 0;
-
-
-    const counts = {};
-
-
-    values.forEach(v => {
-
-        counts[v] = (counts[v] || 0) + 1;
-
-    });
-
-
-
-    // triples first
-    Object.keys(counts).forEach(v => {
-
-        let amount = counts[v];
-
-        let number = Number(v);
-
-
-        if (amount >= 3) {
-
-
-            if (number === 1) {
-
-                score += 1000;
-
-            }
-            else {
-
-                score += number * 100;
-
-            }
-
-
-            // extra dice - for 1s, each additional die adds the triple value (1000)
-            // for other numbers, each additional die adds number*100 (or doubles in double mode)
-            if(amount > 3){
-
-                for(let i=3;i<amount;i++){
-
-                    if(Rules.kindMode === "double")
-                        score *= 2;
-
-                    else if(number === 1)
-                        score += 1000;  // Each additional 1 adds 1000 points
-
-                    else
-                        score += number * 100;
-
-                }
-
-            }
-
-
-        }
-
-    });
-
-
-
-    // remaining single 1/5
-    Object.keys(counts).forEach(v=>{
-
-        let number=Number(v);
-
-        let amount=counts[v];
-
-
-        if(number===1 && amount<3){
-
-            score += amount*100;
-
-        }
-
-
-        if(number===5 && amount<3){
-
-            score += amount*50;
-
-        }
-
-
-    });
-
-
-    return score;
-
+  if (hasStraight(values)) return Rules.straightValue;
+  let score = 0;
+  for (const [key, count] of Object.entries(countValues(values))) {
+    const value = Number(key);
+    if (count >= 3) {
+      const three = value === 1 ? 1000 : value * 100;
+      score += Rules.kindMode === 'double' ? three * 2 ** (count - 3) : three * (count - 2);
+    } else if (value === 1) score += count * 100;
+    else if (value === 5) score += count * 50;
+  }
+  return score;
 }
 
-
-
-function hasPossibleScore(dice) {
-
-    return findGroups(dice).length > 0;
-
+/** A selection may only hold dice that score. */
+function isScoring(values) {
+  if (!values.length) return false;
+  return hasStraight(values) || Object.entries(countValues(values)).every(([value, count]) => value === '1' || value === '5' || count >= 3);
 }
 
-function hasStraight(dice){
-
-    if(!dice || dice.length !== 6)
-        return false;
-
-
-    const sorted = [...dice].sort();
-
-
-    return (
-        sorted[0] === 1 &&
-        sorted[1] === 2 &&
-        sorted[2] === 3 &&
-        sorted[3] === 4 &&
-        sorted[4] === 5 &&
-        sorted[5] === 6
-    );
-
+/** Which of the rolled dice can score at all. */
+function scoringDice(values) {
+  const counts = countValues(values), straight = hasStraight(values);
+  return values.map(value => straight || value === 1 || value === 5 || counts[value] >= 3);
 }

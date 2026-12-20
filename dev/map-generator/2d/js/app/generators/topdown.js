@@ -2,16 +2,19 @@ function setAutoGenerateMapInterval() {
       autoGenerateMapIntervalInSeconds = parseFloat(document.getElementById("autoGenerateMapIntervalId").value) || 1;
     }
 
+    var autoGenerateTimer = 0;
+
     function stopAutoGenerate() {
-      document.getElementById("stopAutoGenerate").style.display = "none";
-      document.getElementById("generateMap").style.display = "inline-flex";
+      document.getElementById("stopAutoGenerate").hidden = true;
+      document.getElementById("generateMap").hidden = false;
       autoGenerateMap = false;
+      clearTimeout(autoGenerateTimer);
     }
 
     function startAutoGenerateMap() {
       autoGenerateMap = true;
-      document.getElementById("stopAutoGenerate").style.display = "inline-flex";
-      document.getElementById("generateMap").style.display = "none";
+      document.getElementById("stopAutoGenerate").hidden = false;
+      document.getElementById("generateMap").hidden = true;
       runAutoGenerateLoop();
     }
 
@@ -21,7 +24,8 @@ function setAutoGenerateMapInterval() {
       }
 
       generateMap();
-      setTimeout(runAutoGenerateLoop, autoGenerateMapIntervalInSeconds * 1000);
+      clearTimeout(autoGenerateTimer);
+      autoGenerateTimer = setTimeout(runAutoGenerateLoop, Math.max(0.1, autoGenerateMapIntervalInSeconds) * 1000);
     }
 
     function drawSprite(img, x, z) {
@@ -198,6 +202,10 @@ function setAutoGenerateMapInterval() {
       resizeCanvasForMap(topdownSize.cols, topdownSize.rows, mapStartX, mapStartY, stepX, stepY, mapEndX, mapEndY);
       clearAndDrawBackground();
 
+      var threeQuarter = isThreeQuarterStyle() ? window.ThreeQuarterMapGenerator.readOptions() : null;
+      var withPlayers = threeQuarter ? threeQuarter.placePlayers : placePlayers;
+      var playerLimit = threeQuarter ? threeQuarter.playerCount : topdownPlayerCount;
+
       for (var k = 0; k < groundHeight; k++) {
         var loopsLeftK = groundHeight - 1 - k;
         var tmpMap = [];
@@ -207,15 +215,20 @@ function setAutoGenerateMapInterval() {
           var loopsLeftI = groundWidth - 1 - i;
           var loopsLeft = loopsLeftI + groundWidth * loopsLeftK;
           var placePlatform = shouldPlace(currentPlatforms, minCounts.platform, maxCounts.platform, platformType.confidence, loopsLeft);
+          if (threeQuarter && threeQuarter.frameEdges && getMirrorCells(i, k).some(function(cell) {
+            return cell.col === 0 || cell.row === 0 || cell.col === topdownSize.cols - 1 || cell.row === topdownSize.rows - 1;
+          })) {
+            placePlatform = true;
+          }
 
           if (placePlatform) {
             currentPlatforms++;
             currentCounts.platform++;
             drawMirroredSprite(platformImg, x, z, i, k, stepX, stepY);
 
-            if (placePlayers && playersPlaced < topdownPlayerCount && window.MapGeneratorCatalog && window.MapGeneratorCatalog.getPlayerMarkerItemId()) {
+            if (withPlayers && playersPlaced < playerLimit && window.MapGeneratorCatalog && window.MapGeneratorCatalog.getPlayerMarkerItemId()) {
               setMirroredTileData(i, k, "platform", "");
-              registerMirroredPlayers(i, k, topdownPlayerCount);
+              registerMirroredPlayers(i, k, playerLimit);
               playersPlaced = currentPlayers.length;
             } else {
               var itemPlacement = pickConfiguredSpriteForCell({ map: currentMap, items: currentItems, col: i, supportRow: k, canPlaceAbove: false, requiresVisibleSupport: false, supportTileKindOverride: "platform", targetTileKindOverride: "platform" }, currentCounts, maxCounts, minCounts, loopsLeft);
@@ -252,8 +265,7 @@ function setAutoGenerateMapInterval() {
         z += stepY;
       }
 
-      var renderStyle = document.getElementById("topdownRenderStyle");
-      if (renderStyle && renderStyle.value === "threequarter" && window.ThreeQuarterMapGenerator && typeof window.ThreeQuarterMapGenerator.renderExisting === "function") {
+      if (threeQuarter) {
         window.ThreeQuarterMapGenerator.renderExisting();
       } else {
         drawTopdownMapFromData(topdownSize.cols, topdownSize.rows, platformImg, getSpriteImage(getSpriteType("hole")), stepX, stepY);

@@ -1,302 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="../../shared/dashboard-theme.js"></script>
-  <style>
-    :root {
-      --bg: #101217;
-      --panel: #181c24;
-      --panel2: #202633;
-      --text: #eef2ff;
-      --muted: #9aa6bd;
-      --line: #30384a;
-      --accent: #79a7ff;
-      --danger: #ff7474;
-      --ok: #65d69e;
-    }
-
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: radial-gradient(circle at top, #1d2432, var(--bg));
-      color: var(--text);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      overflow: hidden;
-    }
-
-    #app {
-      display: grid;
-      grid-template-columns: 350px 1fr 460px;
-      height: 100vh;
-      gap: 10px;
-      padding: 10px;
-    }
-
-    .panel {
-      background: rgba(24, 28, 36, 0.94);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      overflow: hidden;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.35);
-    }
-
-    .panel h2 {
-      margin: 0;
-      padding: 14px 16px;
-      font-size: 15px;
-      letter-spacing: 0.02em;
-      border-bottom: 1px solid var(--line);
-      background: rgba(255,255,255,0.03);
-    }
-
-    .section {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      color: var(--muted);
-      font-size: 13px;
-      margin: 9px 0;
-    }
-
-    input[type="range"] { width: 150px; }
-    input[type="color"] {
-      width: 42px;
-      height: 28px;
-      border: 0;
-      border-radius: 8px;
-      background: transparent;
-    }
-
-    select, button, input[type="number"] {
-      background: var(--panel2);
-      border: 1px solid var(--line);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 13px;
-    }
-
-    button {
-      cursor: pointer;
-      transition: transform .1s ease, background .15s ease;
-    }
-    button:hover { background: #2a3345; }
-    button:active { transform: translateY(1px); }
-    button.primary { background: #2957ac; border-color: #3d74d9; }
-    button.danger { background: #5a2730; border-color: #7e3441; }
-
-    .button-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .workspace {
-      display: grid;
-      grid-template-rows: auto 1fr;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .tabs {
-      display: flex;
-      gap: 8px;
-      padding: 10px;
-      align-items: center;
-    }
-
-    .tab {
-      border-radius: 999px;
-      padding: 8px 14px;
-      background: var(--panel2);
-      border: 1px solid var(--line);
-    }
-    .tab.active { background: #315da8; border-color: #6297ff; }
-
-    #paintWrap {
-      display: grid;
-      place-items: center;
-      min-height: 0;
-      padding: 14px;
-      position: relative;
-    }
-
-    #paintCanvas {
-      width: min(72vh, 100%);
-      height: min(72vh, 100%);
-      aspect-ratio: 1 / 1;
-      image-rendering: pixelated;
-      background: #808080;
-      border-radius: 16px;
-      border: 1px solid var(--line);
-      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04), 0 18px 40px rgba(0,0,0,0.35);
-      cursor: crosshair;
-      touch-action: none;
-    }
-
-    #paintCanvas.hidden {
-      display: none;
-    }
-
-    #model3dView {
-      width: min(72vh, 100%);
-      height: min(72vh, 100%);
-      border-radius: 16px;
-      border: 1px solid var(--line);
-      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04), 0 18px 40px rgba(0,0,0,0.35);
-      overflow: hidden;
-      display: none;
-    }
-
-    #model3dView.visible {
-      display: block;
-    }
-
-    #model3dView canvas {
-      width: 100% !important;
-      height: 100% !important;
-      display: block;
-    }
-
-    #preview3d {
-      width: 100%;
-      height: 42vh;
-      display: block;
-      background: #080a0f;
-      border-bottom: 1px solid var(--line);
-      position: relative;
-      overflow: hidden;
-    }
-
-    #preview3d canvas {
-      width: 100% !important;
-      height: 100% !important;
-      display: block;
-    }
-
-    .maps {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      padding: 12px;
-      height: calc(58vh - 22px);
-      overflow: auto;
-    }
-
-    .map-card {
-      background: rgba(255,255,255,0.03);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 10px;
-    }
-
-    .map-card canvas {
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      background: #000;
-      border-radius: 10px;
-      border: 1px solid #252c3a;
-      image-rendering: pixelated;
-    }
-
-    .map-card .title {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      color: var(--muted);
-      font-size: 12px;
-      margin-bottom: 8px;
-    }
-
-    .map-card button {
-      padding: 5px 8px;
-      font-size: 11px;
-    }
-
-    .hint {
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.45;
-    }
-
-    @media (max-width: 1100px) {
-      body { overflow: auto; }
-      #app { grid-template-columns: 1fr; height: auto; }
-      #preview3d { height: 360px; }
-      .maps { height: auto; }
-    }
-
-    @media (min-width: 1101px) {
-      #app > aside, .workspace { min-height: 0; }
-      #app > aside { overflow: auto; }
-    }
-    @media (min-width: 721px) and (max-width: 1100px) {
-      body { overflow: hidden; }
-      #app { grid-template-columns: minmax(280px, .72fr) minmax(0, 1.28fr); grid-template-rows: minmax(0, 1fr) minmax(250px, .7fr); height: 100dvh; overflow: hidden; }
-      #app > aside:first-child, .workspace { min-height: 0; overflow: auto; }
-      #app > aside:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(280px, .72fr) minmax(0, 1.28fr); min-height: 0; overflow: hidden; }
-      #preview3d { height: auto; min-height: 0; border-bottom: 0; border-right: 1px solid var(--line); }
-      .maps { height: auto; min-height: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      #paintCanvas, #model3dView { width: min(66vh, 100%); height: min(66vh, 100%); }
-    }
-    @media (max-width: 720px) {
-      body { overflow: auto; }
-      #app { padding: 8px; gap: 8px; grid-template-columns: 1fr; height: auto; }
-      #app > aside:first-child, #app > aside:last-child { max-height: none; overflow: visible; }
-      .workspace { grid-row: 1; min-width: 0; }
-      body[data-dashboard-theme] #app .workspace > .panel.tabs { flex-wrap: nowrap !important; overflow-x: auto !important; padding: 8px; }
-      body[data-dashboard-theme] #app .workspace .tabs .tab { flex: 0 0 auto !important; padding: 8px 12px; white-space: nowrap; }
-      #paintWrap { min-height: 0; padding: 10px; }
-      #paintCanvas, #model3dView { width: min(100%, 65dvh); height: auto; aspect-ratio: 1; }
-      #preview3d { height: min(56vw, 340px); min-height: 220px; }
-      .maps { height: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
-    }
-    @media (max-width: 430px) {
-      .button-row { grid-template-columns: 1fr; }
-      label { align-items: flex-start; flex-direction: column; }
-      input[type="range"] { width: 100%; }
-    }
-    /* Mode indicator */
-    #modeIndicator {
-      position: absolute;
-      top: 8px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(41, 87, 172, 0.9);
-      color: white;
-      padding: 4px 14px;
-      border-radius: 999px;
-      font-size: 12px;
-      pointer-events: none;
-      z-index: 10;
-    }
-
-    /* UV overlay on preview — sits above the Three.js canvas for painting interaction */
-    #uvOverlay {
-      position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
-      cursor: crosshair;
-      z-index: 5;
-      pointer-events: none;
-    }
-
-    .section-divider {
-      border-top: 1px solid var(--line);
-      margin: 8px 0;
-      padding-top: 8px;
-    }
-  </style>
+  <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+  <link rel="stylesheet" href="style.css">
 <title>Texture Map Painter | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/art/texture_map_painter/">
 <meta name="description" content="Paint and preview a compact material texture set containing albedo, height, tangent-space normal, roughness, and smoothness maps.">
@@ -313,116 +22,156 @@
 <meta name="twitter:image" content="https://urage.net/tools/art/texture_map_painter/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <div id="app">
-    <aside class="panel">
-      <h2>Brush & Map Controls</h2>
-      <div class="section">
-        <label>Paint Target
-          <select id="target">
-            <option value="albedo">Albedo (Diffuse)</option>
-            <option value="height">Height</option>
-            <option value="roughness">Roughness</option>
-            <option value="smoothness">Smoothness</option>
-          </select>
-        </label>
-        <label>Brush Size <input id="brushSize" type="range" min="2" max="100" value="34"></label>
-        <label>Brush Strength <input id="strength" type="range" min="1" max="100" value="55"></label>
-        <label>Paint Value <input id="paintValue" type="range" min="0" max="255" value="220"></label>
-        <label>Albedo Color <input id="albedoColor" type="color" value="#b8b8b8"></label>
-        <label>Falloff <input id="falloff" type="range" min="0" max="100" value="70"></label>
-        <div class="button-row">
-          <button id="invert">Invert Target</button>
-          <button id="blur">Blur Height</button>
-          <button id="clear" class="danger">Reset Maps</button>
-          <button id="fill" class="primary">Fill Target</button>
-          <button id="importAlbedo" title="Import albedo and rebuild the derived height, normal, roughness, and smoothness maps">Import Albedo + Maps</button>
-          <button id="clearAlbedo">Clear Albedo</button>
+  <div class="tool-app" id="app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Texture Map Painter</h1>
+        <p>Paint the five maps of a game material and see them on a 3D shape.</p>
+      </div>
+    </header>
+    <div class="tool-editor">
+      <aside class="tool-side" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Texture Map Painter">
+        <div class="tool-side-scroll">
+          <section class="tool-section" aria-labelledby="brushTitle">
+            <h2 id="brushTitle">Brush</h2>
+            <label class="tool-field" for="target"><span>Paint on</span>
+              <select id="target">
+                <option value="albedo">Albedo (color)</option>
+                <option value="height">Height</option>
+                <option value="roughness">Roughness</option>
+                <option value="smoothness">Smoothness</option>
+              </select></label>
+            <label class="tool-field" for="albedoColor" id="colorField"><span>Color</span><input id="albedoColor" type="color" value="#b5532f"></label>
+            <div id="valueField" hidden><label class="tool-field" for="paintValue"><span>Value <output for="paintValue"></output></span><input id="paintValue" type="range" min="0" max="255" value="220"></label></div>
+            <label class="tool-field" for="brushSize"><span>Size <output for="brushSize"></output></span><input id="brushSize" type="range" min="2" max="100" value="34"></label>
+            <label class="tool-field" for="strength"><span>Strength <output for="strength"></output></span><input id="strength" type="range" min="1" max="100" value="55"></label>
+            <label class="tool-field" for="falloff"><span>Softness <output for="falloff"></output></span><input id="falloff" type="range" min="0" max="100" value="70"></label>
+            <div class="tool-row fill">
+              <button id="fill" type="button"><i class="bi bi-paint-bucket" aria-hidden="true"></i>Fill</button>
+              <button id="invert" type="button"><i class="bi bi-circle-half" aria-hidden="true"></i>Invert</button>
+            </div>
+          </section>
+
+          <section class="tool-section" aria-labelledby="pictureTitle">
+            <h2 id="pictureTitle">Start from a picture</h2>
+            <button id="importAlbedo" type="button"><i class="bi bi-images" aria-hidden="true"></i>Build all maps</button>
+            <button id="importSourceImage" type="button"><i class="bi bi-image" aria-hidden="true"></i>Replace the albedo</button>
+            <label class="tool-switch" for="generateFromImage"><span>Rebuild the other maps too</span><input id="generateFromImage" type="checkbox"></label>
+            <p class="tool-hint">With this on, a new or filled albedo also makes new height, normal and roughness maps.</p>
+          </section>
+
+          <section class="tool-section" aria-labelledby="heightTitle">
+            <h2 id="heightTitle">Height and patterns</h2>
+            <label class="tool-field" for="normalStrength"><span>Normal strength <output for="normalStrength"></output></span><input id="normalStrength" type="range" min="1" max="120" value="45"></label>
+            <div class="tmp-pair">
+              <button type="button" data-noise="bricks"><i class="bi bi-bricks" aria-hidden="true"></i>Bricks</button>
+              <button type="button" data-noise="waves"><i class="bi bi-water" aria-hidden="true"></i>Waves</button>
+              <button type="button" data-noise="bumps"><i class="bi bi-record-circle" aria-hidden="true"></i>Bumps</button>
+              <button type="button" data-noise="scratches"><i class="bi bi-slash-lg" aria-hidden="true"></i>Scratches</button>
+            </div>
+            <p class="tool-hint">Bricks and waves fill the height map. Bumps and scratches go on the map you paint on.</p>
+            <button id="blur" type="button"><i class="bi bi-droplet-half" aria-hidden="true"></i>Smooth the height</button>
+          </section>
+
+          <details class="tool-section">
+            <summary>Mouse and keys</summary>
+            <div class="tool-fields">
+              <p class="tool-hint">Drag on a map to paint it. In the 3D view, drag on the model to paint, drag beside it to turn it. Hold Alt to turn the model instead of painting. Ctrl + Z takes back the last step.</p>
+            </div>
+          </details>
+
+          <section class="tool-section" aria-label="Start over">
+            <div class="tool-row fill">
+              <button id="clearAlbedo" class="small" type="button">Clear albedo</button>
+              <button id="clear" class="small danger" type="button">Reset all maps</button>
+            </div>
+          </section>
         </div>
-      </div>
-
-      <div class="section">
-        <label>Normal Strength <input id="normalStrength" type="range" min="1" max="120" value="45"></label>
-        <label>Preview Relief <input id="heightScale" type="range" min="0" max="100" value="24"></label>
-        <label>Roughness Preview <input id="roughnessScale" type="range" min="0" max="100" value="55"></label>
-        <label>Light Rotation <input id="lightRot" type="range" min="0" max="628" value="90"></label>
-
-        <div style="display:flex;gap:6px;margin-top:6px;">
-          <label style="flex:1;margin:0;">Preview Shape
-            <select id="shape">
-              <option value="sphere">Sphere</option>
-              <option value="cube">Cube</option>
-              <option value="quad">Quad (Flat)</option>
-            </select>
-          </label>
+        <div class="tool-side-foot">
+          <button id="downloadAll" class="primary" type="button"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i>Download all maps</button>
         </div>
+      </aside>
 
-        <div class="section-divider">
-          <button id="importModel" class="primary" style="width:100%;">Import GLB / GLTF / FBX</button>
-          <p id="modelStatus" class="hint" role="status" hidden></p>
+      <main class="tool-stage">
+        <div class="tool-stage-bar">
+          <div class="tool-segments" role="tablist" aria-label="Map in the editor">
+            <button class="tab active" type="button" role="tab" data-view="albedo" aria-selected="true">Albedo</button>
+            <button class="tab" type="button" role="tab" data-view="height" aria-selected="false">Height</button>
+            <button class="tab" type="button" role="tab" data-view="normal" aria-selected="false">Normal</button>
+            <button class="tab" type="button" role="tab" data-view="roughness" aria-selected="false">Rough<span class="wide-only">ness</span></button>
+            <button class="tab" type="button" role="tab" data-view="smoothness" aria-selected="false">Smooth<span class="wide-only">ness</span></button>
+            <button class="tab" type="button" role="tab" data-view="model3d" aria-selected="false">3D</button>
+          </div>
         </div>
-
-        <div class="section-divider">
-          <label style="display:flex;align-items:center;gap:6px;margin:4px 0;">
-            <input type="checkbox" id="uvPaintMode" checked>
-            UV Mode Paint (3D preview)
-          </label>
-          <label style="display:flex;align-items:center;gap:6px;margin:4px 0;">
-            <input type="checkbox" id="generateFromImage">
-            Generate Maps From Image
-          </label>
+        <div class="tool-canvas tmp-canvas" id="paintWrap">
+          <canvas id="paintCanvas" width="512" height="512" aria-label="Map to paint on"></canvas>
+          <div id="model3dView"></div>
+          <div id="brushRing" hidden></div>
         </div>
-
-        <div>
-          <button id="importSourceImage" class="primary" style="width:100%;">Import Source Image</button>
+        <div class="tmp-bar">
+          <button id="undo" class="small" type="button" disabled title="Take back the last step (Ctrl + Z)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Undo</button>
+          <p class="tool-status" id="status" role="status" aria-live="polite">Drag on the map to paint.</p>
+          <label class="tool-check" for="uvPaintMode" id="uvPaintField" hidden><input type="checkbox" id="uvPaintMode" checked> Paint on the model</label>
         </div>
-      </div>
+      </main>
 
-      <div class="section">
-        <div class="button-row">
-          <button data-noise="bumps">Add Bumps</button>
-          <button data-noise="scratches">Add Scratches</button>
-          <button data-noise="bricks">Brick Pattern</button>
-          <button data-noise="waves">Wave Pattern</button>
+      <section class="tool-side" aria-label="Preview and maps">
+        <div class="tool-side-scroll">
+          <section class="tool-section" aria-labelledby="previewTitle">
+            <h2 id="previewTitle">3D preview</h2>
+            <div id="preview3d"></div>
+            <label class="tool-field" for="shape"><span>Shape</span>
+              <select id="shape">
+                <option value="sphere">Sphere</option>
+                <option value="cube">Cube</option>
+                <option value="quad">Flat square</option>
+                <option value="model" hidden disabled>Your model</option>
+              </select></label>
+            <button id="importModel" type="button"><i class="bi bi-box" aria-hidden="true"></i>Open a 3D model</button>
+            <p id="modelStatus" class="tool-status" role="status" hidden></p>
+          </section>
+
+          <section class="tool-section" aria-labelledby="mapsTitle">
+            <h2 id="mapsTitle">Maps</h2>
+            <div class="tmp-maps">
+              <div class="tmp-map">
+                <button class="ghost tmp-open" type="button" data-open="albedo" title="Show albedo in the editor"><canvas id="albedoCanvas" width="256" height="256"></canvas>Albedo</button>
+                <button class="small" type="button" data-download="albedo" aria-label="Download albedo map as PNG"><i class="bi bi-download" aria-hidden="true"></i>PNG</button>
+              </div>
+              <div class="tmp-map">
+                <button class="ghost tmp-open" type="button" data-open="height" title="Show height in the editor"><canvas id="heightCanvas" width="256" height="256"></canvas>Height</button>
+                <button class="small" type="button" data-download="height" aria-label="Download height map as PNG"><i class="bi bi-download" aria-hidden="true"></i>PNG</button>
+              </div>
+              <div class="tmp-map">
+                <button class="ghost tmp-open" type="button" data-open="normal" title="Show normal in the editor"><canvas id="normalCanvas" width="256" height="256"></canvas>Normal</button>
+                <button class="small" type="button" data-download="normal" aria-label="Download normal map as PNG"><i class="bi bi-download" aria-hidden="true"></i>PNG</button>
+              </div>
+              <div class="tmp-map">
+                <button class="ghost tmp-open" type="button" data-open="roughness" title="Show roughness in the editor"><canvas id="roughCanvas" width="256" height="256"></canvas>Roughness</button>
+                <button class="small" type="button" data-download="roughness" aria-label="Download roughness map as PNG"><i class="bi bi-download" aria-hidden="true"></i>PNG</button>
+              </div>
+              <div class="tmp-map">
+                <button class="ghost tmp-open" type="button" data-open="smoothness" title="Show smoothness in the editor"><canvas id="smoothCanvas" width="256" height="256"></canvas>Smoothness</button>
+                <button class="small" type="button" data-download="smoothness" aria-label="Download smoothness map as PNG"><i class="bi bi-download" aria-hidden="true"></i>PNG</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="tool-section" aria-labelledby="lookTitle">
+            <h2 id="lookTitle">Preview look</h2>
+            <label class="tool-field" for="lightRot"><span>Light direction <output for="lightRot"></output></span><input id="lightRot" type="range" min="0" max="628" value="90"></label>
+            <label class="tool-field" for="heightScale"><span>Relief <output for="heightScale"></output></span><input id="heightScale" type="range" min="0" max="100" value="24"></label>
+            <label class="tool-field" for="roughnessScale"><span>Roughness <output for="roughnessScale"></output></span><input id="roughnessScale" type="range" min="0" max="100" value="55"></label>
+            <p class="tool-hint">These only change the preview, not the maps.</p>
+          </section>
         </div>
-      </div>
-
-      <div class="section hint">
-        Drag on the large 2D canvas to paint. In the <b>3D Model</b> tab, left-click drag paints directly on the model (UV-based). Hold <b>Alt + click</b> anywhere to toggle UV Mode Paint on/off. The preview panel is for orbit/pan/zoom only — never paints. Right-click drags pan in both viewports. Import GLB/FBX models — existing textures are auto-loaded.
-      </div>
-    </aside>
-
-    <main class="workspace">
-      <div class="panel tabs">
-        <button class="tab active" data-view="albedo">Albedo</button>
-        <button class="tab" data-view="height">Height</button>
-        <button class="tab" data-view="normal">Normal</button>
-        <button class="tab" data-view="roughness">Roughness</button>
-        <button class="tab" data-view="smoothness">Smoothness</button>
-        <button class="tab" data-view="model3d">3D Model</button>
-      </div>
-      <div class="panel" id="paintWrap">
-        <canvas id="paintCanvas" width="512" height="512"></canvas>
-        <div id="model3dView"></div>
-      </div>
-    </main>
-
-    <aside class="panel">
-      <div id="preview3d">
-        <div id="modeIndicator">Preview Mode</div>
-        <canvas id="uvOverlay"></canvas>
-      </div>
-      <input id="albedoFile" type="file" accept="image/*" hidden>
-      <input id="sourceImageFile" type="file" accept="image/*" hidden>
-      <input id="modelFile" type="file" accept=".glb,.gltf,.fbx" hidden>
-      <div class="maps">
-        <div class="map-card"><div class="title">Albedo <button data-download="albedo">PNG</button></div><canvas id="albedoCanvas" width="256" height="256"></canvas></div>
-        <div class="map-card"><div class="title">Height <button data-download="height">PNG</button></div><canvas id="heightCanvas" width="256" height="256"></canvas></div>
-        <div class="map-card"><div class="title">Normal <button data-download="normal">PNG</button></div><canvas id="normalCanvas" width="256" height="256"></canvas></div>
-        <div class="map-card"><div class="title">Roughness <button data-download="roughness">PNG</button></div><canvas id="roughCanvas" width="256" height="256"></canvas></div>
-        <div class="map-card"><div class="title">Smoothness <button data-download="smoothness">PNG</button></div><canvas id="smoothCanvas" width="256" height="256"></canvas></div>
-      </div>
-    </aside>
+      </section>
+    </div>
   </div>
+
+  <input id="albedoFile" type="file" accept="image/*" aria-label="Picture for all maps" hidden>
+  <input id="sourceImageFile" type="file" accept="image/*" aria-label="Picture for the albedo" hidden>
+  <input id="modelFile" type="file" accept=".glb,.gltf,.fbx" aria-label="3D model" hidden>
 
   <script type="importmap">
     {
@@ -443,6 +192,7 @@
       populateNormalFromHeight,
       populateRoughnessFromAlbedo
     } from './textureMapGeneration.js';
+    import { createZipBlob } from '../../shared/libs/zip.js';
 
     const SIZE = 512;
     const albedoRGBA = new Uint8ClampedArray(SIZE * SIZE * 4);
@@ -466,37 +216,20 @@
     const mapCtx = Object.fromEntries(Object.entries(mapCanvases).map(([k,c]) => [k, c.getContext('2d')])) ;
     const preview = $('preview3d');
 
-    // UV overlay canvas for 3D painting interaction
-    const uvOverlayCanvas = $('uvOverlay');
-    const uvCtx = uvOverlayCanvas.getContext('2d');
+    function createRenderer(container) {
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setClearColor(0x000000, 0);
+      container.appendChild(renderer.domElement);
+      return renderer;
+    }
 
-    // Main Three.js renderer for the top preview panel
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
-
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setClearColor(0x808080, 1);
-
-    preview.appendChild(renderer.domElement);
-
-    // Second Three.js renderer for the 3D Model tab (main workspace)
+    // One renderer for the small preview, one for the 3D view of the editor
     const model3dView = $('model3dView');
-    const renderer3d = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false
-    });
-
-    renderer3d.outputColorSpace = THREE.SRGBColorSpace;
-    renderer3d.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer3d.toneMappingExposure = 1.6;
-
-    renderer3d.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer3d.setClearColor(0x808080, 1);
-
-    model3dView.appendChild(renderer3d.domElement);
+    const renderer = createRenderer(preview);
+    const renderer3d = createRenderer(model3dView);
 
     // Both renderers share the SAME scene — different cameras/controls per viewport
     const camera3d = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
@@ -506,8 +239,6 @@
     const controls3d = new OrbitControls(camera3d, renderer3d.domElement);
     controls3d.enablePan = true;
 
-    // Disable OrbitControls' keyboard handling so we can handle Ctrl ourselves without pan conflicts
-    controls3d.enableKeys = false;
     controls3d.enableDamping = true;
     controls3d.dampingFactor = 0.08;
     controls3d.minDistance = 0.5;
@@ -518,42 +249,38 @@
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     camera.position.set(2, 1.8, 3);
 
-    // Disable OrbitControls' keyboard handling so Ctrl doesn't trigger pan in the preview panel either
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 0.5;
     controls.maxDistance = 15;
 
-    // Bright lighting setup for clear model visibility
-    const ambientLight = new THREE.AmbientLight(0xffffff, 5);
-    scene.add(ambientLight);
-
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 3.0));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 10.0);
-    keyLight.position.set(5, 8, 6);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x777780, 1.2));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.6);
     scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0xc8d8f0, 2.0);
-    fillLight.position.set(-5, 4, -3);
-    scene.add(fillLight);
-
-    const rimLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    const rimLight = new THREE.DirectionalLight(0xc8d8f0, 0.5);
     rimLight.position.set(0, -2, -5);
     scene.add(rimLight);
 
-    // Add a subtle environment for reflections
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(0x404860);
-    const envLight1 = new THREE.DirectionalLight(0xffffff, 3);
-    envLight1.position.set(5, 5, 5);
-    envScene.add(envLight1);
-    const envLight2 = new THREE.DirectionalLight(0x8ab4f8, 2);
-    envLight2.position.set(-5, 3, -5);
-    envScene.add(envLight2);
-    const envRT = pmremGenerator.fromScene(envScene);
-    scene.environment = envRT.texture;
+    function turnLight() {
+      const angle = +$('lightRot').value / 100;
+      keyLight.position.set(Math.sin(angle) * 8, 7, Math.cos(angle) * 8);
+    }
+    turnLight();
+
+    // Soft reflections. Each renderer needs its own copy.
+    function createEnvironment(target) {
+      const room = new THREE.Scene();
+      room.background = new THREE.Color(0x303440);
+      for (const [x, y, z, brightness] of [[5, 5, 5, 6], [-6, 3, -4, 3]]) {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color().setScalar(brightness) }));
+        lamp.position.set(x, y, z);
+        room.add(lamp);
+      }
+      return new THREE.PMREMGenerator(target).fromScene(room, 0.04).texture;
+    }
+    const environment = createEnvironment(renderer);
+    const environment3d = createEnvironment(renderer3d);
 
     // Texture references
     let albedoTex, normalTex, roughTex;
@@ -600,17 +327,24 @@
       roughness: 0.6,
       metalness: 0.05,
       normalScale: new THREE.Vector2(0.5, 0.5),
-      side: THREE.DoubleSide,
-      emissive: new THREE.Color(0x111111),
-      emissiveIntensity: 0.3
+      side: THREE.DoubleSide
     });
 
     // State for imported model vs primitive mode
     let mesh = null;
     let modelRequest = 0;
 
+    // The maps start at the top left like glTF. Built-in shapes and FBX count from the bottom.
+    function flipUVs(geometry) {
+      const uv = geometry.attributes.uv;
+      for (let i = 0; uv && i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+    }
+
     function setPreviewShape() {
+      if ($('shape').value === 'model') return;
       releaseMesh();
+      const modelOption = $('shape').querySelector('[value="model"]');
+      modelOption.hidden = modelOption.disabled = true;
       modelRequest++;
       $('modelStatus').hidden = true;
       $('uvPaintMode').checked = true;
@@ -625,8 +359,11 @@
         geo = new THREE.SphereGeometry(0.9, 64, 32);
       }
 
+      flipUVs(geo);
       mesh = new THREE.Mesh(geo, sharedMaterial);
       scene.add(mesh);
+      updateModelPaintMode();
+      dirty = true;
     }
 
     function updateThreeTextures() {
@@ -669,10 +406,6 @@
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = SIZE;
       const ctx = canvas.getContext('2d');
-      if (texture.flipY) {
-        ctx.translate(0, SIZE);
-        ctx.scale(1, -1);
-      }
       ctx.drawImage(texture.image, 0, 0, SIZE, SIZE);
       return ctx.getImageData(0, 0, SIZE, SIZE);
     }
@@ -681,6 +414,7 @@
     let drawing = false;
     let last = null;
     let dirty = true;
+    let resized = true;
 
     function idx(x, y) { return y * SIZE + x; }
     function clamp(v, a=0, b=255) { return Math.max(a, Math.min(b, v)); }
@@ -702,14 +436,21 @@
       if (changed === 'smoothness') for (let i = 0; i < smoothness.length; i++) roughness[i] = 255 - smoothness[i];
     }
 
-    function paintAt(x, y) {
-      const radius = +$('brushSize').value;
-      const strength = +$('strength').value / 100;
-      const value = +$('paintValue').value;
-      const falloff = +$('falloff').value / 100;
+    function readBrush() {
+      return {
+        radius: +$('brushSize').value,
+        strength: +$('strength').value / 100,
+        value: +$('paintValue').value,
+        falloff: +$('falloff').value / 100,
+        color: hexToRgb($('albedoColor').value)
+      };
+    }
+
+    function paintAt(x, y, brush = readBrush()) {
+      const { radius, strength, value, falloff, color } = brush;
       const arr = getTargetArray();
       const target = $('target').value;
-      const albedoColor = hexToRgb($('albedoColor').value);
+      const inverse = target === 'roughness' ? smoothness : target === 'smoothness' ? roughness : null;
       const minX = Math.max(0, Math.floor(x - radius));
       const maxX = Math.min(SIZE - 1, Math.ceil(x + radius));
       const minY = Math.max(0, Math.floor(y - radius));
@@ -717,34 +458,55 @@
 
       for (let yy = minY; yy <= maxY; yy++) {
         for (let xx = minX; xx <= maxX; xx++) {
-          const dx = xx - x, dy = yy - y;
-          const d = Math.sqrt(dx*dx + dy*dy) / radius;
-          if (d <= 1) {
-            const soft = falloff <= 0 ? 1 : Math.pow(1 - d, 0.35 + falloff * 2.2);
-            const a = strength * soft;
-            const i = idx(xx, yy);
-            if (target === 'albedo') {
-              const j = i * 4;
-              arr[j] = clamp(arr[j] + (albedoColor[0] - arr[j]) * a);
-              arr[j+1] = clamp(arr[j+1] + (albedoColor[1] - arr[j+1]) * a);
-              arr[j+2] = clamp(arr[j+2] + (albedoColor[2] - arr[j+2]) * a);
-              arr[j+3] = 255;
-            } else {
-              arr[i] = clamp(arr[i] + (value - arr[i]) * a);
-            }
+          const d = Math.hypot(xx - x, yy - y) / radius;
+          if (d > 1) continue;
+          const a = strength * (falloff <= 0 ? 1 : Math.pow(1 - d, 0.35 + falloff * 2.2));
+          const i = idx(xx, yy);
+          if (target === 'albedo') {
+            for (let c = 0; c < 3; c++) arr[i * 4 + c] += (color[c] - arr[i * 4 + c]) * a;
+          } else {
+            arr[i] += (value - arr[i]) * a;
+            if (inverse) inverse[i] = 255 - arr[i];
           }
         }
       }
-      syncInverseMaps(target);
       dirty = true;
     }
 
-    function drawLine(a, b) {
+    // ===== Undo =====
+    const undoSteps = [];
+    function rememberStep() {
+      undoSteps.push([albedoRGBA, heightMap, roughness, smoothness].map(map => map.slice()));
+      if (undoSteps.length > 20) undoSteps.shift();
+      $('undo').disabled = false;
+    }
+    function undo() {
+      const step = undoSteps.pop();
+      if (!step) return;
+      [albedoRGBA, heightMap, roughness, smoothness].forEach((map, i) => map.set(step[i]));
+      $('undo').disabled = !undoSteps.length;
+      setStatus('Took back the last step.');
+      dirty = true;
+    }
+    $('undo').addEventListener('click', undo);
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !drawing) {
+        e.preventDefault();
+        undo();
+      }
+    });
+
+    function setStatus(text, tone = '') {
+      $('status').textContent = text;
+      $('status').dataset.tone = tone;
+    }
+
+    function drawLine(a, b, brush = readBrush()) {
       const dx = b.x - a.x, dy = b.y - a.y;
-      const steps = Math.max(1, Math.ceil(Math.sqrt(dx*dx + dy*dy) / 3));
+      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 3));
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
-        paintAt(a.x + dx * t, a.y + dy * t);
+        paintAt(a.x + dx * t, a.y + dy * t, brush);
       }
     }
 
@@ -758,12 +520,14 @@
 
     paintCanvas.addEventListener('pointerdown', e => {
       if (!e.isPrimary || e.button !== 0) return;
+      rememberStep();
       drawing = true;
       paintCanvas.setPointerCapture(e.pointerId);
       last = pointerPos(e);
       paintAt(last.x, last.y);
     });
     paintCanvas.addEventListener('pointermove', e => {
+      showBrushRing(e);
       if (!e.isPrimary || !drawing) return;
       const p = pointerPos(e);
       drawLine(last, p);
@@ -772,135 +536,98 @@
     window.addEventListener('pointerup', () => drawing = false);
     window.addEventListener('pointercancel', () => drawing = false);
 
-    function resizeUVOverlay() {
-      const rect = preview.getBoundingClientRect();
-      uvOverlayCanvas.width = Math.max(320, Math.floor(rect.width));
-      uvOverlayCanvas.height = Math.max(220, Math.floor(rect.height));
-      uvOverlayCanvas.style.width = '100%';
-      uvOverlayCanvas.style.height = '100%';
+    // A ring shows how large the brush is
+    const brushRing = $('brushRing');
+    function showBrushRing(e) {
+      const box = paintCanvas.getBoundingClientRect();
+      const wrap = $('paintWrap').getBoundingClientRect();
+      const size = +$('brushSize').value * 2 / SIZE * box.width;
+      brushRing.hidden = e.pointerType === 'touch';
+      brushRing.style.width = brushRing.style.height = `${size}px`;
+      brushRing.style.translate = `${e.clientX - wrap.left - size / 2}px ${e.clientY - wrap.top - size / 2}px`;
     }
+    paintCanvas.addEventListener('pointerleave', () => brushRing.hidden = true);
 
     // Raycaster for 3D painting on the preview mesh
     const raycaster = new THREE.Raycaster();
     const mouseVec = new THREE.Vector2();
 
-    function updateUVOverlayPointerEvents() {
-      const painting = $('uvPaintMode').checked && mesh;
-
-      // When UV paint mode is active, disable rotation ONLY on the 3D Model tab viewport.
-      // The preview panel always allows full orbit controls (rotate/pan/zoom).
-      controls3d.enableRotate = !painting;
+    function updateModelPaintMode() {
+      renderer3d.domElement.style.cursor = $('uvPaintMode').checked ? 'crosshair' : 'grab';
     }
 
-    // Generic UV painting from any Three.js viewport (only 3D Model tab, NOT preview)
-    function paintFromPointer(clientX, clientY, useCamera3d = false) {
+    // Where on the maps the pointer hits the model
+    function paintFromPointer(clientX, clientY) {
       if (!mesh || !$('uvPaintMode').checked) return null;
-
-      const cam = useCamera3d ? camera3d : camera;
-      let rect;
-
-      if (useCamera3d) {
-        rect = renderer3d.domElement.getBoundingClientRect();
-      } else {
-        // Use the Three.js renderer's canvas rect, not the overlay
-        rect = renderer.domElement.getBoundingClientRect();
-      }
-
+      const rect = renderer3d.domElement.getBoundingClientRect();
       mouseVec.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       mouseVec.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-
-      raycaster.setFromCamera(mouseVec, cam);
-      const intersects = raycaster.intersectObject(mesh, true);
-
-      if (intersects.length > 0) {
-        const hit = intersects[0];
-        const uv = hit.uv;
-        if (uv) {
-          return {
-            x: clamp(Math.floor(uv.x * SIZE), 0, SIZE - 1),
-            y: clamp(Math.floor(uv.y * SIZE), 0, SIZE - 1)
-          };
-        }
-      }
-      return null;
+      raycaster.setFromCamera(mouseVec, camera3d);
+      const uv = raycaster.intersectObject(mesh, true)[0]?.uv;
+      if (!uv) return null;
+      const wrap = value => Math.min(SIZE - 1, Math.floor((value >= 0 && value <= 1 ? value : value - Math.floor(value)) * SIZE));
+      return { x: wrap(uv.x), y: wrap(uv.y) };
     }
 
+    // The small preview never paints. In the 3D view a drag on the model paints, a drag beside it turns the model.
     let last3DPoint = null;
-
-    // Top preview panel — NEVER paints. Only OrbitControls (rotate/pan/zoom).
-    // No painting events attached to renderer.domElement at all.
-
-    // 3D Model tab painting on renderer3d's canvas — left-click only
     let isPaintingInModelTab = false;
+    const modelCanvas = renderer3d.domElement;
 
-    renderer3d.domElement.addEventListener('pointerdown', e => {
-      if (!$('uvPaintMode').checked || !mesh) return;
-      if (e.button !== 0) return; // Only left click
-      const pt = paintFromPointer(e.clientX, e.clientY, true);
-      if (pt) {
-        isPaintingInModelTab = true;
-        drawing = true;
-        last3DPoint = pt;
-        paintAt(pt.x, pt.y);
+    modelCanvas.addEventListener('pointerdown', e => {
+      const pt = e.button === 0 ? paintFromPointer(e.clientX, e.clientY) : null;
+      controls3d.enableRotate = !pt;
+      if (!pt) return;
+      rememberStep();
+      isPaintingInModelTab = true;
+      drawing = true;
+      last3DPoint = pt;
+      paintAt(pt.x, pt.y);
+    }, { capture: true });
+
+    modelCanvas.addEventListener('pointermove', e => {
+      if (!isPaintingInModelTab) return;
+      const pt = paintFromPointer(e.clientX, e.clientY);
+      if (!pt) {
+        last3DPoint = null;
+        return;
       }
+      // A long jump means the pointer crossed a seam of the texture
+      const near = last3DPoint && Math.hypot(pt.x - last3DPoint.x, pt.y - last3DPoint.y) < SIZE / 4;
+      if (near) drawLine(last3DPoint, pt);
+      else paintAt(pt.x, pt.y);
+      last3DPoint = pt;
     });
 
-    renderer3d.domElement.addEventListener('pointermove', e => {
-      if (!isPaintingInModelTab || !$('uvPaintMode').checked || !mesh) return;
-      const pt = paintFromPointer(e.clientX, e.clientY, true);
-      if (pt && last3DPoint) {
-        drawLine(last3DPoint, pt);
-        last3DPoint = pt;
-      } else if (pt) {
-        paintAt(pt.x, pt.y);
-        last3DPoint = pt;
-      }
-    });
-
-    renderer3d.domElement.addEventListener('pointerup', e => {
-      isPaintingInModelTab = false;
-      drawing = false;
-      last3DPoint = null;
-    });
-
-    renderer3d.domElement.addEventListener('pointerleave', () => {
-      isPaintingInModelTab = false;
-      drawing = false;
-      last3DPoint = null;
-    });
-
-    window.addEventListener('pointerup', () => {
+    function stopModelPaint() {
       drawing = false;
       last3DPoint = null;
       isPaintingInModelTab = false;
-    });
-    renderer3d.domElement.addEventListener('pointercancel', () => {
-      drawing = false;
-      last3DPoint = null;
-      isPaintingInModelTab = false;
-    });
+    }
+    window.addEventListener('pointerup', stopModelPaint);
+    modelCanvas.addEventListener('pointerleave', stopModelPaint);
+    modelCanvas.addEventListener('pointercancel', stopModelPaint);
 
     // Alt key toggles UV Mode Paint on press, toggles back on release.
     let altWasDown = false;
 
     document.addEventListener('keydown', e => {
+      if (e.key === 'Alt') e.preventDefault();
       if (e.key === 'Alt' && !altWasDown) {
         altWasDown = true;
         $('uvPaintMode').checked = !$('uvPaintMode').checked;
-        updateUVOverlayPointerEvents();
+        updateModelPaintMode();
       }
     });
 
-    window.addEventListener('keyup', e => {
-      if (e.key === 'Alt' && altWasDown) {
-        altWasDown = false;
-        $('uvPaintMode').checked = !$('uvPaintMode').checked;
-        updateUVOverlayPointerEvents();
-      }
-    });
-
-    // Toggle UV overlay pointer events when checkbox changes
-    $('uvPaintMode').addEventListener('change', updateUVOverlayPointerEvents);
+    function releaseAlt() {
+      if (!altWasDown) return;
+      altWasDown = false;
+      $('uvPaintMode').checked = !$('uvPaintMode').checked;
+      updateModelPaintMode();
+    }
+    window.addEventListener('keyup', e => e.key === 'Alt' && releaseAlt());
+    window.addEventListener('blur', releaseAlt);
 
     function arrayToImageData(arr, size=SIZE) {
       const data = new Uint8ClampedArray(arr.length * 4);
@@ -935,29 +662,20 @@
       mapCtx[name].drawImage(tmp, 0, 0, c.width, c.height);
     }
 
+    function fitRenderer(target, cam, container) {
+      const { clientWidth: w, clientHeight: h } = container;
+      if (!w || !h) return;
+      target.setSize(w, h, false);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    }
     function resizePreview() {
-      const rect = preview.getBoundingClientRect();
-      const w = Math.max(320, Math.floor(rect.width));
-      const h = Math.max(220, Math.floor(rect.height));
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      resizeUVOverlay();
-
-      // Resize the 3D Model tab viewport if visible
-      if ($('model3dView').classList.contains('visible')) {
-        const rect2 = model3dView.getBoundingClientRect();
-        const w2 = Math.max(320, Math.floor(rect2.width));
-        const h2 = Math.max(220, Math.floor(rect2.height));
-        renderer3d.setSize(w2, h2, false);
-        camera3d.aspect = w2 / h2;
-        camera3d.updateProjectionMatrix();
-      }
-
-       dirty = true;
+      fitRenderer(renderer, camera, preview);
+      fitRenderer(renderer3d, camera3d, model3dView);
+      resized = true;
     }
 
-   function refresh() {
+    function refresh() {
       generateNormal();
       renderPaintCanvas();
       blitSmall('albedo', albedoRGBA);
@@ -969,17 +687,23 @@
       dirty = false;
     }
 
+    // Draws only when something changed
     function loop() {
+      let draw = dirty || resized;
       if (dirty) refresh();
-      controls.update();
-      renderer.render(scene, camera);
+      resized = false;
+      draw = controls.update() || draw;
+      const modelVisible = model3dView.classList.contains('visible');
+      if (modelVisible) draw = controls3d.update() || draw;
 
-      // Also render the 3D Model tab view from the same scene with its own camera
-      if ($('model3dView').classList.contains('visible')) {
-        controls3d.update();
+      if (draw) {
+        scene.environment = environment;
+        renderer.render(scene, camera);
+      }
+      if (draw && modelVisible) {
+        scene.environment = environment3d;
         renderer3d.render(scene, camera3d);
       }
-
       requestAnimationFrame(loop);
     }
 
@@ -1026,21 +750,19 @@
     }
 
     function addNoise(kind) {
+      rememberStep();
+      const brush = readBrush();
       if (kind === 'bumps') {
         for (let n = 0; n < 130; n++) {
-          const x = Math.random() * SIZE, y = Math.random() * SIZE;
-          const old = $('paintValue').value;
-          $('paintValue').value = 170 + Math.random() * 85;
-          paintAt(x, y);
-          $('paintValue').value = old;
+          paintAt(Math.random() * SIZE, Math.random() * SIZE, { ...brush, radius: 8 + Math.random() * 26, value: 170 + Math.random() * 85 });
         }
       }
       if (kind === 'scratches') {
         for (let n = 0; n < 80; n++) {
-          let x = Math.random() * SIZE, y = Math.random() * SIZE;
+          const x = Math.random() * SIZE, y = Math.random() * SIZE;
           const len = 20 + Math.random() * 120;
           const angle = Math.random() * Math.PI * 2;
-          drawLine({x,y}, {x:x+Math.cos(angle)*len, y:y+Math.sin(angle)*len});
+          drawLine({x,y}, {x:x+Math.cos(angle)*len, y:y+Math.sin(angle)*len}, { ...brush, radius: 2.5 });
         }
       }
       if (kind === 'bricks') {
@@ -1057,57 +779,92 @@
           heightMap[idx(x,y)] = clamp(128 + Math.sin(x/18 + y/38) * 50 + Math.sin(y/14) * 24);
         }
       }
+      if (kind === 'bricks' || kind === 'waves') showHeight();
       dirty = true;
     }
 
-    document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+    const inModelView = () => model3dView.classList.contains('visible');
 
-      const tabView = btn.dataset.view;
+    function showView(name) {
+      document.querySelectorAll('.tab').forEach(btn => {
+        const active = btn.dataset.view === name;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active);
+      });
+      const wasModel = inModelView();
+      const isModel = name === 'model3d';
+      paintCanvas.classList.toggle('hidden', isModel);
+      model3dView.classList.toggle('visible', isModel);
+      $('uvPaintField').hidden = !isModel;
 
-      if (tabView === 'model3d') {
-        // Show 3D model view, hide 2D canvas
-        paintCanvas.classList.add('hidden');
-        model3dView.classList.add('visible');
-
-        // Sync camera position from main preview to 3D model view
-        camera3d.position.copy(camera.position);
-        controls3d.target.copy(controls.target);
-        controls3d.update();
-
-        resizePreview(); // This will also resize the 3D model viewport
-      } else {
-        // Show 2D canvas, hide 3D model view
-        paintCanvas.classList.remove('hidden');
-        model3dView.classList.remove('visible');
-        view = tabView;
-        dirty = true;
+      if (isModel) {
+        if (!wasModel) {
+          camera3d.position.copy(camera.position);
+          controls3d.target.copy(controls.target);
+          controls3d.update();
+        }
+        resizePreview();
+        setStatus('Drag on the model to paint, beside it to turn.');
+        return;
       }
-    }));
+      view = name;
+      // The brush paints on the map that is shown. The normal map comes from the height.
+      $('target').value = name === 'normal' ? 'height' : name;
+      updateBrushFields();
+      setStatus(name === 'normal' ? 'Made from the height map. Painting here paints height.' : 'Drag on the map to paint.');
+      dirty = true;
+    }
 
-    document.querySelectorAll('input, select').forEach(el => {
-      el.addEventListener('input', () => {
-        if (el.id === 'shape') setPreviewShape();
-        dirty = true;
-      });
-      // Also handle change for checkboxes
-      el.addEventListener('change', () => {
-        if (el.id === 'shape') setPreviewShape();
-        if (el.id === 'uvPaintMode') updateUVOverlayPointerEvents();
-        dirty = true;
-      });
+    function showHeight() {
+      if (!inModelView() && view !== 'normal') showView('height');
+    }
+
+    function updateBrushFields() {
+      const isColor = $('target').value === 'albedo';
+      $('colorField').hidden = !isColor;
+      $('valueField').hidden = isColor;
+    }
+
+    document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => showView(btn.dataset.view)));
+    document.querySelectorAll('[data-open]').forEach(btn => btn.addEventListener('click', () => showView(btn.dataset.open)));
+    $('target').addEventListener('change', () => {
+      if (inModelView()) updateBrushFields();
+      else showView($('target').value);
     });
+
+    const units = {
+      brushSize: v => `${v * 2} px`, strength: v => `${v}%`, falloff: v => `${v}%`, heightScale: v => `${v}%`,
+      roughnessScale: v => `${v}%`, lightRot: v => `${Math.round(v / 100 * 180 / Math.PI)}°`
+    };
+    document.querySelectorAll('input[type=range]').forEach(el => {
+      const out = document.querySelector(`output[for="${el.id}"]`);
+      const show = () => out.textContent = units[el.id]?.(el.value) ?? el.value;
+      el.addEventListener('input', show);
+      show();
+    });
+
+    document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', () => dirty = true));
+    $('shape').addEventListener('change', setPreviewShape);
+    $('lightRot').addEventListener('input', turnLight);
+    $('uvPaintMode').addEventListener('change', updateModelPaintMode);
     document.querySelectorAll('[data-noise]').forEach(btn => btn.addEventListener('click', () => addNoise(btn.dataset.noise)));
 
     $('invert').addEventListener('click', () => {
+      rememberStep();
       const arr = getTargetArray();
-      for (let i = 0; i < arr.length; i++) arr[i] = 255 - arr[i];
+      const color = arr === albedoRGBA;
+      for (let i = 0; i < arr.length; i++) if (!color || i % 4 < 3) arr[i] = 255 - arr[i];
       syncInverseMaps($('target').value);
       dirty = true;
     });
-    $('blur').addEventListener('click', blurHeight);
+    $('blur').addEventListener('click', () => {
+      rememberStep();
+      blurHeight();
+      showHeight();
+    });
     $('clear').addEventListener('click', () => {
+      rememberStep();
+      setStatus('All maps are reset. Undo brings them back.');
       heightMap.fill(128); roughness.fill(155); smoothness.fill(100);
       for (let i = 0; i < SIZE * SIZE; i++) {
         const j = i * 4;
@@ -1116,6 +873,7 @@
       dirty = true;
     });
     $('fill').addEventListener('click', () => {
+      rememberStep();
       const arr = getTargetArray();
       if ($('target').value === 'albedo') {
         const c = hexToRgb($('albedoColor').value);
@@ -1128,16 +886,30 @@
       }
       syncInverseMaps($('target').value);
       dirty = true;
+      if ($('target').value === 'albedo') generateAllFromSourceImage();
     });
 
     document.querySelectorAll('[data-download]').forEach(btn => btn.addEventListener('click', () => {
       const key = btn.dataset.download;
-      const out = buildTextureMapCanvas(key);
-      const a = document.createElement('a');
-      a.href = out.toDataURL('image/png');
-      a.download = `${key}-map.png`;
-      a.click();
+      buildTextureMapCanvas(key).toBlob(blob => saveBlob(blob, `${key}-map.png`));
     }));
+
+    function saveBlob(blob, name) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    $('downloadAll').addEventListener('click', async () => {
+      const files = {};
+      for (const key of Object.keys(mapCanvases)) {
+        files[`${key}-map.png`] = await new Promise(done => buildTextureMapCanvas(key).toBlob(done));
+      }
+      saveBlob(await createZipBlob(files), 'texture-maps.zip');
+      setStatus('Five maps saved.', 'success');
+    });
 
     function buildTextureMapCanvas(key) {
       const out = document.createElement('canvas');
@@ -1175,27 +947,37 @@
     // Import albedo texture image
     $('importAlbedo').addEventListener('click', () => $('albedoFile').click());
     $('clearAlbedo').addEventListener('click', () => {
+      rememberStep();
       for (let i = 0; i < SIZE * SIZE; i++) {
         const j = i * 4;
         albedoRGBA[j] = 184; albedoRGBA[j+1] = 184; albedoRGBA[j+2] = 184; albedoRGBA[j+3] = 255;
       }
       dirty = true;
     });
-    $('albedoFile').addEventListener('change', e => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const img = new Image();
-      img.onload = () => {
+    async function importImage(file, options) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
         const c = document.createElement('canvas');
         c.width = c.height = SIZE;
         const ctx = c.getContext('2d');
         ctx.drawImage(img, 0, 0, SIZE, SIZE);
-        applyImportedAlbedoImageData(ctx.getImageData(0, 0, SIZE, SIZE), {
-          alwaysGenerateDerivedMaps: true
-        });
-        URL.revokeObjectURL(img.src);
-      };
-      img.src = URL.createObjectURL(file);
+        rememberStep();
+        applyImportedAlbedoImageData(ctx.getImageData(0, 0, SIZE, SIZE), options);
+        if (!inModelView()) showView('albedo');
+        const stretched = img.naturalWidth !== img.naturalHeight ? ' It was stretched to a square.' : '';
+        setStatus(`Opened ${file.name}.${stretched}`, 'success');
+      } catch {
+        setStatus(`Could not open ${file.name}. It is not an image the browser can read.`, 'error');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+    $('albedoFile').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file) importImage(file, { alwaysGenerateDerivedMaps: true });
       e.target.value = '';
     });
 
@@ -1203,15 +985,9 @@
     $('importSourceImage').addEventListener('click', () => $('sourceImageFile').click());
 
     $('generateFromImage').addEventListener('change', () => {
-      if ($('generateFromImage').checked) generateAllFromSourceImage();
-      else dirty = true;
-    });
-
-    // Initial state for UV overlay pointer events
-    updateUVOverlayPointerEvents();
-
-    $('fill').addEventListener('click', () => {
-      setTimeout(() => { if ($('generateFromImage').checked) generateAllFromSourceImage(); }, 10);
+      if (!$('generateFromImage').checked) return;
+      rememberStep();
+      generateAllFromSourceImage();
     });
 
     // ===== GLB / FBX Import =====
@@ -1227,7 +1003,8 @@
       const loader = ext === 'fbx' ? fbxLoader : gltfLoader;
       const url = URL.createObjectURL(file);
       status.hidden = false;
-      status.textContent = 'Loading ' + file.name + '?';
+      status.dataset.tone = '';
+      status.textContent = 'Opening ' + file.name + '…';
 
       let model;
       let installed = false;
@@ -1263,8 +1040,13 @@
         } catch {
           // Geometry can still be painted when the embedded image cannot be read.
         }
+        const flipped = new Set();
         model.traverse(child => {
           if (!child.isMesh) return;
+          if (ext === 'fbx' && !flipped.has(child.geometry)) {
+            flipped.add(child.geometry);
+            flipUVs(child.geometry);
+          }
           if (!child.geometry.hasAttribute('normal')) child.geometry.computeVertexNormals();
           child.material = sharedMaterial;
         });
@@ -1277,6 +1059,10 @@
         mesh = group;
         scene.add(mesh);
         installed = true;
+        const modelOption = $('shape').querySelector('[value="model"]');
+        modelOption.hidden = modelOption.disabled = false;
+        $('shape').value = 'model';
+        if (albedo) rememberStep();
         if (albedo) applyImportedAlbedoImageData(albedo, { alwaysGenerateDerivedMaps: true });
 
         camera.position.set(0, 1.4, 3.8);
@@ -1285,12 +1071,14 @@
         controls3d.target.set(0, 0, 0);
         controls.update();
         controls3d.update();
-        updateUVOverlayPointerEvents();
+        updateModelPaintMode();
         dirty = true;
-        status.textContent = hasUVs ? 'Loaded ' + file.name : 'Loaded ' + file.name + '. Add UVs to paint on this model.';
+        status.dataset.tone = hasUVs ? 'success' : 'error';
+        status.textContent = hasUVs ? 'Opened ' + file.name + '.' : 'Opened ' + file.name + ', but it has no UVs. Add UVs to paint on it.';
       } catch {
         if (request === modelRequest) {
-          status.textContent = 'Could not open ' + file.name + '. Try a self-contained GLB, GLTF or FBX with a mesh.';
+          status.dataset.tone = 'error';
+          status.textContent = 'Could not open ' + file.name + '. Use a GLB, GLTF or FBX that holds a mesh and its textures in one file.';
         }
       } finally {
         URL.revokeObjectURL(url);
@@ -1301,69 +1089,32 @@
     }
 
     $('sourceImageFile').addEventListener('change', e => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement('canvas');
-        c.width = c.height = SIZE;
-        const ctx = c.getContext('2d');
-        ctx.drawImage(img, 0, 0, SIZE, SIZE);
-        const imageData = ctx.getImageData(0, 0, SIZE, SIZE);
-
-        applyImportedAlbedoImageData(imageData);
-
-        URL.revokeObjectURL(img.src);
-      };
-      img.src = URL.createObjectURL(file);
+      const file = e.target.files[0];
+      if (file) importImage(file);
       e.target.value = '';
     });
 
-    // Drag and drop support on the preview area
-    let isModelDrop = false;
-    preview.addEventListener('dragover', e => {
-      const file = e.dataTransfer && e.dataTransfer.files[0];
-      if (file) {
-        const ext = file.name.split('.').pop().toLowerCase();
-        if (ext === 'glb' || ext === 'gltf' || ext === 'fbx') {
-          isModelDrop = true;
-          e.preventDefault();
-          preview.style.outline = '2px dashed #79a7ff';
-        } else if (ext.match(/^(png|jpg|jpeg|gif|webp|bmp)$/)) {
-          isModelDrop = false;
-          e.preventDefault();
-          preview.style.outline = '2px dashed #65d69e';
-        }
-      }
-    });
-    preview.addEventListener('dragleave', () => {
-      preview.style.outline = '';
-      isModelDrop = false;
-    });
-
-    preview.addEventListener('drop', e => {
-      e.preventDefault();
-      preview.style.outline = '';
-      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    // Pictures and models can be dropped anywhere, pictures also pasted
+    const stage = document.querySelector('.tool-stage');
+    function openFile(file) {
       if (!file) return;
-      const ext = file.name.split('.').pop().toLowerCase();
-
-      if (ext === 'glb' || ext === 'gltf' || ext === 'fbx') {
-        loadModel(file);
-      } else if (ext.match(/^(png|jpg|jpeg|gif|webp|bmp)$/)) {
-        const img = new Image();
-        img.onload = () => {
-          const c = document.createElement('canvas');
-          c.width = c.height = SIZE;
-          const ctx = c.getContext('2d');
-          ctx.drawImage(img, 0, 0, SIZE, SIZE);
-          const imageData = ctx.getImageData(0, 0, SIZE, SIZE);
-          applyImportedAlbedoImageData(imageData);
-          URL.revokeObjectURL(img.src);
-        };
-        img.src = URL.createObjectURL(file);
-      }
+      if (/\.(glb|gltf|fbx)$/i.test(file.name)) loadModel(file);
+      else importImage(file);
+    }
+    const hasFiles = e => e.dataTransfer?.types.includes('Files');
+    document.addEventListener('dragover', e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      stage.classList.add('dragging');
     });
+    document.addEventListener('dragleave', e => e.relatedTarget || stage.classList.remove('dragging'));
+    document.addEventListener('drop', e => {
+      stage.classList.remove('dragging');
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      openFile(e.dataTransfer.files[0]);
+    });
+    document.addEventListener('paste', e => openFile([...(e.clipboardData?.files || [])].find(file => file.type.startsWith('image/'))));
 
     $('modelFile').addEventListener('change', e => {
       const file = e.target.files && e.target.files[0];
@@ -1373,7 +1124,6 @@
     });
 
     // Sync camera when main controls change (only if 3D model view is visible)
-    const origControlsUpdate = controls.update.bind(controls);
     controls.addEventListener('change', () => {
       if ($('model3dView').classList.contains('visible')) {
         camera3d.position.copy(camera.position);
@@ -1382,12 +1132,12 @@
       }
     });
 
-    window.addEventListener('resize', resizePreview);
-    resizePreview();
+    const sizes = new ResizeObserver(resizePreview);
+    sizes.observe(preview);
+    sizes.observe(model3dView);
     setPreviewShape();
     loop();
   </script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
-
 </body>
 </html>

@@ -1,4 +1,5 @@
 window.registerDashboardThemeSync();
+const $ = id => document.getElementById(id);
 let processedFiles = {};
 let activeFile = '';
 let currentVars = []; // Array of { id: '$name', val: 'value', type: 'color|size' }
@@ -54,12 +55,20 @@ function rewriteDeclarations(css, rewrite) {
 const valueTokens = /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\burl\([^)]*\)|(?<color>#[0-9a-f]{3,8}(?![\w-])|\b(?:rgba?|hsla?)\([^()]*\))|(?<size>(?<![\w.-])(?:\d*\.)?\d+(?:px|rem|em|vh|vw)(?![\w-]))/gi;
 
 function processCSS() {
-    const css = document.getElementById('cssInput').value;
-    if (!css.trim()) return;
+    const css = $('cssInput').value;
+    if (!css.trim()) {
+        setStatus('Paste some CSS first.', 'error');
+        return;
+    }
+    if (!css.includes('{')) {
+        setStatus('This is not CSS: there is no rule like “a { color: red; }” in it.', 'error');
+        return;
+    }
+    const oldNames = new Map(currentVars.map(({id, val}) => [val, id])); // Keep names the user chose.
     currentVars = [];
     const seen = new Set();
     const counters = { color: 0, size: 0 };
-    const useSizes = document.getElementById('autoVarToggle').checked;
+    const useSizes = $('autoVarToggle').checked;
     rewriteDeclarations(css, value => value.replace(valueTokens, (token, color, size) => {
         if ((color && color.startsWith('#') && ![4, 5, 7, 9].includes(color.length))
             || (!color && (!size || !useSizes || /^(?:0\D|1px$)/.test(size))) || seen.has(token)) return token;
@@ -68,11 +77,20 @@ function processCSS() {
         currentVars.push({ id: '$' + type + '-' + ++counters[type], val: token, type });
         return token;
     }));
+    const taken = new Set(currentVars.map(({val}) => oldNames.get(val)));
+    currentVars.forEach(variable => {
+        const kept = oldNames.get(variable.val);
+        while (!kept && taken.has(variable.id)) variable.id = '$' + variable.type + '-' + ++counters[variable.type];
+        variable.id = kept || variable.id;
+    });
     applyRefactor();
+    const files = Object.keys(processedFiles).length;
+    setStatus(files + ' files and ' + currentVars.length + (currentVars.length === 1 ? ' variable' : ' variables') + ' are ready.', 'success');
+    if (innerWidth < 860) $('preview-col').scrollIntoView({ behavior: 'smooth' });
 }
 
 function applyRefactor() {
-    const css = document.getElementById('cssInput').value;
+    const css = $('cssInput').value;
     const variables = new Map(currentVars.map(({id, val}) => [val, id]));
     processedFiles = {};
     if (variables.size) {
@@ -95,66 +113,92 @@ function applyRefactor() {
         processedFiles[destination] += rewriteDeclarations(rule.trim(), value => value.replace(valueTokens, token => variables.get(token) || token)) + '\n\n';
     }
     processedFiles['main.scss'] = Object.keys(processedFiles).map(name => "@import '" + name.slice(1, -5) + "';").join('\n') + '\n';
-    document.getElementById('dlBtn').disabled = false;
+    $('dlBtn').disabled = false;
     selectFile(activeFile in processedFiles ? activeFile : 'main.scss');
 }
 
+function setStatus(message, tone = '') {
+    $('status').textContent = message;
+    $('status').dataset.tone = tone;
+}
+
 function renderUI() {
-    // Render Variables Explorer
-    const varExplorer = document.getElementById('varExplorer');
-    varExplorer.innerHTML = "";
-    currentVars.forEach((v, index) => {
+    $('varCount').hidden = !currentVars.length;
+    $('varCount').textContent = currentVars.length;
+    $('varExplorer').replaceChildren(...currentVars.map((variable, index) => {
         const row = document.createElement('div');
-        row.className = "var-edit-row";
+        row.className = 'var-edit-row';
+        const sign = document.createElement(variable.type === 'color' ? 'span' : 'i');
+        sign.className = variable.type === 'color' ? 'var-swatch' : 'bi bi-rulers';
+        if (variable.type === 'color') sign.style.background = variable.val;
         const input = document.createElement('input');
         input.type = 'text';
-        input.value = v.id;
-        input.setAttribute('aria-label', 'Rename ' + v.id);
+        input.value = variable.id;
+        input.spellcheck = false;
+        input.setAttribute('aria-label', 'Rename ' + variable.id);
         input.addEventListener('change', () => renameVar(index, input.value));
-        const value = document.createElement('div');
+        const value = document.createElement('span');
         value.className = 'var-val';
-        value.textContent = v.val;
-        row.append(input, value);
-        varExplorer.appendChild(row);
-    });
+        value.textContent = value.title = variable.val;
+        row.append(sign, input, value);
+        return row;
+    }));
+    if (!currentVars.length) {
+        const hint = document.createElement('p');
+        hint.className = 'tool-hint';
+        hint.textContent = $('dlBtn').disabled ? 'Colors and sizes found in your CSS are listed here, and you can rename them.' : 'This CSS has no colors or sizes to turn into variables.';
+        $('varExplorer').append(hint);
+    }
 
-    // Render File Explorer
-    const explorer = document.getElementById('fileExplorer');
-    explorer.innerHTML = "";
-    Object.keys(processedFiles).forEach(name => {
-
-        const div = document.createElement('div');
-        div.className = `file-tab ${activeFile === name ? 'active' : ''}`;
-        div.innerText = name;
-        div.onclick = () => selectFile(name);
-        explorer.appendChild(div);
-    });
+    const names = Object.keys(processedFiles);
+    $('fileExplorer').hidden = $('filePreview').hidden = !names.length;
+    $('emptyPreview').hidden = names.length > 0;
+    $('copyBtn').disabled = !names.length;
+    $('fileExplorer').replaceChildren(...names.map(name => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'tab');
+        button.setAttribute('aria-selected', activeFile === name);
+        button.textContent = name;
+        button.onclick = () => selectFile(name);
+        return button;
+    }));
     generateScript();
 }
 
 function renameVar(index, newName) {
     newName = '$' + newName.trim().replace(/^\$/, '');
-    if (/^\$[a-z_][\w-]*$/i.test(newName) && !currentVars.some((variable, i) => i !== index && variable.id.replaceAll('_', '-') === newName.replaceAll('_', '-'))) currentVars[index].id = newName;
+    const same = name => name.replaceAll('_', '-') === newName.replaceAll('_', '-');
+    const valid = /^\$[a-z_][\w-]*$/i.test(newName);
+    if (!valid) setStatus('“' + newName + '” cannot be a variable name. Start with a letter and use letters, digits, - and _.', 'error');
+    else if (currentVars.some((variable, i) => i !== index && same(variable.id))) setStatus(newName + ' is already used by another variable.', 'error');
+    else {
+        setStatus(currentVars[index].id + ' is now ' + newName + '.', 'success');
+        currentVars[index].id = newName;
+    }
     applyRefactor(); // Re-run categorization with new names
 }
 
 function selectFile(name) {
+    const focused = document.activeElement?.parentElement === $('fileExplorer');
     activeFile = name;
-    document.getElementById('currentFileName').innerText = name;
-    document.getElementById('filePreview').innerText = processedFiles[name];
+    $('currentFileName').textContent = name;
+    $('filePreview').textContent = processedFiles[name];
+    $('filePreview').scrollTop = 0;
     renderUI();
+    if (focused) $('fileExplorer').querySelector('[aria-selected="true"]').focus();
 }
 
 function generateScript() {
-    const lang = document.getElementById('langSelect').value;
-    const isMinify = document.getElementById('minifyToggle').checked;
+    const lang = $('langSelect').value;
+    const isMinify = $('minifyToggle').checked;
     const style = isMinify ? "--style=compressed" : "--style=expanded";
     const scripts = {
         npm: `"build": "sass scss/main.scss dist/style.css ${style}"`,
         bash: `sass scss/main.scss:dist/style.css ${style} --watch`,
         python: `sass.compile(filename='scss/main.scss', output_style='${isMinify ? 'compressed' : 'expanded'}')`
     };
-    document.getElementById('scriptOutput').innerText = scripts[lang] || "";
+    $('scriptOutput').textContent = scripts[lang];
 }
 
 function downloadZip() {
@@ -187,3 +231,41 @@ function describeCurrentAssets() {
 
 window.__urageToolDescribeCurrentAssets = describeCurrentAssets;
 window.__urageToolDescribeCurrentAsset = () => describeCurrentAssets()[0] || null;
+
+async function copy(text, done) {
+    try {
+        await navigator.clipboard.writeText(text);
+        setStatus(done, 'success');
+    } catch {
+        setStatus('The browser blocked copying. Select the text and press Ctrl + C.', 'error');
+    }
+}
+
+async function openFile(file) {
+    if (!file) return;
+    $('cssInput').value = await file.text();
+    processCSS();
+}
+
+$('analyzeBtn').onclick = processCSS;
+$('dlBtn').onclick = downloadZip;
+$('copyBtn').onclick = () => copy(processedFiles[activeFile], activeFile + ' copied.');
+$('copyScript').onclick = () => copy($('scriptOutput').textContent, 'Command copied.');
+$('langSelect').onchange = $('minifyToggle').onchange = generateScript;
+$('autoVarToggle').onchange = () => $('dlBtn').disabled || processCSS();
+$('cssFile').onchange = event => {
+    openFile(event.target.files[0]);
+    event.target.value = '';
+};
+for (const type of ['dragover', 'dragleave', 'drop']) {
+    $('cssInput').addEventListener(type, event => {
+        if (!event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        $('cssInput').classList.toggle('dragging', type === 'dragover');
+        if (type === 'drop') openFile(event.dataTransfer.files[0]);
+    });
+}
+document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') processCSS();
+});
+renderUI();

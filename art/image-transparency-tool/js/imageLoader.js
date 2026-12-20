@@ -1,4 +1,4 @@
-import { renderProcessedImage, setStatus } from "./processing.js?v=2";
+import { renderProcessedImage, setStatus } from "./processing.js?v=3";
 
 function normalizeFileName(name) {
   const trimmed = String(name || "").trim();
@@ -16,7 +16,7 @@ async function createBitmapFromBlob(blob) {
     const image = await new Promise((resolve, reject) => {
       const node = new Image();
       node.onload = () => resolve(node);
-      node.onerror = () => reject(new Error("Failed to decode image."));
+      node.onerror = () => reject(new Error("This file could not be read as an image. Try a PNG, JPEG or WebP."));
       node.src = objectUrl;
     });
     const fallbackCanvas = document.createElement("canvas");
@@ -38,7 +38,7 @@ async function createBitmapFromUrl(source) {
   const image = await new Promise((resolve, reject) => {
     const node = new Image();
     node.onload = () => resolve(node);
-    node.onerror = () => reject(new Error("Failed to decode image."));
+    node.onerror = () => reject(new Error("This file could not be read as an image. Try a PNG, JPEG or WebP."));
     node.src = normalized;
   });
   const fallbackCanvas = document.createElement("canvas");
@@ -77,7 +77,7 @@ export async function loadImageSource(source, fileName, elements, state) {
   const version = ++state.loadVersion;
   state.loading = true;
   elements.downloadBtn.disabled = true;
-  setStatus(elements, "Loading image...", "busy");
+  setStatus(elements, "Opening the image…", "busy");
   let bitmap;
   try {
     bitmap = await decodeSourceBlob(source);
@@ -100,7 +100,10 @@ export async function loadImageSource(source, fileName, elements, state) {
     state.maxAlphaInImage = state.maxAlphaInImage || 255;
     state.sourceFileName = normalizeFileName(fileName);
     state.sourceInfo = { width, height };
-    elements.imageInfo.textContent = `${width} × ${height}px`;
+    elements.imageInfo.textContent = `${width} × ${height} px`;
+    elements.imageInfo.hidden = false;
+    elements.canvasWrap.hidden = false;
+    elements.emptyState.hidden = true;
     const detectedOpacity = Math.round((state.maxAlphaInImage / 255) * 100);
     elements.opacityRange.value = String(detectedOpacity);
     state.loading = false;
@@ -116,7 +119,7 @@ export async function loadImageSource(source, fileName, elements, state) {
 
 export async function loadFile(file, elements, state) {
   if (!file || !String(file.type || "").startsWith("image/")) {
-    throw new Error("Choose a valid image file.");
+    throw new Error(`${file?.name || "This file"} is not an image. Open a PNG, JPEG or WebP.`);
   }
   await loadImageSource(file, file.name, elements, state);
 }

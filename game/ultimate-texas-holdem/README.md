@@ -21,13 +21,17 @@ Open `index.html` through the dashboard. The root entry redirects to `dist/index
 
 ## Mobile layout
 
-At phone widths, the table prioritizes the current decision rather than preserving desktop casino-table geometry. The HUD becomes a compact two-card summary, opening bets use a two-column touch layout, inactive table regions are hidden until cards are dealt, cards scale to fit five community slots without horizontal scrolling, and the settings dialog uses the full viewport with a reachable footer.
+At phone widths, the table prioritizes the current decision rather than preserving desktop casino-table geometry. Guests sit in one row, the dealer's hand and yours are side by side above the five community cards, the bets use a two-column touch layout, and the action buttons stay at the bottom of the window. Bankroll, statistics and the pay table follow below. The settings dialog keeps its footer in reach.
+
+## Keyboard
+
+`D` deals or starts the next hand, `C` checks, `R` raises, `F` folds.
 
 ## Static layout
 
 - `index.html` — dashboard-compatible catalog entry.
 - `dist/index.html` — runnable game page.
-- `dist/assets/` — compiled stylesheet and local sounds.
+- `dist/assets/` — stylesheet (the rest comes from `tools/shared/css/tool-ui.css`) and local sounds.
 - `dist/js/` — readable native ES modules; no package manager or bundler is required.
 
 ## Verification

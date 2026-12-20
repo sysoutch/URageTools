@@ -55,6 +55,20 @@ const partialFeatherInput = document.getElementById("partialFeather");
 const partialGlowInput = document.getElementById("partialGlow");
 const empty = document.getElementById("empty");
 const stats = document.getElementById("stats");
+const preview = document.getElementById("preview");
+
+let messageUntil = 0; // a message stays readable while the animation runs
+
+function setStatus(text, tone = "") {
+  messageUntil = tone ? Date.now() + 4000 : 0;
+  if (stats.textContent === text && stats.dataset.tone === tone) return;
+  stats.textContent = text;
+  stats.dataset.tone = tone;
+}
+
+// For spots that must line up: the invisible character is wider or narrower
+// than the letters in most fonts, so pictures and pages use a plain space.
+const aligned = text => text.replaceAll(EMPTY_BRAILLE, " ");
 
 /* =========================================
    STATE
@@ -69,6 +83,7 @@ let playing = true;
 let animTimer = null;
 let rebuildPending = false;
 let lastGridSize = "";
+let loadError = "";
 
 /* =========================================
    EMPTY CHARACTERS
@@ -151,8 +166,7 @@ clearFramesBtn.addEventListener("click", () => {
   currentFrame = 0;
 
   ascii.innerHTML = "";
-  empty.style.display = "";
-  stats.textContent = "";
+  setStatus("Open an image to start.");
 
   updateAnimationUI();
 });
@@ -162,8 +176,8 @@ function updateRemoveUI() {
   const active = mode !== "none";
   const automatic = mode === "dominant" || mode === "edge";
 
-  removeSettings.classList.toggle("hidden", !active || automatic);
-  autoHint.classList.toggle("hidden", !automatic);
+  removeSettings.hidden = !active || automatic;
+  autoHint.hidden = !automatic;
 
   render();
 }
@@ -171,9 +185,13 @@ function updateRemoveUI() {
 function updateAnimationUI() {
   const multi = frames.length > 1;
 
-  framesBox.classList.toggle("hidden", !multi);
-  animationSettings.classList.toggle("hidden", !multi);
-  playPauseBtn.classList.toggle("hidden", !multi);
+  framesBox.hidden = !multi;
+  animationSettings.hidden = !multi;
+  playPauseBtn.hidden = !multi;
+  empty.hidden = frames.length > 0;
+  preview.hidden = !frames.length;
+  document.getElementById("fileLabel").textContent = frames.length ? "Add images" : "Open images";
+  document.querySelectorAll("[data-needs-image]").forEach(button => { button.disabled = !frames.length; });
 
   renderFrameStrip();
 }
@@ -191,7 +209,12 @@ function renderFrameStrip() {
 
     const thumb = document.createElement("img");
     thumb.src = img.thumb || img.src;
-    thumb.alt = "Frame " + (index + 1);
+    thumb.alt = "";
+
+    const show = document.createElement("button");
+    show.type = "button";
+    show.className = "frame-show";
+    show.setAttribute("aria-label", "Show frame " + (index + 1));
 
     const num = document.createElement("span");
     num.className = "frame-num";
@@ -201,11 +224,10 @@ function renderFrameStrip() {
     removeBtn.type = "button";
     removeBtn.className = "frame-remove";
     removeBtn.title = "Remove frame " + (index + 1);
-    removeBtn.textContent = "\u00d7";
+    removeBtn.setAttribute("aria-label", removeBtn.title);
+    removeBtn.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
 
-    removeBtn.addEventListener("click", event => {
-      event.stopPropagation();
-
+    removeBtn.addEventListener("click", () => {
       stopTimer();
       frames.splice(index, 1);
 
@@ -217,14 +239,13 @@ function renderFrameStrip() {
       render();
     });
 
-    cell.addEventListener("click", () => {
+    show.addEventListener("click", () => {
       setPlaying(false);
       showFrame(index);
     });
 
-    cell.appendChild(thumb);
-    cell.appendChild(num);
-    cell.appendChild(removeBtn);
+    show.append(thumb, num);
+    cell.append(show, removeBtn);
 
     frameStrip.appendChild(cell);
   });
@@ -367,81 +388,84 @@ function decodeGifFile(arrayBuffer) {
 
 
 
-fileInput.addEventListener("change", event => {
-  const files = Array.from(event.target.files || []);
+async function readImageFile(file) {
+  /* ANIMATED GIF → one entry per frame. */
+  if (file.type === "image/gif" || /\.gif$/i.test(file.name)) {
+    const result = decodeGifFile(await file.arrayBuffer());
 
-  if (!files.length) return;
+    /* Pre-render the strip thumbnail once. */
+    for (const frame of result.frames) frame.thumb = frame.toDataURL("image/png");
 
-  let loadedCount = 0;
-  let gifFps = null;
-
-  function onFileLoaded() {
-    loadedCount++;
-
-    if (loadedCount !== files.length) return;
-
-    /* Apply the GIF's native speed, if any. */
-
-    if (gifFps !== null) {
-      fpsInput.value = gifFps;
-      fpsValue.textContent = gifFps;
-    }
-
-    currentFrame = Math.min(currentFrame, frames.length - 1);
-    updateAnimationUI();
-    render();
+    return result;
   }
 
-  files.forEach(file => {
-    /* ANIMATED GIF → one entry per frame. */
+  const image = new Image();
+  image.src = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  await image.decode();
 
-    if (file.type === "image/gif" || /\.gif$/i.test(file.name)) {
-      const reader = new FileReader();
+  return { frames: [image], fps: null };
+}
 
-      reader.onload = ev => {
-        try {
-          const result = decodeGifFile(ev.target.result);
+async function openFiles(files) {
+  if (!files.length) return;
 
-          for (const frame of result.frames) {
-            /* Pre-render the strip thumbnail once. */
-            frame.thumb = frame.toDataURL("image/png");
-            frames.push(frame);
-          }
+  setStatus(files.length > 1 ? "Opening the images…" : "Opening the image…");
 
-          if (result.fps !== null) gifFps = result.fps;
-        } catch (error) {
-          console.error("Could not decode GIF:", error);
-        }
+  const results = await Promise.allSettled(files.map(readImageFile));
+  const failed = [];
+  let gifFps = null;
 
-        onFileLoaded();
-      };
-
-      reader.readAsArrayBuffer(file);
+  results.forEach((result, index) => {
+    if (result.status === "rejected") {
+      failed.push(files[index].name || "one file");
+      return;
     }
 
-    /* REGULAR IMAGE → single frame. */
+    for (const frame of result.value.frames) frames.push(frame);
 
-    else {
-      const reader = new FileReader();
-
-      reader.onload = ev => {
-        const img = new Image();
-
-        img.onload = () => {
-          frames.push(img);
-          onFileLoaded();
-        };
-
-        img.src = ev.target.result;
-      };
-
-      reader.readAsDataURL(file);
-    }
+    if (result.value.fps !== null) gifFps = result.value.fps;
   });
 
+  /* Apply the GIF's native speed, if any. */
+  if (gifFps !== null) {
+    fpsInput.value = gifFps;
+    fpsValue.textContent = gifFps;
+  }
+
+  loadError = failed.length ? `Not readable as an image: ${failed.join(", ")}.` : "";
+  currentFrame = Math.max(0, Math.min(currentFrame, frames.length - 1));
+  updateAnimationUI();
+
+  if (frames.length) render();
+  else setStatus(loadError, "error");
+}
+
+fileInput.addEventListener("change", () => {
+  const files = [...fileInput.files];
+
   // Reset so the same file can be picked again.
-  event.target.value = "";
+  fileInput.value = "";
+  openFiles(files);
 });
+
+document.addEventListener("dragover", event => {
+  event.preventDefault();
+  document.body.classList.add("dragging");
+});
+document.addEventListener("dragleave", event => {
+  if (!event.relatedTarget) document.body.classList.remove("dragging");
+});
+document.addEventListener("drop", event => {
+  event.preventDefault();
+  document.body.classList.remove("dragging");
+  openFiles([...event.dataTransfer.files]);
+});
+document.addEventListener("paste", event => openFiles([...event.clipboardData.files]));
 
 /* =========================================
    GENERATE ASCII CHARACTER
@@ -633,7 +657,9 @@ function syncTimer() {
 
 function setPlaying(value) {
   playing = value;
-  playPauseBtn.textContent = playing ? "Pause" : "Play";
+  playPauseBtn.title = playing ? "Pause" : "Play";
+  playPauseBtn.setAttribute("aria-label", playPauseBtn.title);
+  playPauseBtn.querySelector(".bi").className = `bi bi-${playing ? "pause" : "play"}-fill`;
   syncTimer();
 }
 
@@ -914,7 +940,7 @@ function showFrame(index) {
   currentFrame = ((index % n) + n) % n;
 
   if (frameOutputs[currentFrame] !== undefined) {
-    ascii.innerHTML = frameOutputs[currentFrame];
+    ascii.innerHTML = aligned(frameOutputs[currentFrame]);
   }
 
   renderPartialPreview();
@@ -923,31 +949,119 @@ function showFrame(index) {
   markActiveFrame();
 }
 
-function renderPartialPreview() {
-  if (!partialModeInput.checked || !frames.length || !frameOutputs[currentFrame]) { splitPreview.classList.add("hidden"); ascii.classList.remove("hidden"); return; }
-  const asciiCanvas = getPngCanvas();
-  if (!asciiCanvas) return;
-  const out = splitPreview; out.width = asciiCanvas.width; out.height = asciiCanvas.height;
-  const c = out.getContext("2d"); c.clearRect(0,0,out.width,out.height);
-  c.drawImage(frames[currentFrame], 0, 0, out.width, out.height);
-  const layer = document.createElement("canvas"); layer.width=out.width; layer.height=out.height; const l=layer.getContext("2d"); l.drawImage(asciiCanvas,0,0);
-  const p=Number(partialPositionInput.value)/100, f=Number(partialFeatherInput.value)/100, d=partialDirectionInput.value;
-  let g;
-  if(d==="horizontal") g=l.createLinearGradient(0,out.height*(p-f),0,out.height*(p+f));
-  else if(d==="diagonal") g=l.createLinearGradient(out.width*(p-f)-out.height/2,out.height,out.width*(p+f)+out.height/2,0);
-  else g=l.createLinearGradient(out.width*(p-f),0,out.width*(p+f),0);
-  g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(.5,"rgba(0,0,0,1)");g.addColorStop(1,"rgba(0,0,0,1)"); l.globalCompositeOperation="destination-in";l.fillStyle=g;l.fillRect(0,0,out.width,out.height);c.drawImage(layer,0,0);
-  if(partialGlowInput.checked){c.save();c.strokeStyle="rgba(36,223,255,.95)";c.shadowColor="#20d9ff";c.shadowBlur=18;c.lineWidth=Math.max(2,out.width/360);c.beginPath();if(d==="horizontal"){const y=out.height*p;c.moveTo(0,y);c.lineTo(out.width,y)}else if(d==="diagonal"){const x=out.width*p;c.moveTo(x-out.height/2,out.height);c.lineTo(x+out.height/2,0)}else{const x=out.width*p;c.moveTo(x,0);c.lineTo(x,out.height)}c.stroke();c.restore();}
-  ascii.classList.add("hidden"); out.classList.remove("hidden");
+/* The frame as it is exported: ASCII only, or half picture and half ASCII. */
+function getFrameCanvas(index) {
+  const asciiCanvas = renderFrameToCanvas(index);
+  if (!asciiCanvas || !partialModeInput.checked) return asciiCanvas;
+
+  const { width, height } = asciiCanvas;
+  const direction = partialDirectionInput.value;
+  const p = Number(partialPositionInput.value) / 100;
+  const f = Math.max(0.0005, Number(partialFeatherInput.value) / 100);
+  const layer = asciiCanvas.getContext("2d");
+  const gradient = direction === "horizontal"
+    ? layer.createLinearGradient(0, height * (p - f), 0, height * (p + f))
+    : direction === "diagonal"
+      ? layer.createLinearGradient(...diagonalAxis(width, height, p, f))
+      : layer.createLinearGradient(width * (p - f), 0, width * (p + f), 0);
+  gradient.addColorStop(0, "rgba(0,0,0,0)");
+  gradient.addColorStop(0.5, "rgba(0,0,0,1)");
+  layer.globalCompositeOperation = "destination-in";
+  layer.fillStyle = gradient;
+  layer.fillRect(0, 0, width, height);
+
+  const out = document.createElement("canvas");
+  out.width = width;
+  out.height = height;
+  const c = out.getContext("2d");
+  c.fillStyle = "#000";
+  c.fillRect(0, 0, width, height);
+  const box = drawFrameBehind(c, index, width, height);
+  c.drawImage(asciiCanvas, 0, 0);
+
+  if (partialGlowInput.checked) {
+    const x = width * p, y = height * p;
+    const line = { horizontal: [0, y, width, y], diagonal: [x - height / 2, height, x + height / 2, 0] }[direction] || [x, 0, x, height];
+    c.save();
+    c.beginPath();
+    c.rect(EXPORT_PAD, box.y, width - EXPORT_PAD * 2, box.height);
+    c.clip();
+    c.strokeStyle = "rgba(36,223,255,.95)";
+    c.shadowColor = "#20d9ff";
+    c.shadowBlur = 18;
+    c.lineWidth = Math.max(2, width / 360);
+    c.beginPath();
+    c.moveTo(line[0], line[1]);
+    c.lineTo(line[2], line[3]);
+    c.stroke();
+    c.restore();
+  }
+
+  return out;
 }
 
+/* At a right angle to the diagonal line, so the fade follows it. */
+function diagonalAxis(width, height, p, f) {
+  const x = width * p, y = height / 2, d = width * f / Math.SQRT2;
+  return [x - d, y - d, x + d, y + d];
+}
+
+/* The photo sits exactly under its characters, inside the ASCII margin. */
+function drawFrameBehind(c, index, width, height) {
+  const image = frames[index];
+  const cols = Number(lastGridSize.split(" ")[0]);
+  const rows = Number(lastGridSize.split(" ")[2]);
+  const pad = EXPORT_PAD;
+  const own = Math.max(1, Math.round(image.height / image.width * cols * 0.5));
+  const cell = (height - pad * 2) / rows;
+  const box = { y: pad + Math.floor((rows - own) / 2) * cell, height: own * cell };
+  c.drawImage(image, pad, box.y, width - pad * 2, box.height);
+  return box;
+}
+
+function renderPartialPreview() {
+  const partial = partialModeInput.checked && frameOutputs[currentFrame] !== undefined;
+  splitPreview.hidden = !partial;
+  ascii.hidden = partial;
+  if (!partial) return;
+
+  const frame = getFrameCanvas(currentFrame);
+  splitPreview.width = frame.width;
+  splitPreview.height = frame.height;
+  splitPreview.getContext("2d").drawImage(frame, 0, 0);
+}
+
+/* Sizes the text so the whole picture fits the stage. */
+function fitPreview() {
+  if (!lastGridSize || preview.hidden) return;
+
+  const [cols, , rows] = lastGridSize.split(" ").map(Number);
+  const size = preview.dataset.zoom === "full"
+    ? 10
+    : Math.min((preview.clientWidth - 26) / (cols * 0.602), (preview.clientHeight - 26) / rows);
+  ascii.style.fontSize = ascii.style.lineHeight = Math.max(1, Math.floor(size * 20) / 20) + "px";
+}
+
+new ResizeObserver(fitPreview).observe(preview);
+
+document.querySelectorAll("button[data-zoom]").forEach(button => {
+  button.addEventListener("click", () => {
+    preview.dataset.zoom = button.dataset.zoom;
+    document.querySelectorAll("button[data-zoom]").forEach(other => {
+      other.classList.toggle("active", other === button);
+      other.setAttribute("aria-pressed", String(other === button));
+    });
+    fitPreview();
+  });
+});
+
 function updateStats() {
-  if (!frames.length || !lastGridSize) return;
+  if (!frames.length || !lastGridSize || Date.now() < messageUntil) return;
 
   let status = lastGridSize + " characters";
 
   if (frames.length > 1) {
-    status += ` \u2022 ${frames.length} frames`;
+    status += ` · ${frames.length} frames`;
   }
 
   const removeMode = removeInput.value;
@@ -956,16 +1070,12 @@ function updateStats() {
     const detectedChar = frameDetected[currentFrame];
     const readable = detectedChar === " " ? "space" : detectedChar;
 
-    status += ` \u2022 detected background: "${readable}"`;
-  } else if (removeMode !== "none") {
-    status += ` \u2022 removing ${removeMode}`;
+    status += ` · background is “${readable}”`;
   }
 
-  if (emptyCharInput.value === "braille") {
-    status += " \u2022 empty: U+2800";
-  }
-
-  stats.textContent = status;
+  if (loadError) setStatus(loadError, "error");
+  else setStatus(status);
+  loadError = "";
 }
 
 /* =========================================
@@ -979,8 +1089,6 @@ function updateStats() {
 function render() {
   if (!frames.length) return;
 
-  empty.style.display = "none";
-
   if (rebuildPending) return;
 
   rebuildPending = true;
@@ -988,7 +1096,10 @@ function render() {
   requestAnimationFrame(() => {
     rebuildPending = false;
 
+    if (!frames.length) return;
+
     computeAllFrames();
+    fitPreview();
     showFrame(currentFrame);
     syncTimer();
   });
@@ -1070,7 +1181,7 @@ pre {
 
 <body>
 
-<pre>${frameOutputs[0]}</pre>
+<pre>${aligned(frameOutputs[0])}</pre>
 
 </body>
 
@@ -1089,7 +1200,7 @@ function getAnimatedHtml() {
     exported page self-contained.
   */
 
-  const data = JSON.stringify(frameOutputs);
+  const data = JSON.stringify(frameOutputs.map(aligned));
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1154,65 +1265,33 @@ setInterval(tick, ${interval});
 }
 
 /* =========================================
-   COPY ASCII
+   COPY
 ========================================= */
 
-document
-  .getElementById("copy")
-  .addEventListener(
-    "click",
-    async () => {
-      const text = getPlainAscii();
+async function copyText(text, label) {
+  let copied = true;
 
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch (error) {
-        /*
-          Fallback for browsers where
-          clipboard API isn't available.
-        */
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    /* Fallback for browsers where the clipboard API isn't available. */
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.className = "visually-hidden";
+    document.body.appendChild(textarea);
+    textarea.select();
+    copied = document.execCommand("copy");
+    textarea.remove();
+  }
 
-        const textarea = document.createElement("textarea");
+  setStatus(copied ? label : "Copying failed. Download the HTML instead.", copied ? "success" : "error");
+}
 
-        textarea.value = text;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
+document.getElementById("copy").addEventListener("click", () =>
+  copyText(getPlainAscii(), "Copied. In Discord, put it between two lines of ```."));
 
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand("copy");
-        textarea.remove();
-      }
-    }
-  );
-
-/* =========================================
-   COPY HTML
-========================================= */
-
-document
-  .getElementById("copyHtml")
-  .addEventListener(
-    "click",
-    async () => {
-      const html = getHtml();
-
-      try {
-        await navigator.clipboard.writeText(html);
-      } catch (error) {
-        const textarea = document.createElement("textarea");
-
-        textarea.value = html;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand("copy");
-        textarea.remove();
-      }
-    }
-  );
+document.getElementById("copyHtml").addEventListener("click", () =>
+  copyText(getHtml(), "HTML copied."));
 
 /* =========================================
    DOWNLOAD HTML
@@ -1238,9 +1317,8 @@ document
       a.click();
       a.remove();
 
-      setTimeout(() => {
-        URL.revokeObjectURL(url);
-      }, 100);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus("Downloaded ascii-art.html.", "success");
     }
   );
 
@@ -1253,10 +1331,12 @@ document
    PNG matches the preview exactly.
 ========================================= */
 
-function renderFrameToCanvas(frameIndex) {
-  const html = frameOutputs[frameIndex];
+const EXPORT_PAD = 24;
 
-  if (html === undefined) return null;
+function renderFrameToCanvas(frameIndex) {
+  if (frameOutputs[frameIndex] === undefined) return null;
+
+  const html = aligned(frameOutputs[frameIndex]);
 
   /*
     Parse our own well-formed output into a
@@ -1304,7 +1384,7 @@ function renderFrameToCanvas(frameIndex) {
 
   const fontSize = 16;
   const lineHeight = fontSize; // matches the preview's tight line-height
-  const pad = Math.round(fontSize * 1.5);
+  const pad = EXPORT_PAD;
 
   const out = document.createElement("canvas");
   let octx = out.getContext("2d");
@@ -1363,18 +1443,12 @@ function renderFrameToCanvas(frameIndex) {
   return out;
 }
 
-function getPngCanvas() {
-  return renderFrameToCanvas(currentFrame);
-}
-
 document
   .getElementById("downloadPng")
   .addEventListener(
     "click",
     () => {
-      const pngCanvas = partialModeInput.checked && !splitPreview.classList.contains("hidden")
-        ? splitPreview
-        : getPngCanvas();
+      const pngCanvas = getFrameCanvas(currentFrame);
 
       if (!pngCanvas) return;
 
@@ -1383,6 +1457,8 @@ document
         : "ascii-art.png";
 
       pngCanvas.toBlob(blob => {
+        if (!blob) return setStatus("The PNG is too big to save. Use a smaller width.", "error");
+
         const url = URL.createObjectURL(blob);
 
         const a = document.createElement("a");
@@ -1394,9 +1470,8 @@ document
         a.click();
         a.remove();
 
-        setTimeout(() => {
-          URL.revokeObjectURL(url);
-        }, 100);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setStatus(`Downloaded ${name}.`, "success");
       }, "image/png");
     }
   );
@@ -1421,7 +1496,6 @@ document
       if (!frames.length || !frameOutputs.length) return;
 
       const button = document.getElementById("downloadGif");
-      const originalLabel = button.textContent;
 
       /*
         Encoding is synchronous and can take a few seconds for long
@@ -1429,7 +1503,7 @@ document
       */
 
       button.disabled = true;
-      button.textContent = "Encoding GIF...";
+      setStatus("Making the GIF…");
 
       setTimeout(() => {
         try {
@@ -1441,7 +1515,7 @@ document
           let height = 0;
 
           for (let i = 0; i < frames.length; i++) {
-            const frameCanvas = renderFrameToCanvas(i);
+            const frameCanvas = getFrameCanvas(i);
 
             if (!frameCanvas) continue;
 
@@ -1483,14 +1557,13 @@ document
           a.click();
           a.remove();
 
-          setTimeout(() => {
-            URL.revokeObjectURL(url);
-          }, 100);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setStatus("Downloaded ascii-art.gif.", "success");
         } catch (error) {
           console.error("Could not encode GIF:", error);
+          setStatus("The GIF could not be made. Use a smaller width or fewer frames.", "error");
         } finally {
-          button.disabled = false;
-          button.textContent = originalLabel;
+          button.disabled = !frames.length;
         }
       }, 32);
     }
@@ -1503,10 +1576,21 @@ document
 updateRemoveUI();
 updateAnimationUI();
 
+/* =========================================
+   DASHBOARD
+========================================= */
 
+window.__urageToolDescribeCurrentAssets = () => {
+  if (!frameOutputs.length) return [];
 
+  const image = getFrameCanvas(currentFrame);
+  const dataUrl = image.toDataURL("image/png");
+  const text = getPlainAscii();
+  const metadata = { sourceTool: "image-to-ascii" };
 
-
-
-
-
+  return [
+    { kind: "image", title: "ASCII picture", fileName: "ascii-art.png", mimeType: "image/png", dataUrl, width: image.width, height: image.height, previewKind: "image", previewUrl: dataUrl, metadata },
+    { kind: "text", title: "ASCII text", fileName: "ascii-art.txt", mimeType: "text/plain", textContent: text, previewKind: "text", previewText: text, metadata }
+  ];
+};
+window.__urageToolDescribeCurrentAsset = () => window.__urageToolDescribeCurrentAssets()[0] || null;

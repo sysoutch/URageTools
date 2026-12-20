@@ -1,12 +1,13 @@
-<!doctype html>
-<html lang="en" data-dashboard-theme="fire">
+<!DOCTYPE html>
+<html lang="en" data-tool-ui>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <link rel="stylesheet" href="style.css">
-  <script src="vendor/fabric.min.js"></script>
-  <script src="vendor/qrcode.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="../../shared/dashboard-theme.js"></script>
+<link rel="stylesheet" href="../../shared/css/tool-ui.css">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/fabric.min.js"></script>
+<script src="vendor/qrcode.min.js"></script>
 <title>Business Card Generator | URage Tools</title>
 <link rel="canonical" href="https://urage.net/tools/dev/business-card-generator/">
 <meta name="description" content="A self-contained dashboard tool for designing front and back business-card faces with Fabric.js. It supports text, uploaded logos, QR codes, solid or gradient backgrounds, and high-resolution PNG export.">
@@ -23,55 +24,110 @@
 <meta name="twitter:image" content="https://urage.net/tools/dev/business-card-generator/thumbnail.png">
 </head>
 <body data-dashboard-theme="fire">
-  <main class="business-card-app">
-    <header class="toolbar" aria-label="Business card actions">
-      <div class="toolbar-group" role="group" aria-label="Card side">
-        <button id="show-front-button" type="button">Front Side</button>
-        <button id="show-back-button" type="button">Back Side</button>
+  <div class="tool-app">
+    <header class="tool-head">
+      <div class="tool-title">
+        <h1>Business Card Generator</h1>
+        <p>Design the front and back of a card, then download print-ready images.</p>
       </div>
-      <div class="toolbar-group" role="group" aria-label="Card content">
-        <button id="add-text-button" type="button">Add Text</button>
-        <button id="add-logo-button" type="button">Add Logo</button>
-        <input id="upload" type="file" accept="image/*" hidden>
-        <button id="add-qr-button" type="button">Add QR</button>
-        <button id="delete-object-button" type="button">Delete</button>
-        <button id="clear-card-button" type="button">Clear</button>
-      </div>
-      <button id="export-png-button" class="primary-action" type="button">Export PNG</button>
     </header>
+    <div class="tool-editor">
+      <aside class="tool-side" data-dashboard-tool-sidebar>
+        <div class="tool-side-scroll">
+          <section class="tool-section" aria-labelledby="addTitle">
+            <h2 id="addTitle">Add to the card</h2>
+            <div class="tool-row fill">
+              <button id="add-text-button" type="button"><i class="bi bi-fonts" aria-hidden="true"></i>Text</button>
+              <button id="add-logo-button" type="button"><i class="bi bi-image" aria-hidden="true"></i>Logo</button>
+              <input id="upload" type="file" accept="image/*" hidden>
+            </div>
+            <div class="card-qr">
+              <label class="tool-field" for="qrText"><span>QR code opens</span><input type="text" id="qrText" value="https://example.com" spellcheck="false"></label>
+              <button id="add-qr-button" type="button"><i class="bi bi-qr-code" aria-hidden="true"></i><span>Add QR</span></button>
+            </div>
+          </section>
 
-    <div class="workspace">
-      <section class="card-area" aria-label="Business card canvas">
-        <canvas id="card"></canvas>
-      </section>
+          <section class="tool-section" aria-labelledby="selectedTitle">
+            <div class="tool-panel-head">
+              <h2 id="selectedTitle">Selected item</h2>
+              <button id="delete-object-button" class="small danger" type="button" disabled><i class="bi bi-trash" aria-hidden="true"></i>Delete</button>
+            </div>
+            <p id="selectHint" class="tool-hint">Click something on the card to change it. Double-click text to rewrite it.</p>
+            <div id="textControls" class="tool-fields" hidden>
+              <div class="tool-grid">
+                <label class="tool-field" for="fontFamily"><span>Font</span>
+                  <select id="fontFamily">
+                    <option>Arial</option><option>Inter</option><option>Sora</option><option>Georgia</option><option>Times New Roman</option><option>Verdana</option><option>Trebuchet MS</option><option>Courier New</option>
+                  </select>
+                </label>
+                <label class="tool-field" for="fontSize"><span>Size</span><input type="number" id="fontSize" min="8" max="300" value="60"></label>
+              </div>
+              <label class="tool-field" for="textColor"><span>Text color</span><input type="color" id="textColor" value="#000000"></label>
+              <div class="tool-segments" role="group" aria-label="Text style">
+                <button type="button" data-style="bold" aria-label="Bold" title="Bold" aria-pressed="false"><i class="bi bi-type-bold" aria-hidden="true"></i></button>
+                <button type="button" data-style="italic" aria-label="Italic" title="Italic" aria-pressed="false"><i class="bi bi-type-italic" aria-hidden="true"></i></button>
+                <button type="button" data-align="left" aria-label="Align left" title="Align left" aria-pressed="false"><i class="bi bi-text-left" aria-hidden="true"></i></button>
+                <button type="button" data-align="center" aria-label="Align center" title="Align center" aria-pressed="false"><i class="bi bi-text-center" aria-hidden="true"></i></button>
+                <button type="button" data-align="right" aria-label="Align right" title="Align right" aria-pressed="false"><i class="bi bi-text-right" aria-hidden="true"></i></button>
+              </div>
+            </div>
+            <div id="orderControls" class="tool-row fill" hidden>
+              <button id="centerObject" class="small" type="button">Center</button>
+              <button id="frontObject" class="small" type="button">To front</button>
+              <button id="backObject" class="small" type="button">To back</button>
+            </div>
+          </section>
 
-      <aside class="panel" data-dashboard-tool-sidebar>
-        <h2 id="sideTitle">Front Side</h2>
-        <div class="field">
-          <label for="bgType">Background</label>
-          <select id="bgType">
-            <option value="solid">Solid Color</option>
-            <option value="linear">Linear Gradient</option>
-            <option value="radial">Radial Gradient</option>
-          </select>
+          <section class="tool-section" aria-labelledby="bgTitle">
+            <h2 id="bgTitle">Background</h2>
+            <label class="tool-field" for="bgType"><span>Fill</span>
+              <select id="bgType">
+                <option value="solid">Solid color</option>
+                <option value="linear">Linear gradient</option>
+                <option value="radial">Radial gradient</option>
+              </select>
+            </label>
+            <div class="tool-grid">
+              <label class="tool-field" for="bgColor1"><span>Color</span><input type="color" id="bgColor1" value="#ffffff"></label>
+              <label class="tool-field" for="bgColor2" id="bgColor2Field" hidden><span>Second color</span><input type="color" id="bgColor2" value="#0066ff"></label>
+            </div>
+            <button id="apply-background-button" type="button">Use on both sides</button>
+          </section>
         </div>
-        <div class="color-grid">
-          <label class="field" for="bgColor1">
-            <span>Color 1</span>
-            <input type="color" id="bgColor1" value="#ffffff">
-          </label>
-          <label class="field" for="bgColor2">
-            <span>Color 2</span>
-            <input type="color" id="bgColor2" value="#0066ff">
-          </label>
+        <div class="tool-side-foot">
+          <button id="export-both-button" type="button" aria-label="Download both sides" title="Download both sides"><i class="bi bi-download" aria-hidden="true"></i>Both</button>
+          <button id="export-png-button" class="primary" type="button"><i class="bi bi-download" aria-hidden="true"></i>Download PNG</button>
         </div>
-        <button id="apply-background-button" type="button">Apply Background</button>
-        <p class="card-size">Standard card canvas: 85 mm × 55 mm</p>
       </aside>
-    </div>
-  </main>
 
-  <script src="../../shared/dashboard-theme.js"></script>
+      <main class="tool-stage" aria-label="Card">
+        <div class="tool-stage-bar">
+          <div class="tool-segments" role="group" aria-labelledby="sideTitle">
+            <button id="show-front-button" type="button" aria-pressed="true">Front</button>
+            <button id="show-back-button" type="button" aria-pressed="false">Back</button>
+          </div>
+          <h2 id="sideTitle" class="visually-hidden">Front side</h2>
+          <p id="status" class="tool-status" role="status" aria-live="polite">85 × 55 mm, saved as 2000 × 1294 pixels</p>
+          <button id="clear-card-button" class="small ghost" type="button" aria-label="Clear this side" title="Clear this side"><i class="bi bi-eraser" aria-hidden="true"></i><span class="wide-only">Clear side</span></button>
+        </div>
+        <div class="tool-canvas" id="cardArea">
+          <div class="card-holder">
+            <canvas id="card"></canvas>
+            <div id="cardEmpty" class="tool-empty"><strong>This side is empty</strong><span>Add text, a logo or a QR code.</span></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="clearDialog" class="tool-dialog">
+    <form method="dialog" class="tool-fields">
+      <h2>Clear this side?</h2>
+      <p class="tool-hint">Everything on it is removed. This cannot be undone. The other side stays as it is.</p>
+      <div class="tool-row card-dialog-actions"><button value="cancel">Cancel</button><button class="danger" value="clear">Clear side</button></div>
+    </form>
+  </dialog>
+
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
   <script src="../../shared/dashboard-tool-bridge.js"></script>
   <script src="app.js"></script>

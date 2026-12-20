@@ -4,7 +4,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const generateBtn = document.getElementById('generateBtn');
     const randomizeBtn = document.getElementById('randomizeBtn');
     const copyBtn = document.getElementById('copyBtn');
-    const buttonPreview = document.getElementById('buttonPreview');
     const generatedCode = document.getElementById('generatedCode');
     const colorType = document.getElementById('colorType');
     const colorAmount = document.getElementById('colorAmount');
@@ -17,25 +16,29 @@ document.addEventListener('DOMContentLoaded', function() {
     const borderWidth = document.getElementById('borderWidth');
 
     // INITIALIZE
+    handleUIToggle();
     updateColorInputs();
-    generateButton();
 
     // EVENT LISTENERS
     generateBtn.addEventListener('click', generateButton);
     document.getElementById('buttonText').addEventListener('input', generateButton);
     randomizeBtn.addEventListener('click', randomizeSettings);
-    copyBtn.addEventListener('click', copyToClipboard);
+    copyBtn.addEventListener('click', () => copyToClipboard(copyBtn, generatedCode));
+    const copyHtmlBtn = document.getElementById('copyHtmlBtn');
+    copyHtmlBtn.addEventListener('click', () => copyToClipboard(copyHtmlBtn, document.getElementById('generatedHtml')));
 
     // Watch for changes in simple selects and checkboxes
-    [colorType, glassMode, textShadow, gradientDir, 
-     document.getElementById('buttonSize'), 
-     document.getElementById('buttonAnimation'), 
+    [colorType, glassMode, textShadow, gradientDir,
+     document.getElementById('buttonSize'),
+     document.getElementById('buttonAnimation'),
      document.getElementById('buttonShape'),
      document.getElementById('borderStyle'),
      document.getElementById('shadow')].forEach(el => {
         el.addEventListener('change', () => {
+            // A border nobody can see looks like a broken setting.
+            if (el.id === 'borderStyle' && el.value !== 'none' && borderWidth.value === '0') setBorderWidth(2);
             handleUIToggle();
-            generateButton();
+            updateColorInputs();
         });
     });
 
@@ -47,7 +50,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Slider for border width
     borderWidth.addEventListener('input', function() {
-        document.getElementById('borderWidthValue').textContent = this.value + 'px';
+        setBorderWidth(this.value);
         generateButton();
     });
 
@@ -55,25 +58,36 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('buttonColor').addEventListener('input', generateButton);
     document.getElementById('borderColor').addEventListener('input', generateButton);
 
-    // Toggle logic for showing/hiding UI panels
-    function handleUIToggle() {
-        const isGradient = colorType.value === 'gradient';
-        document.getElementById('gradientColorGroup').style.display = isGradient ? 'block' : 'none';
-        document.getElementById('gradientDirGroup').style.display = isGradient ? 'block' : 'none';
-        customColorGroup.style.display = isGradient ? 'block' : 'none';
-        colorPickerGroup.style.display = isGradient ? 'none' : 'block';
+    function setBorderWidth(value) {
+        borderWidth.value = value;
+        document.getElementById('borderWidthValue').textContent = borderWidth.value + 'px';
     }
 
-    // Create multiple color inputs for gradients
+    // Show only the settings that change something right now
+    function handleUIToggle() {
+        const isGradient = colorType.value === 'gradient';
+        const isGlass = glassMode.checked;
+        const hasBorder = document.getElementById('borderStyle').value !== 'none';
+        document.getElementById('fillGroup').hidden = isGlass;
+        document.getElementById('gradientColorGroup').hidden = isGlass || !isGradient;
+        document.getElementById('gradientDirGroup').hidden = !isGradient;
+        customColorGroup.hidden = isGlass || !isGradient;
+        colorPickerGroup.hidden = isGradient;
+        document.getElementById('borderColorGroup').hidden = !hasBorder;
+        document.getElementById('borderWidthGroup').hidden = !hasBorder;
+    }
+
+    // One color input per gradient color; colors already picked stay
     function updateColorInputs() {
-        colorPickerContainer.innerHTML = '';
         if (colorType.value === 'gradient') {
             const count = parseInt(colorAmount.value);
-            for (let i = 0; i < count; i++) {
+            while (colorPickerContainer.children.length > count) colorPickerContainer.lastElementChild.remove();
+            while (colorPickerContainer.children.length < count) {
                 const input = document.createElement('input');
                 input.type = 'color';
                 input.className = 'gradient-picker';
-                input.value = getRandomColor();
+                input.setAttribute('aria-label', 'Color ' + (colorPickerContainer.children.length + 1));
+                input.value = colorPickerContainer.children.length ? getRandomColor() : document.getElementById('buttonColor').value;
                 input.addEventListener('input', generateButton);
                 colorPickerContainer.appendChild(input);
             }
@@ -100,8 +114,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (type === 'gradient') {
             const pickers = document.querySelectorAll('.gradient-picker');
             const colors = Array.from(pickers).map(p => p.value);
-            backgroundCSS = dir === 'circle' 
-                ? `radial-gradient(circle, ${colors.join(', ')})` 
+            backgroundCSS = dir === 'circle'
+                ? `radial-gradient(circle, ${colors.join(', ')})`
                 : `linear-gradient(${dir}, ${colors.join(', ')})`;
         }
 
@@ -109,26 +123,33 @@ document.addEventListener('DOMContentLoaded', function() {
         let glassStyles = '';
         if (glassMode.checked) {
             backgroundCSS = 'rgba(255, 255, 255, 0.2)';
-            glassStyles = `backdrop-filter: blur(10px); 
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.3);`;
+            glassStyles = `
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);`;
         }
 
         // Map UI to CSS Variables
         const paddings = { small: '8px 16px', medium: '12px 24px', large: '16px 32px' };
         const fontSizes = { small: '0.875rem', medium: '1rem', large: '1.25rem' };
         const radii = { rounded: '8px', square: '0px', pill: '50px' };
-        const shadows = { 
-            none: 'none', 
-            small: '0 2px 5px rgba(0,0,0,0.2)', 
-            medium: '0 4px 15px rgba(0,0,0,0.2)', 
-            large: '0 8px 25px rgba(0,0,0,0.3)' 
+        const shadows = {
+            none: 'none',
+            small: '0 2px 5px rgba(0,0,0,0.2)',
+            medium: '0 4px 15px rgba(0,0,0,0.2)',
+            large: '0 8px 25px rgba(0,0,0,0.3)'
         };
 
+        const glowColor = glassMode.checked ? '#ffffff' : type === 'gradient' ? document.querySelector('.gradient-picker').value : buttonColor;
+        const animations = {
+            pulse: { time: '1.5s', frames: '    0%, 100% { transform: scale(1); }\n    50% { transform: scale(1.05); }' },
+            bounce: { time: '1s', frames: '    0%, 20%, 50%, 80%, 100% { transform: translateY(0); }\n    40% { transform: translateY(-10px); }\n    60% { transform: translateY(-5px); }' },
+            shake: { time: '0.5s', frames: '    0%, 100% { transform: translateX(0); }\n    10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }\n    20%, 40%, 60%, 80% { transform: translateX(5px); }' },
+            glow: { time: '2s', frames: `    0%, 100% { box-shadow: 0 0 5px ${glowColor}80; }\n    50% { box-shadow: 0 0 24px ${glowColor}; }` }
+        };
+        const animation = animations[buttonAnimation];
         const animationClass = buttonAnimation !== 'none' ? `btn-anim-${buttonAnimation}` : '';
 
-        const buttonStyles = `
-.generated-button {
+        const buttonStyles = `.generated-button {
     display: inline-block;
     padding: ${paddings[buttonSize]};
     font-size: ${fontSizes[buttonSize]};
@@ -140,11 +161,10 @@ document.addEventListener('DOMContentLoaded', function() {
     background: ${backgroundCSS};
     color: white;
     border-radius: ${radii[buttonShape]};
-    border: ${borderStyle === 'none' ? 'none' : `${bWidth}px ${borderStyle} ${borderColor}`};
+    border: ${borderStyle === 'none' ? (glassMode.checked ? '1px solid rgba(255, 255, 255, 0.3)' : 'none') : `${bWidth}px ${borderStyle} ${borderColor}`};
     box-shadow: ${shadows[shadow]};
     text-shadow: ${textShadow.checked ? '1px 1px 3px rgba(0,0,0,0.3)' : 'none'};
-    transition: all 0.3s ease;
-    ${glassStyles}
+    transition: all 0.3s ease;${glassStyles}
 }
 
 .generated-button:hover {
@@ -157,14 +177,13 @@ document.addEventListener('DOMContentLoaded', function() {
     transform: translateY(0);
 }
 
-${buttonAnimation !== 'none' ? `
-@keyframes ${buttonAnimation} {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.05); }
+${buttonAnimation !== 'none' ? `@keyframes ${animationClass} {
+${animation.frames}
 }
+
 .${animationClass} {
-    animation: ${buttonAnimation} 1.5s infinite;
-}` : ''}`;
+    animation: ${animationClass} ${animation.time} infinite;
+}` : ''}`.trim();
 
         for (const id of ['buttonPreviewLight', 'buttonPreviewDark']) {
             const preview = document.getElementById(id);
@@ -187,6 +206,7 @@ ${buttonAnimation !== 'none' ? `
 
         // Update Display Code
         generatedCode.textContent = buttonStyles;
+        document.getElementById('generatedHtml').textContent = document.getElementById('buttonPreviewLight').innerHTML;
     }
 
     function randomizeSettings() {
@@ -196,33 +216,33 @@ ${buttonAnimation !== 'none' ? `
         // Randomly pick Color Type
         const isGradient = Math.random() > 0.4;
         colorType.value = isGradient ? 'gradient' : 'solid';
-        
+
         // Randomize sizes/shapes
         document.getElementById('buttonSize').value = ['small', 'medium', 'large'][Math.floor(Math.random() * 3)];
         document.getElementById('buttonShape').value = ['rounded', 'square', 'pill'][Math.floor(Math.random() * 3)];
-        document.getElementById('buttonAnimation').value = ['none', 'pulse', 'bounce', 'glow'][Math.floor(Math.random() * 4)];
-        
+        document.getElementById('buttonAnimation').value = ['none', 'pulse', 'bounce', 'shake', 'glow'][Math.floor(Math.random() * 5)];
+
         // Randomize Effects
         glassMode.checked = Math.random() > 0.8;
         textShadow.checked = Math.random() > 0.5;
 
         // Randomize Borders
         const hasBorder = Math.random() > 0.7;
-        borderWidth.value = hasBorder ? Math.floor(Math.random() * 5) + 1 : 0;
-        document.getElementById('borderWidthValue').textContent = borderWidth.value + 'px';
+        setBorderWidth(hasBorder ? Math.floor(Math.random() * 5) + 1 : 0);
         document.getElementById('borderStyle').value = hasBorder ? 'solid' : 'none';
         document.getElementById('borderColor').value = getRandomColor();
         document.getElementById('buttonColor').value = getRandomColor();
         document.getElementById('shadow').value = ['none', 'small', 'medium', 'large'][Math.floor(Math.random() * 4)];
 
         if (isGradient) {
-            colorAmount.value = Math.floor(Math.random() * 4) + 2; // 2-5 colors
+            colorAmount.value = Math.floor(Math.random() * 5) + 2;
             document.getElementById('colorAmountValue').textContent = colorAmount.value;
             gradientDir.value = ['45deg', '90deg', '180deg', 'circle'][Math.floor(Math.random() * 4)];
         }
 
         // Apply visual logic and refresh pickers
         handleUIToggle();
+        colorPickerContainer.replaceChildren();
         updateColorInputs(); // This calls generateButton() automatically
     }
 
@@ -230,18 +250,25 @@ ${buttonAnimation !== 'none' ? `
         return '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0');
     }
 
-    function copyToClipboard() {
-        navigator.clipboard.writeText(generatedCode.textContent).then(() => {
-            const originalText = copyBtn.textContent;
-            copyBtn.textContent = 'Copied!';
-            setTimeout(() => { copyBtn.textContent = originalText; }, 2000);
-        });
+    async function copyToClipboard(button, source) {
+        const label = button.querySelector('span');
+        const name = button === copyBtn ? 'CSS' : 'HTML';
+        try {
+            await navigator.clipboard.writeText(source.textContent);
+            label.textContent = 'Copied';
+        } catch {
+            // No clipboard access: select the code so Ctrl+C works.
+            getSelection().selectAllChildren(source);
+            label.textContent = 'Press Ctrl+C';
+        }
+        document.getElementById('status').textContent = label.textContent;
+        clearTimeout(button.resetTimer);
+        button.resetTimer = setTimeout(() => { label.textContent = 'Copy ' + name; }, 2000);
     }
 
     function describeCurrentAssets() {
         const css = generatedCode.textContent || '';
-        const previewLight = document.getElementById('buttonPreviewLight');
-        const html = previewLight && previewLight.innerHTML ? previewLight.innerHTML : buttonPreview && buttonPreview.innerHTML || '';
+        const html = document.getElementById('generatedHtml').textContent || '';
         return [
             {
                 kind: 'text',

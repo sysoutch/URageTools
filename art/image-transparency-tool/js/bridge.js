@@ -1,5 +1,5 @@
-import { applyDashboardTheme, exportImagePayload, setStatus } from "./processing.js?v=2";
-import { loadDashboardPayload } from "./imageLoader.js?v=2";
+import { exportImagePayload, setStatus } from "./processing.js?v=3";
+import { loadDashboardPayload } from "./imageLoader.js?v=3";
 
 function postDashboardMessage(type, requestId, payload) {
   window.parent.postMessage({
@@ -13,7 +13,6 @@ function postDashboardMessage(type, requestId, payload) {
 export function bindDashboardBridge(elements, state) {
   if (typeof window.registerDashboardToolBridge === "function") {
     window.registerDashboardToolBridge({
-      onTheme: theme => applyDashboardTheme(theme),
       onLoadAsset: payload => loadDashboardPayload(payload, elements, state).catch(error => {
         setStatus(elements, error?.message || "Failed to load dashboard image.", "error");
         throw error;
@@ -41,10 +40,6 @@ export function bindDashboardBridge(elements, state) {
   window.addEventListener("message", event => {
     const message = event?.data || null;
     if (!message || message.source !== "urage-dashboard") {
-      return;
-    }
-    if (message.type === "tool:theme") {
-      applyDashboardTheme(message.payload?.theme);
       return;
     }
     if (message.type === "tool:load-asset") {

@@ -1,4 +1,4 @@
-// The seven four-cell pieces, their colours, rotation and a bag randomiser
+// The seven four-cell pieces, their colors, rotation and a bag randomiser
 // that deals every piece once per round of seven.
 
 export const PIECE_TYPES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];

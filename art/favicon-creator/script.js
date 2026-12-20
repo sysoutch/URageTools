@@ -3,15 +3,21 @@ const status = document.getElementById('status');
 const downloadButton = document.getElementById('dlBtn');
 let bundle = null;
 let generation = 0;
-const previewUrls = new Map();
-let generatedIconBlobs = [];
+let generatedIcons = [];
+let previewUrls = [];
+const $ = id => document.getElementById(id);
+
+function setStatus(text, tone = '') {
+    status.textContent = text;
+    status.dataset.tone = tone;
+}
 
 if (window.registerDashboardThemeSync) window.registerDashboardThemeSync();
 
 async function loadImageSource(source) {
     if (!source) throw new Error('No image source was provided.');
     const revision = ++generation;
-    status.textContent = 'Generating icons?';
+    setStatus('Making the icons…');
     downloadButton.disabled = true;
     try {
         const image = new Image();
@@ -21,7 +27,7 @@ async function loadImageSource(source) {
         await processImages(image, revision);
     } catch (error) {
         if (revision !== generation) return;
-        status.textContent = 'Could not generate icons from this image.';
+        setStatus('This file could not be read as an image. Try a PNG, JPEG, WebP or SVG.', 'error');
         throw error;
     } finally {
         if (revision === generation) downloadButton.disabled = !bundle;
@@ -38,9 +44,9 @@ function blobToDataUrl(blob) {
 }
 
 async function describeCurrentAssets() {
-    if (!generatedIconBlobs.length) return [];
+    if (!generatedIcons.length) return [];
     const descriptors = [];
-    for (const item of generatedIconBlobs) {
+    for (const item of generatedIcons) {
         if (!item || !item.blob) continue;
         const dataUrl = await blobToDataUrl(item.blob);
         descriptors.push({
@@ -72,7 +78,7 @@ async function describeCurrentAssets() {
             metadata: {
                 inferenceSource: 'favicon-creator',
                 outputType: 'bundle',
-                iconCount: generatedIconBlobs.length
+                iconCount: generatedIcons.length
             }
         });
     }
@@ -90,24 +96,30 @@ fileInput.addEventListener('change', () => {
     fileInput.value = '';
     loadFile(file);
 });
-const dropTarget = fileInput.closest('label');
-dropTarget.addEventListener('dragover', event => event.preventDefault());
-dropTarget.addEventListener('drop', event => {
+document.addEventListener('dragover', event => {
     event.preventDefault();
+    document.body.classList.add('dragging');
+});
+document.addEventListener('dragleave', event => {
+    if (!event.relatedTarget) document.body.classList.remove('dragging');
+});
+document.addEventListener('drop', event => {
+    event.preventDefault();
+    document.body.classList.remove('dragging');
     loadFile(event.dataTransfer.files[0]);
 });
+document.addEventListener('paste', event => loadFile(event.clipboardData.files[0]));
 
 async function processImages(img, revision) {
-    const zip = new ZipWriter();
     const icons = [];
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     const sizes = [
-        { n: 'favicon-16x16.png', s: 16, id: 'p16' },
-        { n: 'favicon-32x32.png', s: 32, id: 'p32' },
-        { n: 'apple-touch-icon.png', s: 180, id: 'p180' },
-        { n: 'android-chrome-192x192.png', s: 192 },
-        { n: 'android-chrome-512x512.png', s: 512 }
+        { n: 'favicon-16x16.png', s: 16, preview: '.p16' },
+        { n: 'favicon-32x32.png', s: 32, preview: '#p32' },
+        { n: 'apple-touch-icon.png', s: 180, preview: '#p180' },
+        { n: 'android-chrome-192x192.png', s: 192, preview: '#p192' },
+        { n: 'android-chrome-512x512.png', s: 512, preview: '#p512' }
     ];
 
     for (const item of sizes) {
@@ -150,56 +162,77 @@ async function processImages(img, revision) {
         // Convert canvas to blob
         const blob = await new Promise(res => canvas.toBlob(res, 'image/png', 1.0));
         if (!blob) throw new Error('PNG encoding failed.');
-        icons.push({ name: item.n, blob, preview: item.id });
-        zip.add('icons/' + item.n, new Uint8Array(await blob.arrayBuffer()));
+        icons.push({ name: item.n, blob, preview: item.preview });
     }
 
-    // Create Manifest File
-    const manifest = {
-        "name": "URage Toolset App",
-        "short_name": "URage",
-        "icons": [
-            { "src": "icons/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" },
-            { "src": "icons/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png" }
-        ],
-        "theme_color": "#00ffcc",
-        "background_color": "#121212",
-        "display": "standalone"
-    };
-    zip.add('site.webmanifest', new TextEncoder().encode(JSON.stringify(manifest, null, 2)));
-    const nextBundle = zip.finish();
     if (revision !== generation) return;
-    bundle = nextBundle;
-    generatedIconBlobs = icons;
-    for (const { preview, blob } of icons) {
-        if (!preview) continue;
-        if (previewUrls.has(preview)) URL.revokeObjectURL(previewUrls.get(preview));
+    generatedIcons = icons;
+    await buildBundle();
+    previewUrls.forEach(url => URL.revokeObjectURL(url));
+    previewUrls = icons.map(({ preview, blob }) => {
         const url = URL.createObjectURL(blob);
-        previewUrls.set(preview, url);
-        document.getElementById(preview).src = url;
-    }
-    document.getElementById('previewGrid').classList.add('visible');
-    downloadButton.style.display = 'block';
-    document.getElementById('codeSnippet').style.display = 'block';
-    status.textContent = img.width === img.height ? 'Bundle ready.' : 'Bundle ready. Icons use the center square of the image.';
+        document.querySelectorAll(preview).forEach(node => { node.src = url; });
+        return url;
+    });
+    $('emptyState').hidden = true;
+    $('previewGrid').hidden = false;
+    const cropped = img.width === img.height ? '' : ' The icons use the middle square of your picture.';
+    const small = Math.min(img.width, img.height) < 512 ? ` It is only ${img.width} × ${img.height} px, so the big icons may look soft.` : '';
+    setStatus(`The icons are ready.${cropped}${small}`, 'success');
 }
 
-function downloadBundle() {
-    if (!bundle) return;
+async function buildBundle() {
+    const icons = generatedIcons;
+    const zip = new ZipWriter();
+    for (const { name, blob } of icons) zip.add('icons/' + name, new Uint8Array(await blob.arrayBuffer()));
+    const name = $('siteName').value.trim() || 'My site';
+    const manifest = {
+        name,
+        short_name: $('siteShortName').value.trim() || name,
+        icons: [192, 512].map(size => ({ src: `icons/android-chrome-${size}x${size}.png`, sizes: `${size}x${size}`, type: 'image/png' })),
+        theme_color: $('themeColor').value,
+        background_color: $('backgroundColor').value,
+        display: 'standalone'
+    };
+    zip.add('site.webmanifest', new TextEncoder().encode(JSON.stringify(manifest, null, 2)));
+    if (icons === generatedIcons) bundle = zip.finish();
+}
+
+['siteName', 'siteShortName', 'themeColor', 'backgroundColor'].forEach(id => $(id).addEventListener('input', () => {
+    document.querySelectorAll('.fav-site').forEach(node => { node.textContent = $('siteName').value.trim() || 'My site'; });
+    if (generatedIcons.length) buildBundle();
+}));
+
+async function downloadBundle() {
+    if (!generatedIcons.length) return;
+    await buildBundle();
     const link = document.createElement('a');
     const url = URL.createObjectURL(bundle);
     link.href = url;
     link.download = 'urage-favicon-bundle.zip';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus('Downloaded. Put the contents of the ZIP in the main folder of your website.', 'success');
 }
+downloadButton.addEventListener('click', downloadBundle);
+
+$('copyCode').addEventListener('click', async () => {
+    const code = $('codeSnippet');
+    try {
+        await navigator.clipboard.writeText(code.textContent);
+    } catch {
+        getSelection().selectAllChildren(code);
+        if (!document.execCommand('copy')) return setStatus('Copying failed. The code is selected, press Ctrl+C.', 'error');
+    }
+    setStatus('The HTML is copied.', 'success');
+});
 
 if (typeof window.registerDashboardToolBridge === 'function') {
     window.registerDashboardToolBridge({
         onLoadAsset: payload => loadImageSource(payload && (payload.dataUrl || payload.imageUrl || payload.previewImageUrl || payload.url)),
         onDescribeCurrentAssets: describeCurrentAssets,
         onExportImage: async () => {
-            const first = generatedIconBlobs[0];
+            const first = generatedIcons[0];
             if (!first || !first.blob) throw new Error('Generate icons first.');
             const dataUrl = await blobToDataUrl(first.blob);
             return {

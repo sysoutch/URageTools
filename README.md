@@ -65,12 +65,10 @@ full functional test of every utility or live Discord/Matrix previews.
 
 ## Shared Components
 
-### Tool Component Baseline (`shared/css/components/tool-components.css`)
-Global themed controls for tools: buttons, selects, inputs, textareas, action rows, and details/foldout panels. It is auto-injected by `shared/dashboard-theme.js` and `shared/dashboard-current-output-autodescribe.js`, so tools that load either shared script receive the baseline without an extra `<link>`.
+### Design system (`shared/css/tool-ui.css`)
+Theme colors, fonts, icons, controls and page layouts for every tool. A tool opts in with `data-tool-ui` on `<html>` and links the stylesheet before its own `style.css`. See [shared/TOOL_UI.md](shared/TOOL_UI.md) for the layouts, the classes and the checklist.
 
-The shared tool component stylesheet now also normalizes older standalone tool shells, sidebars, cards, rails, controls, and output panels onto the dashboard token set. Prefer adding new tools to that shared layer instead of hardcoding per-tool theme colors.
-
-Prefer semantic native elements (`button`, `select`, `details`, `summary`, `.button-row`, `.actions`) and only add tool-specific CSS for layout or genuinely unique visuals.
+The older `tool-theme.css`, `tool-components.css` and `sidebar-scrollview.css` are only added to pages without `data-tool-ui`.
 
 The shared dashboard stylesheet is re-appended after local tool styles at runtime so legacy tools keep their layout CSS while inheriting the current dashboard theme tokens for surfaces, controls, borders, and text. Do not hardcode per-tool theme colors when a `--tool-*` token or the shared component baseline can express the same state.
 
