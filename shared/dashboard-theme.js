@@ -1,5 +1,7 @@
 (function() {
     const sharedRoot = new URL('.', document.currentScript.src);
+    // The frame around a tool already shows its name.
+    if (window.parent !== window) document.documentElement.setAttribute('data-tool-framed', '')
     const themes = {
         blood: { accent: '#ff4d4d', accentStrong: '#ff1a1a', bg: '#1a0d0d', surface: 'rgba(26, 13, 13, 0.95)', surfaceStrong: 'rgba(17, 11, 11, 0.98)', line: 'rgba(255, 100, 100, 0.18)', lineStrong: 'rgba(255, 100, 100, 0.34)', text: '#f6f1ee', muted: '#c8b6ae' },
         fire: { accent: '#ff8a4d', accentStrong: '#ff6136', bg: '#120d0d', surface: 'rgba(24, 14, 14, 0.92)', surfaceStrong: 'rgba(18, 11, 11, 0.98)', line: 'rgba(255, 180, 128, 0.18)', lineStrong: 'rgba(255, 180, 128, 0.34)', text: '#f6f1ee', muted: '#c8b6ae' },
@@ -92,6 +94,8 @@
     }
 
     function ensureSharedToolStyles() {
+        // Tools on the shared design system link css/tool-ui.css themselves.
+        if (document.documentElement.hasAttribute('data-tool-ui')) return
         ensureStylesheet('urage-shared-tool-theme-styles', new URL('css/tool-theme.css', sharedRoot).href)
         ensureStylesheet('urage-shared-tool-component-styles', new URL('css/components/tool-components.css', sharedRoot).href)
         ensureStylesheet('urage-shared-tool-sidebar-styles', new URL('css/sidebar-scrollview.css', sharedRoot).href)

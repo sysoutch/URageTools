@@ -19,6 +19,7 @@
     if (!themeHost.getAttribute("data-dashboard-theme") && !document.documentElement.getAttribute("data-dashboard-theme")) {
       themeHost.setAttribute("data-dashboard-theme", "fire");
     }
+    if (document.documentElement.hasAttribute("data-tool-ui")) return; // links css/tool-ui.css itself
     ensureStylesheet("urage-shared-tool-theme-styles", "/tools/shared/css/tool-theme.css");
     ensureStylesheet("urage-shared-tool-component-styles", "/tools/shared/css/components/tool-components.css");
   }

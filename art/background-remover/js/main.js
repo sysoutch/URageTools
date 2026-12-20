@@ -104,7 +104,7 @@ function renderSwatches() {
     els.swatches.innerHTML = '';
     if (!state.colors.length) {
         const hint = document.createElement('p');
-        hint.className = 'bgr-hint';
+        hint.className = 'tool-hint';
         hint.textContent = 'Click the image to add a colour.';
         els.swatches.appendChild(hint);
         return;
@@ -115,7 +115,7 @@ function renderSwatches() {
         chip.className = 'bgr-swatch';
         chip.title = `Remove ${hex(color)}`;
         chip.setAttribute('aria-label', `Remove background colour ${hex(color)}`);
-        chip.innerHTML = `<span class="bgr-swatch-color" style="background:${hex(color)}"></span><code>${hex(color)}</code><span aria-hidden="true">×</span>`;
+        chip.innerHTML = `<span class="bgr-swatch-color" style="background:${hex(color)}"></span><code>${hex(color)}</code><i class="bi bi-x-lg" aria-hidden="true"></i>`;
         chip.addEventListener('click', () => removeColor(index));
         els.swatches.appendChild(chip);
     });
@@ -233,7 +233,7 @@ els.compare.addEventListener('pointerdown', startCompare);
 document.querySelectorAll('[data-backdrop]').forEach((button) => {
     button.addEventListener('click', () => {
         document.querySelectorAll('[data-backdrop]').forEach((b) => b.classList.toggle('active', b === button));
-        els.canvasWrap.className = `bgr-canvas-wrap backdrop-${button.dataset.backdrop}`;
+        els.canvasWrap.className = `tool-canvas backdrop-${button.dataset.backdrop}`;
     });
 });
 
