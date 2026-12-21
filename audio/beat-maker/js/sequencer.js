@@ -40,10 +40,20 @@ function patternOutput(name, at, pattern) {
 function drawScheduledStep({ name, step, bar, changed, track }) {
   if (step >= state.patterns[name].steps) return;
   if (track) {
-    // Track mode: the grid stays on the pattern being edited; the playhead shows when the song plays that pattern.
+    // Track mode: each part of the song brings its pattern onto the grid, so the playhead always moves. A and B can
+    // still be flipped by hand in between; the playhead shows when the song plays the pattern on the grid.
+    const newPart = !transport.renderedTrack || transport.renderedTrack.index !== track.index;
     transport.renderedBar = bar;
     transport.renderedTrack = track;
     state.currentStep = step;
+    if (newPart && state.activePattern !== name) {
+      state.activePattern = name;
+      ui.arrangedBar = undefined;
+      updateControls(); renderLanes(step);
+      ui.stepLabel.textContent = String(step + 1);
+      deckStep(step);
+      return;
+    }
     const here = state.activePattern === name;
     if (changed && here) { updateControls(); renderLanes(step); }
     else if (here) { markPlayhead(step); if (step % 16 === 0 || track.into % 16 === 0) showArrangement(step - step % 16); }

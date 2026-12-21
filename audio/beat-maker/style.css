@@ -67,6 +67,8 @@ html[data-dashboard-theme="light"] :is(.lane, .lane-chip, .density-row) { --lane
 .song-part.played .song-name { color: var(--ui-muted); }
 .song-part.now { background: var(--part); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #fff 70%, transparent); }
 .song-fill { position: absolute; inset: 0; background: color-mix(in srgb, #fff 32%, transparent); transform: scaleX(0); transform-origin: left; transition: transform .12s linear; }
+/* Where the song is now: a bright line moving through the current part. */
+.song-part.now::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--at, 0) * 100%); width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .35); transition: left .12s linear; pointer-events: none; }
 .song-part:not(.now) .song-fill { transform: scaleX(0) !important; }
 .song-name { position: relative; display: block; overflow: hidden; padding: 0 6px; color: #17131a; font-size: 11px; font-weight: 600; line-height: 22px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .song-part.intro, .deck-section.song.intro { --part: #8fb7d9; }

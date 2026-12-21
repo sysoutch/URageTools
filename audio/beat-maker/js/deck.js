@@ -137,7 +137,9 @@ function updateSongStrip(playing) {
   }
   if (where && deck.cells[index]) {
     const fill = deck.cells[index].firstChild;
-    fill.style.transform = 'scaleX(' + ((where.into + 1) / (where.section.bars * BeatTrack.BAR)).toFixed(3) + ')';
+    const at = ((where.into + 1) / (where.section.bars * BeatTrack.BAR)).toFixed(3);
+    fill.style.transform = 'scaleX(' + at + ')';
+    fill.parentElement.style.setProperty('--at', at);
   }
   deck.where.dataset.mode = 'time';
   const now = where ? (where.startStep + where.into) * stepTime : 0;
