@@ -29,7 +29,8 @@
       <div class="tool-title"><h1>Beat Maker</h1></div>
       <div class="tool-status" id="projectStatus" role="status"></div>
       <div class="tool-actions" role="group" aria-label="Audio export">
-        <select id="wavLoops" aria-label="Loops to render" title="How often the beat repeats in the file">
+        <select id="wavLoops" aria-label="Length to render" title="The whole song, or how often the loop repeats in the file">
+          <option value="track">Full track</option>
           <option value="1">1 loop</option>
           <option value="2">2 loops</option>
           <option value="4">4 loops</option>
@@ -44,6 +45,7 @@
         <button class="primary deck-play" id="deckPlay" type="button" aria-label="Play" title="Play or pause (Space)"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
         <button id="playBtn" type="button" hidden>Play</button>
         <button class="deck-stop" id="stopBtn" type="button" aria-label="Stop (S)" title="Stop (S)"><i class="bi bi-stop-fill" aria-hidden="true"></i></button>
+        <button class="deck-stop deck-next" id="nextTrackBtn" type="button" aria-label="Next track (T)" title="Next track: a new random track, genre, groove, key and sounds (T)"><i class="bi bi-skip-forward-fill" aria-hidden="true"></i></button>
       </div>
       <div class="deck-info">
         <strong id="deckPreset">Custom beat</strong>
@@ -64,11 +66,15 @@
         <button class="small" id="tapTempoBtn" type="button" title="Tap repeatedly to set the tempo">Tap tempo</button>
       </div>
       <div class="deck-arrangement">
-        <button class="small party-btn" id="partyBtn" type="button" title="Party mode adds fills, breakdowns, build-ups and drops over 16 bars"><i class="bi bi-stars" aria-hidden="true"></i> Party mode</button>
+        <div class="tool-segments deck-mode" role="group" aria-label="Play mode">
+          <button type="button" data-mode="loop" aria-pressed="false" title="Loop: the pattern exactly as written"><i class="bi bi-repeat" aria-hidden="true"></i><span>Loop</span></button>
+          <button type="button" data-mode="party" aria-pressed="false" title="Party: fills, breakdowns, build-ups and drops over 16 bars"><i class="bi bi-stars" aria-hidden="true"></i><span>Party</span></button>
+          <button type="button" data-mode="track" aria-pressed="false" title="Track: A and B as a whole song, intro to outro"><i class="bi bi-vinyl" aria-hidden="true"></i><span>Track</span></button>
+        </div>
         <div class="deck-phrase">
           <div class="deck-meta">
             <span class="deck-section" id="deckSection">Groove</span>
-            <span class="deck-bar">Bar <b id="deckBar">1</b> of 16</span>
+            <span class="deck-bar" id="deckWhere">Bar <b id="deckBar">1</b> of 16</span>
             <span class="beat-pulse" id="beatPulse" aria-hidden="true"></span>
           </div>
           <div class="phrase" id="phrase" role="img" aria-label="Party mode phrase: 16 bars"></div>
@@ -110,11 +116,11 @@
       </div>
       <div class="sequencer-footer">
         <div class="grid-legend">
-          <span><i class="swatch silenced" aria-hidden="true"></i>Muted by party mode</span>
-          <span><i class="swatch extra" aria-hidden="true"></i>Added by party mode</span>
+          <span><i class="swatch silenced" aria-hidden="true"></i>Left out here</span>
+          <span><i class="swatch extra" aria-hidden="true"></i>Added here</span>
         </div>
         <div class="keyboard-hint">
-          <span><kbd>Space</kbd> play</span><span><kbd>S</kbd> stop</span><span><kbd>R</kbd> random</span><span><kbd>N</kbd> sounds</span><span><kbd>H</kbd> hold</span><span><kbd>A</kbd> <kbd>B</kbd> pattern</span><span><kbd>←</kbd> <kbd>→</kbd> steps</span>
+          <span><kbd>Space</kbd> play</span><span><kbd>S</kbd> stop</span><span><kbd>T</kbd> next track</span><span><kbd>R</kbd> random</span><span><kbd>N</kbd> sounds</span><span><kbd>H</kbd> hold</span><span><kbd>A</kbd> <kbd>B</kbd> pattern</span><span><kbd>←</kbd> <kbd>→</kbd> steps</span>
         </div>
       </div>
     </section>
@@ -159,6 +165,16 @@
             </div>
             <div class="tool-field"><label for="variation"><span>Variation</span><output id="variationValue" for="variation">0%</output></label><input id="variation" type="range" min="0" max="100" value="0"><small>Each hit a little different in loudness, pitch and brightness.</small></div>
             <div class="tool-field"><label for="volume"><span>Master volume</span><span class="value"><b id="volumeValue">80</b>%</span></label><input id="volume" type="range" min="0" max="100" value="80"></div>
+          </div>
+          <div class="tool-panel track-panel">
+            <h3>Track</h3>
+            <label class="tool-field"><span>Song length</span><select id="trackShape" aria-label="Song length"></select><small id="trackLength">Intro, groove, build-ups, drops, a breakdown and an outro.</small></label>
+            <label class="tool-field"><span>Next track</span><select id="nextGenre" aria-label="Next track genre"><option value="any">Any genre</option><option value="same">Same genre</option></select></label>
+            <label class="tool-switch"><span><b>Non-stop</b><small>A new track follows when this one ends.</small></span><input id="nonstopToggle" type="checkbox" checked></label>
+            <div class="tool-row fill">
+              <button id="rearrangeBtn" type="button" title="Same beat, a new intro and breakdown"><i class="bi bi-shuffle" aria-hidden="true"></i> Rearrange</button>
+              <button id="nextTrackBtn2" type="button" title="A new random track (T)"><i class="bi bi-skip-forward-fill" aria-hidden="true"></i> Next track</button>
+            </div>
           </div>
           <div class="tool-panel">
             <h3>Timing</h3>
@@ -292,18 +308,19 @@
     </section>
   </main>
 
-  <script src="js/beat-engine.js?v=studio"></script>
-  <script src="js/beat-sounds.js?v=studio"></script>
-  <script src="js/beat-grooves.js?v=studio"></script>
-  <script src="js/config.js?v=studio"></script>
-  <script src="js/state.js?v=studio"></script>
-  <script src="js/project.js?v=studio"></script>
-  <script src="js/wav-export.js?v=studio"></script>
-  <script src="js/audio-engine.js?v=studio"></script>
-  <script src="js/sequencer.js?v=studio"></script>
-  <script src="js/ui.js?v=studio"></script>
-  <script src="js/deck.js?v=studio"></script>
-  <script src="js/main.js?v=studio"></script>
+  <script src="js/beat-engine.js?v=track"></script>
+  <script src="js/beat-sounds.js?v=track"></script>
+  <script src="js/beat-grooves.js?v=track"></script>
+  <script src="js/beat-track.js?v=track"></script>
+  <script src="js/config.js?v=track"></script>
+  <script src="js/state.js?v=track"></script>
+  <script src="js/project.js?v=track"></script>
+  <script src="js/wav-export.js?v=track"></script>
+  <script src="js/audio-engine.js?v=track"></script>
+  <script src="js/sequencer.js?v=track"></script>
+  <script src="js/ui.js?v=track"></script>
+  <script src="js/deck.js?v=track"></script>
+  <script src="js/main.js?v=track"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 
 </body>

@@ -27,6 +27,7 @@ function updateControls() {
   ui.chainBtn.setAttribute('aria-pressed', state.chainMode);
   markPresets();
   updateSoundControls();
+  updateTrackControls();
   if (typeof updateDeck === 'function') updateDeck();
 }
 
@@ -34,13 +35,35 @@ function updateControls() {
 function presetPattern(name) {
   const pattern = clone(PRESETS[name]);
   pattern.name = name;
+  // Party mode is the deck's switch for the whole project now; a preset no longer turns it off.
+  delete pattern.party;
   if (window.BeatSounds) BeatSounds.applyKit(pattern, BeatSounds.PRESET_KITS[name] || 'Classic');
   if (window.BeatGrooves && BeatGrooves.PRESET_GENRES[name]) pattern.genre = BeatGrooves.PRESET_GENRES[name];
   return pattern;
 }
 
+// A starting project: the preset as A, and B a contrasting groove of its genre in the same key and kit, so the two
+// make one song in Track mode.
+function starterPatterns(name) {
+  const A = presetPattern(name), B = clone(A);
+  if (window.BeatGrooves && A.genre) {
+    BeatGrooves.applyVariation(B, A.genre, BeatGrooves.generate(A.genre, { previous: A, keepKey: true }));
+    if (window.BeatSounds) BeatSounds.dropOneShotHolds(B);
+  }
+  return { A, B };
+}
+
 function applyPreset(name) {
   rememberEdit();
+  // In Track mode a preset becomes the whole song: A is the preset, B a variation of it in the same key.
+  if (typeof trackMode === 'function' && trackMode()) {
+    state.patterns = starterPatterns(name);
+    state.activePattern = 'A';
+    transport.patterns = {};
+    updateControls(); renderLanes(); persistLocal();
+    projectStatus(name + ' loaded as a song: A is the preset, B a variation of it');
+    return;
+  }
   state.patterns[state.activePattern] = presetPattern(name);
   updateControls(); renderLanes(); persistLocal();
   projectStatus(name + ' loaded into pattern ' + state.activePattern);
@@ -56,11 +79,14 @@ function clearPattern() {
 }
 
 function setTempo(value, group) {
-  const p = currentPattern();
+  // A song has one tempo: in Track mode A and B change together.
+  const song = typeof trackMode === 'function' && trackMode();
+  const p = song ? state.patterns.A : currentPattern();
   const bpm = bounded(Math.round(value), TEMPO_MIN, TEMPO_MAX);
-  if (p.bpm === bpm) return;
+  if (p.bpm === bpm && (!song || state.patterns.B.bpm === bpm)) return;
   rememberEdit(group);
   p.bpm = bpm;
+  if (song) state.patterns.B.bpm = bpm;
   updateControls(); persistLocal();
 }
 
@@ -425,6 +451,13 @@ function duplicateAtoB() {
 
 function togglePattern(name) {
   if (state.activePattern === name) return;
+  // In Track mode the song keeps playing: A and B only pick the pattern to edit.
+  if (trackMode() && state.isPlaying) {
+    state.activePattern = name;
+    ui.arrangedBar = undefined;
+    updateControls(); renderLanes(); persistLocal();
+    return;
+  }
   const playing = state.isPlaying;
   stopPlayback({ randomize: false });
   state.activePattern = name;
@@ -769,20 +802,162 @@ function renderLanes(highlightStep) {
 function showArrangement(fromStep) {
   if (!ui.columns) return;
   const p = currentPattern();
-  const party = state.isPlaying && fromStep !== null && p.party !== false;
+  if (trackMode()) { showTrackArrangement(fromStep); return; }
+  const party = state.isPlaying && fromStep !== null && state.playMode === 'party';
   const bar = party ? transport.renderedBar : null;
   const key = party ? state.activePattern + ':' + bar + ':' + fromStep : null;
   if (key === ui.arrangedBar) return;
   ui.arrangedBar = key;
   ui.columns.forEach((column, step) => {
     const inBar = party && step >= fromStep && step < fromStep + 16;
-    const plan = inBar ? BeatEngine.arrangement(p, bar, step) : null;
+    const plan = inBar ? BeatEngine.arrangement({ ...p, party: true }, bar, step) : null;
     column.forEach((btn, laneIndex) => {
       const lane = laneMeta[laneIndex].key;
       btn.classList.toggle('silenced', !!plan && p.lanes[lane].steps[step] && plan.silent.includes(lane));
       btn.classList.toggle('extra', !!plan && !p.lanes[lane].steps[step] && plan.extras.some((hit) => hit.lane === lane));
     });
   });
+}
+
+// Track mode: what the song leaves out and adds over the bar on screen (beat-track.js arrangement).
+function showTrackArrangement(fromStep) {
+  const p = currentPattern(), playing = transport.renderedTrack;
+  const live = state.isPlaying && fromStep !== null && playing && playing.section.pattern === state.activePattern;
+  const loopStart = live ? playing.startStep + playing.into - (playing.into % p.steps) : 0;
+  const key = live ? 'track:' + loopStart + ':' + fromStep : null;
+  if (key === ui.arrangedBar) return;
+  ui.arrangedBar = key;
+  ui.columns.forEach((column, step) => {
+    let plan = null, inBar = 0;
+    if (live && step >= fromStep && step < fromStep + 16) {
+      const where = BeatTrack.at(state.track, loopStart + step);
+      if (where && where.index === playing.index) {
+        plan = BeatTrack.arrangement(where, state.track.sections[where.index + 1], p);
+        inBar = where.into % 16;
+      }
+    }
+    column.forEach((btn, laneIndex) => {
+      const lane = laneMeta[laneIndex].key, on = p.lanes[lane].steps[step];
+      const left = !!plan && (plan.silent.includes(lane) || (plan.thin.includes(lane) && !BeatTrack.thinnedOn(lane, inBar)));
+      btn.classList.toggle('silenced', !!plan && on && left);
+      btn.classList.toggle('extra', !!plan && !on && plan.extras.some((hit) => hit.lane === lane));
+    });
+  });
+}
+
+// =========================================================
+// PLAY MODE AND TRACKS - Loop, Party or Track; the next track (beat-track.js)
+// =========================================================
+
+function setPlayMode(mode) {
+  if (!PLAY_MODES.includes(mode) || (mode === 'track' && !window.BeatTrack) || state.playMode === mode) return;
+  rememberEdit();
+  state.playMode = mode;
+  ui.arrangedBar = undefined;
+  // The song starts from its intro; a loop carries on where it is.
+  if (state.isPlaying) { transport.trackStep = 0; transport.renderedTrack = null; }
+  showArrangement(state.isPlaying ? state.currentStep - state.currentStep % 16 : null);
+  syncExportLength();
+  updateControls(); persistLocal();
+  projectStatus({ loop: 'Loop: the pattern exactly as written', party: 'Party: fills, breakdowns, build-ups and drops every 16 bars', track: 'Track: A and B as a whole song, ' + trackLengthText() }[mode]);
+}
+
+// How long the song is, as "2:41, 80 bars".
+function trackLengthText(track = state.track) {
+  const bars = BeatTrack.totalBars(track);
+  return minutes(BeatTrack.totalSteps(track) * BeatEngine.secondsPerStep(state.patterns.A)) + ', ' + bars + ' bars';
+}
+
+// A new random track: genre, grooves for A and B, key, kit, tempo, song shape and title. `live` when the song
+// playing ran out and Non-stop rolls on: it then keeps playing without a gap.
+function nextTrack({ live = false } = {}) {
+  if (!window.BeatTrack || !window.BeatGrooves) return;
+  const genre = state.nextGenre === 'same' ? currentGenre(state.patterns.A) : null;
+  const made = BeatTrack.nextTrack({ genre, avoid: currentGenre(state.patterns.A), shape: state.track.shape });
+  if (!made) return;
+  rememberEdit();
+  state.patterns.A = made.A;
+  state.patterns.B = made.B;
+  state.track = made.track;
+  state.playMode = 'track';
+  state.chainMode = false;
+  transport.patterns = {};
+  transport.renderedTrack = null;
+  ui.arrangedBar = undefined;
+  if (!live && state.isPlaying) transport.trackStep = 0;
+  const label = BeatGrooves.GENRES[made.genre].label;
+  const show = () => {
+    syncExportLength();
+    updateControls(); renderLanes(); persistLocal();
+    projectStatus('Now playing ' + made.title + ' · ' + label + ', ' + made.keyName + ', ' + made.A.bpm + ' BPM, ' + trackLengthText());
+  };
+  // Mid-song the scheduler calls this ahead of time: draw it when the new track is heard.
+  if (live) setTimeout(show, Math.max(0, (transport.nextTime - state.audio.currentTime) * 1000)); else show();
+}
+
+// Plays the song from `step` (the start of a section): starts playback if it is stopped.
+function playTrackFrom(step) {
+  if (!trackMode()) return;
+  if (state.isPlaying) {
+    clearSchedule();
+    transport.trackStep = step;
+    transport.renderedTrack = null;
+    beginSchedule();
+  } else {
+    transport.trackStep = step;
+    startPlayback();
+  }
+}
+
+// Same beat, a new intro and breakdown (and the shape chosen in Song length).
+function rearrangeTrack(shape = state.track.shape) {
+  rememberEdit();
+  state.track = BeatTrack.plan(shape);
+  ui.arrangedBar = undefined;
+  if (state.isPlaying && trackMode()) { transport.trackStep = Math.min(transport.trackStep, BeatTrack.totalSteps(state.track) - 1); }
+  updateControls(); persistLocal();
+  projectStatus('Song: ' + state.track.sections.map(section => BeatTrack.SECTION_NAMES[section.kind]).join(', ') + ' · ' + trackLengthText());
+}
+
+// Export picks the full track in Track mode, a loop otherwise (a loop count chosen by hand stays).
+function syncExportLength() {
+  const select = document.getElementById('wavLoops');
+  if (!select) return;
+  if (trackMode()) select.value = 'track';
+  else if (select.value === 'track') select.value = '2';
+}
+
+function initTrackControls() {
+  const shape = document.getElementById('trackShape');
+  if (!window.BeatTrack) {
+    document.querySelector('.track-panel').hidden = true;
+    document.querySelectorAll('[data-mode="track"], #nextTrackBtn, option[value="track"]').forEach(node => node.remove());
+    return;
+  }
+  shape.innerHTML = Object.entries(BeatTrack.SHAPES).map(([id, s]) => '<option value="' + id + '">' + s.label + '</option>').join('');
+  shape.addEventListener('change', () => rearrangeTrack(shape.value));
+  const genre = document.getElementById('nextGenre');
+  genre.addEventListener('change', () => { state.nextGenre = genre.value; persistLocal(); });
+  const nonstop = document.getElementById('nonstopToggle');
+  nonstop.addEventListener('change', () => {
+    state.nonstop = nonstop.checked; persistLocal();
+    projectStatus(nonstop.checked ? 'Non-stop: a new track follows when this one ends' : 'The track starts again when it ends');
+  });
+  document.getElementById('rearrangeBtn').addEventListener('click', () => rearrangeTrack());
+  document.getElementById('nextTrackBtn2').addEventListener('click', () => nextTrack());
+  syncExportLength();
+  updateTrackControls();
+}
+
+function updateTrackControls() {
+  if (!window.BeatTrack) return;
+  const shape = document.getElementById('trackShape');
+  shape.value = state.track.shape;
+  // The lengths in the menu at this tempo.
+  [...shape.options].forEach(option => { option.textContent = BeatTrack.SHAPES[option.value].label + ' · ' + trackLengthText(BeatTrack.plan(option.value)); });
+  document.getElementById('nextGenre').value = state.nextGenre;
+  document.getElementById('nonstopToggle').checked = state.nonstop;
+  document.getElementById('trackLength').textContent = state.track.sections.map(section => BeatTrack.SECTION_NAMES[section.kind].replace('-', '\u2011')).join(' · ');
 }
 
 // The playing step's column lit, the last one put out.
@@ -985,7 +1160,7 @@ function writeLocal(key, value) {
 function persistLocal() {
   const { enabled, loopCount, lastRandomizeTime, ...auto } = autoRandomState;
   writeLocal(AUTO_KEY, { ...auto, density: laneIntensityOverrides });
-  return writeLocal(STORAGE_KEY, { patterns: state.patterns, activePattern: state.activePattern, chainMode: state.chainMode });
+  return writeLocal(STORAGE_KEY, { patterns: state.patterns, activePattern: state.activePattern, chainMode: state.chainMode, ...songSettings() });
 }
 
 function persistMemory() { return writeLocal(MEMORY_KEY, state.memory); }
@@ -1091,6 +1266,7 @@ function initAutoControls() {
 
 function attachEventHandlers() {
   initSoundControls();
+  initTrackControls();
   initGridEditing();
   ui.playBtn.addEventListener('click', startPlayback);
   ui.stopBtn.addEventListener('click', stopPlayback);
@@ -1146,6 +1322,7 @@ function attachEventHandlers() {
     // Space presses a button reached by keyboard; after a mouse click it still means play.
     if (key === ' ' && (mouseFocus || !e.target.closest?.('button, a, summary'))) { e.preventDefault(); startPlayback(); }
     if (key === 's') stopPlayback();
+    if (key === 't') nextTrack();
     if (key === 'r') randomizePattern();
     if (key === 'n') newSounds();
     if (key === 'h') setHoldMode(!ui.holdMode);

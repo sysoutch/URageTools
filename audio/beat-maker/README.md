@@ -29,11 +29,19 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
   Sounds (or N) picks new sounds for every lane from the genre's pool; the Groove panel can also vary the current
   groove, pick one exactly as written, or move the beat to another key. Auto random has a matching "Genre" mode.
 - Variation: each hit a little different (loudness, pitch, brightness) with accents on the beat.
-- Party mode: fills, breakdowns, build-ups and drops over 16 bars; the grid shows what each bar
-  leaves out and adds.
+- Three play modes in the deck: Loop (the pattern as written), Party (fills, breakdowns, build-ups and drops over 16
+  bars; the grid shows what each bar leaves out and adds) and Track, the default.
+- Track mode plays A and B as a whole song: intro, groove, build-ups with snare rolls and risers, drops with an impact,
+  a breakdown and an outro that fades out, with tom fills and crashes between parts. Three lengths (Short 48 bars,
+  Club 80 bars, Extended 128 bars), a timeline in the deck to jump to any part, and Rearrange for a new order.
+- Next track (deck button, the Groove view or T) makes a new song: a new genre (or the same one), tempo, key, kit,
+  title and a matching B. Non-stop rolls on to a new track when a song ends. In Track mode a preset becomes a song too,
+  with B a variation of it.
 - Track audition, mute, solo, and independent levels.
 - Four memory slots, browser autosave (Auto random's settings included), and portable JSON project files you can drop on the tool.
-- Stereo WAV export for 1, 2, 4, or 8 passes of the current pattern or A/B chain. Party mode is rendered from the start of its phrase. Auto Random evolves the live project during playback.
+- Stereo WAV export of the full track (the default in Track mode, named after the track), or of 1, 2, 4, or 8 passes of
+  the current pattern or A/B chain. Party mode is rendered from the start of its phrase. Auto Random evolves the live
+  project during playback.
 - Dashboard-aware theme styling.
 - Runs locally in the browser without requiring a backend render service.
 
@@ -43,6 +51,8 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 - `js/beat-sounds.js`: the extra sounds and kits, and held notes (a lane's `lengths`, in steps). Optional: without it every lane plays its Classic sound.
 - `js/beat-grooves.js`: genres, their grooves, keys and sound pools, and the variation generator. Optional: without it
   Random falls back to plain dice and the genre controls hide.
+- `js/beat-track.js`: Track mode: song shapes, what each part leaves out and adds, and new tracks. Optional: without it
+  the deck offers Loop and Party only.
 - `js/ui.js`, `js/deck.js`, `js/sequencer.js`: the editor and transport.
 - `js/project.js`, `js/wav-export.js`: project files, edit history, and audio rendering.
 
@@ -50,8 +60,8 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 
 1. Open the tool from the dashboard tools view.
 2. Pick a style in Presets, or clear the pattern and toggle steps in Sequencer. Drag with a mouse to paint multiple steps, or use the arrow keys and Space on a focused step.
-3. Play the loop and adjust tempo, swing, sounds, and mix. Space plays or pauses unless a control was reached with the keyboard. Press S to stop, and Ctrl/Cmd+Z to undo an edit.
-4. Export the loop to WAV or open Project to download or load the editable JSON.
+3. Play the song and adjust tempo, swing, sounds, and mix. Space plays or pauses unless a control was reached with the keyboard. Press S to stop, T for the next track, and Ctrl/Cmd+Z to undo an edit.
+4. Export the full track or a loop to WAV, or open Project to download or load the editable JSON.
 
 ## Notes
 

@@ -5,7 +5,28 @@ const TEMPO_MAX = 180;
 const editHistory = { undo: [], redo: [], group: '' };
 
 function projectSnapshot() {
-  return clone({ patterns: state.patterns, activePattern: state.activePattern, chainMode: state.chainMode, memory: state.memory });
+  return clone({ patterns: state.patterns, activePattern: state.activePattern, chainMode: state.chainMode, memory: state.memory, ...songSettings() });
+}
+
+// How the project plays: Loop, Party or Track, the song's sections, and what follows a track (beat-track.js).
+const PLAY_MODES = ['loop', 'party', 'track'];
+const NEXT_GENRES = ['any', 'same'];
+// Without beat-track.js there is no Track mode: the song plays as Party instead.
+const playModeOf = (mode) => (mode === 'track' && !window.BeatTrack ? 'party' : mode);
+
+function songSettings() {
+  return { playMode: state.playMode, track: state.track, nonstop: state.nonstop, nextGenre: state.nextGenre };
+}
+function normalizeSong(input) {
+  const patterns = input.patterns || {};
+  // Older projects had party mode per pattern: one left as a plain loop on both patterns stays a loop.
+  const legacy = patterns.A && patterns.B && patterns.A.party === false && patterns.B.party === false ? 'loop' : 'track';
+  return {
+    playMode: playModeOf(PLAY_MODES.includes(input.playMode) ? input.playMode : legacy),
+    track: window.BeatTrack ? BeatTrack.normalize(input.track) : null,
+    nonstop: typeof input.nonstop === 'boolean' ? input.nonstop : true,
+    nextGenre: NEXT_GENRES.includes(input.nextGenre) ? input.nextGenre : 'any'
+  };
 }
 
 function projectStatus(message, tone = '') {
@@ -115,7 +136,8 @@ function normalizeProject(input) {
     patterns: { A: normalizePattern(input.patterns.A), B: normalizePattern(input.patterns.B) },
     activePattern: input.activePattern === 'B' ? 'B' : 'A',
     chainMode: input.chainMode === true,
-    memory: 'memory' in input ? normalizeMemory(input.memory) : clone(state.memory)
+    memory: 'memory' in input ? normalizeMemory(input.memory) : clone(state.memory),
+    ...normalizeSong(input)
   };
 }
 
@@ -182,13 +204,17 @@ function initProjectControls() {
   const wavButton = document.getElementById('wavBtn');
   const wavLoops = document.getElementById('wavLoops');
   wavButton.addEventListener('click', async () => {
-    const loops = Number(wavLoops.value);
+    const whole = wavLoops.value === 'track' && window.BeatTrack;
+    const loops = whole ? 'track' : Number(wavLoops.value);
+    const project = projectSnapshot();
+    // The file is named after the beat: "pixel-horizon.wav" for a track, "pixel-horizon-loop.wav" for loops.
+    const slug = (state.patterns.A.name || 'beat-maker').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'beat-maker';
     wavButton.disabled = true;
     wavButton.setAttribute('aria-busy', 'true');
-    projectStatus('Rendering WAV…');
+    projectStatus(whole ? 'Rendering the full track (' + minutes(trackSeconds(project)) + ')…' : 'Rendering WAV…');
     try {
-      downloadBeatFile(await renderBeatWav(projectSnapshot(), loops), 'beat-maker-loop.wav');
-      projectStatus('WAV downloaded', 'success');
+      downloadBeatFile(await renderBeatWav(project, loops), slug + (whole ? '' : '-loop') + '.wav');
+      projectStatus(whole ? 'Full track downloaded' : 'WAV downloaded', 'success');
     } catch (error) {
       projectStatus('Could not render WAV · ' + error.message, 'error');
     } finally {

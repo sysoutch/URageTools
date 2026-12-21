@@ -3,9 +3,14 @@
 // =========================================================
 
 const state = {
-  patterns: { A: presetPattern('Neon Bounce'), B: presetPattern('Lo-Fi Night') },
+  patterns: starterPatterns('Neon Bounce'),
   activePattern: 'A',
   chainMode: false,
+  // Track mode by default: the two patterns play as a whole song (beat-track.js), the next one follows by itself.
+  playMode: window.BeatTrack ? 'track' : 'party',
+  track: window.BeatTrack ? BeatTrack.plan('club') : null,
+  nonstop: true,
+  nextGenre: 'any',
   currentStep: 0,
   isPlaying: false,
   audio: null,
