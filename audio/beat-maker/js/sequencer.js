@@ -40,9 +40,12 @@ function patternOutput(name, at, pattern) {
 function drawScheduledStep({ name, step, bar, changed, track }) {
   if (step >= state.patterns[name].steps) return;
   if (track) {
-    // Track mode: each part of the song brings its pattern onto the grid, so the playhead always moves. A and B can
+    // Track mode: each part of the song (and a phrase that switches pattern) brings its pattern onto the grid, so the playhead always moves. A and B can
     // still be flipped by hand in between; the playhead shows when the song plays the pattern on the grid.
-    const newPart = !transport.renderedTrack || transport.renderedTrack.index !== track.index;
+    const previous = transport.renderedTrack;
+    const newPart = !previous || previous.index !== track.index || previous.pattern !== track.pattern;
+    // A jump (a click on the timeline) redraws what the bar leaves out and adds at once, not at the next bar line.
+    const jumped = !previous || previous.startStep + previous.into + 1 !== track.startStep + track.into;
     transport.renderedBar = bar;
     transport.renderedTrack = track;
     state.currentStep = step;
@@ -56,7 +59,7 @@ function drawScheduledStep({ name, step, bar, changed, track }) {
     }
     const here = state.activePattern === name;
     if (changed && here) { updateControls(); renderLanes(step); }
-    else if (here) { markPlayhead(step); if (step % 16 === 0 || track.into % 16 === 0) showArrangement(step - step % 16); }
+    else if (here) { markPlayhead(step); if (jumped || step % 16 === 0 || track.into % 16 === 0) showArrangement(step - step % 16); }
     else if (ui.playhead !== -1) { markPlayhead(-1); showArrangement(null); }
     ui.stepLabel.textContent = String(step + 1);
     deckStep(step);
@@ -111,7 +114,7 @@ function scheduleTrackStep() {
   }
   const trackStep = transport.trackStep;
   const where = BeatTrack.at(state.track, trackStep);
-  const name = where.section.pattern;
+  const name = where.pattern;
   const pattern = schedulePattern(name), tempo = schedulePattern('A');
   const step = where.into % pattern.steps;
   // Auto random counts the loops of the pattern playing, as it does in a loop.

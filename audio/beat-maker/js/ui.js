@@ -822,7 +822,7 @@ function showArrangement(fromStep) {
 // Track mode: what the song leaves out and adds over the bar on screen (beat-track.js arrangement).
 function showTrackArrangement(fromStep) {
   const p = currentPattern(), playing = transport.renderedTrack;
-  const live = state.isPlaying && fromStep !== null && playing && playing.section.pattern === state.activePattern;
+  const live = state.isPlaying && fromStep !== null && playing && playing.pattern === state.activePattern;
   const loopStart = live ? playing.startStep + playing.into - (playing.into % p.steps) : 0;
   const key = live ? 'track:' + loopStart + ':' + fromStep : null;
   if (key === ui.arrangedBar) return;
@@ -831,7 +831,7 @@ function showTrackArrangement(fromStep) {
     let plan = null, inBar = 0;
     if (live && step >= fromStep && step < fromStep + 16) {
       const where = BeatTrack.at(state.track, loopStart + step);
-      if (where && where.index === playing.index) {
+      if (where && where.index === playing.index && where.pattern === state.activePattern) {
         plan = BeatTrack.arrangement(where, state.track.sections[where.index + 1], p);
         inBar = where.into % 16;
       }

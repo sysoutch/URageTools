@@ -32,8 +32,11 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 - Three play modes in the deck: Loop (the pattern as written), Party (fills, breakdowns, build-ups and drops over 16
   bars; the grid shows what each bar leaves out and adds) and Track, the default.
 - Track mode plays A and B as a whole song: intro, groove, build-ups with snare rolls and risers, drops with an impact,
-  a breakdown and an outro that fades out, with tom fills and crashes between parts. Three lengths (Short 48 bars,
-  Club 80 bars, Extended 128 bars), a timeline in the deck to jump to any part, and Rearrange for a new order.
+  a breakdown and an outro that fades out, with fills and crashes between parts. Grooves and drops change every four
+  bars (the other pattern for a while, busy or half hats, extra percussion, double claps, stabs, no kick, a kick roll)
+  and end each phrase on a different fill (toms, snare or clap roll, a stop); the deck names the current twist. Three
+  lengths (Short 32 bars, Club 52 bars, Extended 96 bars), a timeline in the deck to jump to any part, and Rearrange
+  for a new order and new twists.
 - Next track (deck button, the Groove view or T) makes a new song: a new genre (or the same one), tempo, key, kit,
   title and a matching B. Non-stop rolls on to a new track when a song ends. In Track mode a preset becomes a song too,
   with B a variation of it.

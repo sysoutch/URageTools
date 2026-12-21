@@ -86,7 +86,7 @@ async function renderTrackWav(project, OfflineContext) {
   const playBar = (bar) => {
     for (let trackStep = bar * BeatTrack.BAR; trackStep < Math.min(steps, (bar + 1) * BeatTrack.BAR); trackStep++) {
       const where = BeatTrack.at(project.track, trackStep);
-      const source = patterns[where.section.pattern];
+      const source = patterns[where.pattern];
       const pattern = source.bpm === tempo ? source : { ...source, bpm: tempo };
       const step = where.into % pattern.steps;
       BeatTrack.playStep(context, master, project.track, trackStep, pattern, step, trackStep * stepTime + BeatEngine.swingDelay(pattern, step));

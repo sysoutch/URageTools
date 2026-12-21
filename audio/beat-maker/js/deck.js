@@ -104,6 +104,7 @@ function updateDeck() {
   // Loop mode greys the phrase out: the pattern plays as written.
   deck.phrase.classList.toggle('off', state.playMode === 'loop');
   if (song) { updateSongStrip(playing); return; }
+  deck.lastLabel = null;
   const party = state.playMode === 'party';
   const bar = playing && party ? transport.renderedBar % 16 : -1;
   const kind = playing && party ? BeatEngine.arrangement({ ...p, party: true }, transport.renderedBar, state.currentStep).section : party ? 'groove' : 'loop';
@@ -145,8 +146,11 @@ function updateSongStrip(playing) {
   const now = where ? (where.startStep + where.into) * stepTime : 0;
   deck.where.innerHTML = '<b>' + minutes(now) + '</b> / ' + minutes(total * stepTime);
   const name = where ? where.section.kind : 'intro';
+  // Grooves and drops show what the phrase does differently: "Drop · Busy hats".
+  const twist = where ? BeatTrack.PHRASE_NAMES[where.variant] || '' : '';
+  const label = BeatTrack.SECTION_NAMES[name] + (twist ? ' · ' + twist : '');
+  if (label !== deck.lastLabel) { deck.section.textContent = label; deck.section.title = label; deck.lastLabel = label; }
   if (name !== deck.lastSection) {
-    deck.section.textContent = BeatTrack.SECTION_NAMES[name];
     deck.section.className = 'deck-section song ' + name;
     deck.lastSection = name;
   }

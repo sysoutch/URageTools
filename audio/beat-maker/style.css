@@ -38,7 +38,8 @@ html[data-dashboard-theme="light"] :is(.lane, .lane-chip, .density-row) { --lane
 /* The mode sits with the transport; the phrase or the song runs the full width underneath. */
 .deck-arrangement { display: contents; }
 .deck-phrase { display: flex; grid-column: 1 / -1; align-items: center; gap: 14px; min-width: 0; }
-.deck-meta { flex: none; width: 200px; justify-content: space-between; font-size: 13px; white-space: nowrap; }
+.deck-meta { flex: none; width: 250px; justify-content: space-between; gap: 10px; font-size: 13px; white-space: nowrap; }
+.deck-meta .deck-section { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .deck-phrase .phrase { flex: 1 1 auto; min-width: 0; }
 .deck-section { color: var(--ui-accent-text); font-weight: 600; }
 .deck-section.loop { color: var(--ui-muted); }

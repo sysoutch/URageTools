@@ -7,8 +7,12 @@
 // fills, the roll); the notes still come from the patterns and the sounds from beat-engine.js, which stays shared
 // with Bottlefield and unchanged.
 //
-// A track is { shape, sections: [{ kind, bars, pattern: 'A' | 'B', style }] }; nextTrack() rolls a new one in a
+// A track is { shape, seed, sections: [{ kind, bars, pattern: 'A' | 'B', style }] }; nextTrack() rolls a new one in a
 // genre (beat-grooves.js) with its own kit (beat-sounds.js), tempo, key and title.
+//
+// Grooves and drops change every four bars (a phrase): the other pattern for a while, hats doubled, the chords
+// stripped out, extra percussion, a kick roll... and each phrase ends on a different fill. The seed picks them, so a
+// track plays the same every time and a new track (or Rearrange) plays differently.
 
 (function (root) {
   'use strict';
@@ -23,10 +27,11 @@
   };
 
   // Song shapes: [kind, bars, pattern]. A drop after the first one lifts (open hats, the odd "Hey!").
+  // About one, one and a half, and three minutes at 128 BPM.
   const SHAPES = {
-    short: { label: 'Short', sections: [['intro', 4, 'A'], ['groove', 8, 'A'], ['build', 4, 'A'], ['drop', 8, 'B'], ['break', 8, 'A'], ['build', 4, 'A'], ['drop', 8, 'B'], ['outro', 4, 'B']] },
-    club: { label: 'Club', sections: [['intro', 8, 'A'], ['groove', 16, 'A'], ['build', 4, 'A'], ['drop', 16, 'B'], ['break', 8, 'A'], ['build', 4, 'A'], ['drop', 16, 'B'], ['outro', 8, 'A']] },
-    extended: { label: 'Extended', sections: [['intro', 16, 'A'], ['groove', 16, 'A'], ['build', 8, 'A'], ['drop', 16, 'B'], ['groove', 8, 'A'], ['break', 16, 'A'], ['build', 8, 'A'], ['drop', 16, 'B'], ['drop', 8, 'B'], ['outro', 16, 'A']] },
+    short: { label: 'Short', sections: [['intro', 2, 'A'], ['groove', 8, 'A'], ['build', 2, 'A'], ['drop', 8, 'B'], ['break', 4, 'A'], ['build', 2, 'A'], ['drop', 4, 'B'], ['outro', 2, 'B']] },
+    club: { label: 'Club', sections: [['intro', 4, 'A'], ['groove', 8, 'A'], ['build', 4, 'A'], ['drop', 8, 'B'], ['break', 8, 'A'], ['build', 4, 'A'], ['drop', 12, 'B'], ['outro', 4, 'A']] },
+    extended: { label: 'Extended', sections: [['intro', 8, 'A'], ['groove', 16, 'A'], ['build', 4, 'A'], ['drop', 16, 'B'], ['groove', 8, 'A'], ['break', 8, 'A'], ['build', 4, 'A'], ['drop', 16, 'B'], ['drop', 8, 'B'], ['outro', 8, 'A']] },
   };
   // The same, short enough for a four-bar part of the timeline.
   const SHORT_NAMES = { ...SECTION_NAMES, build: 'Build', break: 'Break' };
@@ -36,6 +41,58 @@
   const BREAK_STYLES = ['keys', 'perc', 'half'];
 
   const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
+  // A small seeded random (mulberry32): the same seed gives the same numbers.
+  function seeded(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const newSeed = (r = Math.random) => Math.floor(r() * 2147483647) + 1;
+
+  // ---------- Phrases ----------
+  // What a four-bar phrase of a groove or a drop does differently. The first phrase of a part plays it straight.
+  //   swap      the other pattern (same key and kit)       stripped  no chords or percussion
+  //   hatsUp    hats doubled to sixteenths                  halfHats  hats on the beat only
+  //   percUp    extra percussion between the beats          stabs     chords on the beat only
+  //   airy      no kick for two bars, the bass on the beat  openhats  open hats on the off-beats
+  //   claps     claps doubled                               kickRoll  the last bar rolls the kick into the next phrase
+  const PHRASES = {
+    groove: ['swap', 'stripped', 'hatsUp', 'percUp', 'halfHats', 'stabs', 'airy'],
+    drop: ['swap', 'hatsUp', 'openhats', 'claps', 'percUp', 'stripped', 'kickRoll'],
+  };
+  const PHRASE_NAMES = {
+    plain: '', swap: 'Switch', stripped: 'Stripped', hatsUp: 'Busy hats', halfHats: 'Half hats', percUp: 'Extra perc',
+    stabs: 'Stabs', airy: 'No kick', openhats: 'Open hats', claps: 'Double claps', kickRoll: 'Kick roll',
+  };
+  // How a phrase ends: a tom fill, a snare roll, a clap roll, a stop (everything but the keys out), or nothing.
+  const FILLS = ['toms', 'snare', 'claps', 'stop', 'toms', 'none'];
+  const PHRASE = 4;
+  const phraseCache = new Map();
+  // The phrases of one section: [{ variant, fill }] per four bars. A variant never plays twice in a row.
+  function phrasesOf(track, index) {
+    const section = track.sections[index];
+    const key = (track.seed || 0) + ':' + index + ':' + section.kind + ':' + section.bars + ':' + (section.style || '');
+    if (phraseCache.has(key)) return phraseCache.get(key);
+    const r = seeded((track.seed || 1) * 31 + index * 977 + 7);
+    const pool = PHRASES[section.kind], list = [];
+    for (let p = 0; p < Math.ceil(section.bars / PHRASE); p++) {
+      let variant = 'plain';
+      if (pool && p > 0) {
+        const previous = list[p - 1].variant;
+        variant = pick(r, pool.filter((v) => v !== previous && !(v === 'openhats' && section.style === 'lift')));
+      }
+      const fill = pool ? (variant === 'kickRoll' ? 'none' : pick(r, FILLS)) : 'toms';
+      list.push({ variant, fill });
+    }
+    if (phraseCache.size > 400) phraseCache.clear();
+    phraseCache.set(key, list);
+    return list;
+  }
 
   // A track of `shape`, the intro and breakdowns styled by `r` (Math.random by default).
   function plan(shape = 'club', r = Math.random) {
@@ -49,7 +106,7 @@
       if (kind === 'drop' && drops++ > 0) section.style = 'lift';
       return section;
     });
-    return { shape: id, sections };
+    return { shape: id, seed: newSeed(r), sections };
   }
 
   // A track read from a saved project: only known kinds, 1-32 bars, patterns A or B; anything else gives a new plan.
@@ -63,7 +120,8 @@
       if (typeof s.style === 'string' && s.style.length < 16) section.style = s.style;
       sections.push(section);
     }
-    return { shape: fresh.shape, sections };
+    const seed = Number.isInteger(input.seed) && input.seed > 0 && input.seed < 2 ** 31 ? input.seed : fresh.seed;
+    return { shape: fresh.shape, seed, sections };
   }
 
   const totalBars = (track) => track.sections.reduce((sum, s) => sum + s.bars, 0);
@@ -76,8 +134,11 @@
     for (let index = 0; index < track.sections.length; index++) {
       const section = track.sections[index], length = section.bars * BAR;
       if (step < start + length) {
-        const into = step - start;
-        return { section, index, into, bar: Math.floor(step / BAR), sectionBar: Math.floor(into / BAR), startStep: start };
+        const into = step - start, sectionBar = Math.floor(into / BAR), phrase = Math.floor(sectionBar / PHRASE);
+        const { variant, fill } = phrasesOf(track, index)[phrase];
+        // The pattern this step plays: the section's, or the other one in a "swap" phrase.
+        const pattern = variant === 'swap' ? (section.pattern === 'A' ? 'B' : 'A') : section.pattern;
+        return { section, index, into, bar: Math.floor(step / BAR), sectionBar, startStep: start, phrase, variant, fill, pattern };
       }
       start += length;
     }
@@ -142,12 +203,39 @@
       default:
         if (into === 0 && where.index > 0) extras.push({ voice: 'crash', lane: 'fx', level: 0.6 });
     }
-    // A tom fill closing every fourth bar and each section that is not followed by a build or a drop's boom.
+    // This phrase's twist (grooves and drops).
+    const step = into % pattern.steps, has = (lane) => pattern.lanes[lane].steps[step];
+    const barInPhrase = sectionBar % PHRASE;
+    switch (where.variant) {
+      case 'stripped': silent = silent.concat('chord', 'perc'); break;
+      case 'halfHats': thin = thin.concat('hats'); break;
+      case 'stabs': thin = thin.concat('chord'); break;
+      case 'airy':
+        if (barInPhrase < 2) silent = silent.concat('kick');
+        thin = thin.concat('bass');
+        break;
+      case 'hatsUp': if (inBar % 2 === 1 && !has('hats')) extras.push({ lane: 'hats', level: inBar % 4 === 3 ? 0.55 : 0.4 }); break;
+      case 'percUp': if ([3, 6, 11, 14].includes(inBar) && !has('perc')) extras.push({ lane: 'perc', level: 0.65 }); break;
+      case 'openhats': if (inBar % 4 === 2 && !has('hats')) extras.push({ voice: 'openhat', lane: 'hats', level: 0.75 }); break;
+      case 'claps': if ((inBar === 4 || inBar === 12 || inBar === 15) && !has('clap')) extras.push({ lane: 'clap', level: inBar === 15 ? 0.45 : 0.7 }); break;
+      case 'kickRoll':
+        if (barInPhrase === PHRASE - 1 && inBar >= 8 && inBar % (inBar >= 12 ? 1 : 2) === 0 && !has('kick')) extras.push({ lane: 'kick', level: 0.5 + (inBar - 8) * 0.06 });
+        break;
+      default:
+    }
+    // A fill closing every fourth bar and each section that is not followed by a build or a drop's boom. Grooves
+    // and drops vary it from phrase to phrase.
     const fillHere = section.kind !== 'build' && inBar >= 12 && ((sectionBar + 1) % 4 === 0)
       && !(sectionBar === last && next && (next.kind === 'build' || next.kind === 'drop'))
       && !(section.kind === 'outro' && sectionBar >= half);
-    if (fillHere) extras.push({ voice: 'tom', lane: 'perc', level: 0.85, arg: [200, 170, 140, 115][inBar - 12] });
-    return { section: section.kind, silent, thin, extras, gain };
+    if (fillHere) {
+      const n = inBar - 12;
+      if (where.fill === 'toms' || !where.fill) extras.push({ voice: 'tom', lane: 'perc', level: 0.85, arg: [200, 170, 140, 115][n] });
+      else if (where.fill === 'snare') { if (!has('snare')) extras.push({ lane: 'snare', level: 0.45 + n * 0.12 }); }
+      else if (where.fill === 'claps') { if (n % 2 === 1 || n === 2) { if (!has('clap')) extras.push({ lane: 'clap', level: 0.5 + n * 0.1 }); } }
+      else if (where.fill === 'stop' && n >= 2) silent = LANES.filter((key) => key !== 'chord' && key !== 'fx');
+    }
+    return { section: section.kind, variant: where.variant || 'plain', silent, thin, extras, gain };
   }
 
   // Whether a thinned lane still plays at this step of its bar: the beat only (and a half-time snare on three).
@@ -176,7 +264,15 @@
     const view = { ...pattern, lanes, party: false, volume: pattern.volume * plan.gain };
     E.playStep(ctx, out, view, step, time);
     const drums = (pattern.volume / 100) * plan.gain, spb = E.secondsPerStep(pattern);
-    plan.extras.forEach((hit) => E.voices[hit.voice](ctx, out, time, drums * hit.level, hit.steps ? hit.steps * spb : hit.arg));
+    plan.extras.forEach((hit) => {
+      if (hit.voice) { E.voices[hit.voice](ctx, out, time, drums * hit.level, hit.steps ? hit.steps * spb : hit.arg); return; }
+      // An added hit of a lane, in that lane's own sound: the step played with only that lane on.
+      const lane = pattern.lanes[hit.lane];
+      if (lane.mute || (soloed && !lane.solo)) return;
+      const only = {};
+      LANES.forEach((key) => { only[key] = key === hit.lane ? { ...lane, solo: false, volume: lane.volume * hit.level, steps: Object.assign([], lane.steps, { [step]: true }) } : { ...pattern.lanes[key], mute: true, solo: false }; });
+      E.playStep(ctx, out, { ...view, lanes: only }, step, time);
+    });
     return plan;
   }
 
@@ -212,5 +308,5 @@
     return { A, B, track: plan(shape, r), genre: genreId, title: name, groove: first.grooveName, keyName: first.keyName };
   }
 
-  root.BeatTrack = { BAR, SHAPES, SECTION_NAMES, SHORT_NAMES, plan, normalize, totalBars, totalSteps, at, starts, arrangement, thinnedOn, playStep, nextTrack };
+  root.BeatTrack = { BAR, SHAPES, SECTION_NAMES, SHORT_NAMES, PHRASE_NAMES, plan, normalize, totalBars, totalSteps, at, starts, arrangement, thinnedOn, playStep, nextTrack };
 })(typeof window !== 'undefined' ? window : globalThis);
