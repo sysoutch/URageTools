@@ -6,8 +6,6 @@ Category labels, descriptions, and Bootstrap Icon names come from `tools/categor
 
 Changing a category label does not move tools. Use the dashboard's transactional **Move Tool** operation to change a tool's category id: it moves the directory, updates `tool.json`, migrates tag metadata, rejects collisions, and rolls the filesystem back on failure. Presets may be hidden but not deleted; custom categories may be deleted only when no tools remain assigned.
 
-Changing a category label does not move tools. Use the dashboard's transactional **Move Tool** operation to change a tool's category id: it moves the directory, updates `tool.json`, migrates tag metadata, rejects collisions, and rolls the filesystem back on failure. Presets may be hidden but not deleted; custom categories may be deleted only when no tools remain assigned.
-
 ## Required files
 
 - `index.html`: runnable catalog entry point with a title and description.
@@ -28,6 +26,16 @@ Every generated tool includes:
 6. Zero or one `data-dashboard-tool-sidebar` marker. More than one is invalid.
 
 The shared fallback can describe ordinary visible output, but generated tools intentionally provide an explicit descriptor so Send Resource behavior stays deterministic.
+
+## Minimum app version
+
+Installed URage Now apps update their tools from the `stable` branch, which follows `main` once the catalog checks pass. A tool that needs something only a newer app has (a new bridge function, a new dashboard API) must say so in `tool.json`:
+
+```json
+{ "minAppVersion": "0.1.6" }
+```
+
+Older apps then keep their working copy of the tool and tell the user which URage Now version the update needs, instead of installing a tool that breaks. Leave it out when the tool runs on any app. Set it by hand when you use a new app feature, and add it to `catalog.json` too (`node scripts/build-catalog.js` copies it).
 
 ## Template options
 

@@ -71,7 +71,9 @@ fs.readdirSync(root, { withFileTypes: true })
                     href: `/${categoryId}/${entry.name}/`,
                     thumbnail: fs.existsSync(path.join(toolPath, 'thumbnail.png'))
                         ? `/${categoryId}/${entry.name}/thumbnail.png`
-                        : '/shared/tool-cover.png'
+                        : '/shared/tool-cover.png',
+                    // URage Now keeps the installed copy until the app is at least this version.
+                    ...(manifest.minAppVersion ? { minAppVersion: String(manifest.minAppVersion) } : {})
                 });
                 if (!html.includes('dashboard-theme.js')) {
                     html = html.replace(/<head\b[^>]*>/i, '$&\n<script src="../../shared/dashboard-theme.js"></script>');

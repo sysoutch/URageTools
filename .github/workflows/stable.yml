@@ -1,0 +1,32 @@
+# Installed URage Now apps download the "stable" branch. Every push to main
+# is checked first; only a passing commit moves stable forward, so a broken
+# push never reaches users.
+name: Move stable
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: move-stable
+  cancel-in-progress: false
+
+jobs:
+  check-and-move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the catalog
+        run: node scripts/check-catalog.cjs
+      - name: Move stable to this commit
+        # A plain push only fast-forwards: stable never jumps sideways.
+        run: git push origin HEAD:refs/heads/stable
