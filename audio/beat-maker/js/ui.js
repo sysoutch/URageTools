@@ -912,7 +912,8 @@ function playTrackFrom(step) {
 // Same beat, a new intro and breakdown (and the shape chosen in Song length).
 function rearrangeTrack(shape = state.track.shape) {
   rememberEdit();
-  state.track = BeatTrack.plan(shape);
+  // A custom song keeps its parts and gets new styles and twists; a chosen length lays the song out anew.
+  state.track = shape === 'custom' ? BeatTrack.restyle(state.track) : BeatTrack.plan(shape);
   ui.arrangedBar = undefined;
   if (state.isPlaying && trackMode()) { transport.trackStep = Math.min(transport.trackStep, BeatTrack.totalSteps(state.track) - 1); }
   updateControls(); persistLocal();
@@ -934,7 +935,8 @@ function initTrackControls() {
     document.querySelectorAll('[data-mode="track"], #nextTrackBtn, option[value="track"]').forEach(node => node.remove());
     return;
   }
-  shape.innerHTML = Object.entries(BeatTrack.SHAPES).map(([id, s]) => '<option value="' + id + '">' + s.label + '</option>').join('');
+  // Custom shows only once the song editor changed the song.
+  shape.innerHTML = Object.entries(BeatTrack.SHAPES).map(([id, s]) => '<option value="' + id + '">' + s.label + '</option>').join('') + '<option value="custom" hidden>Custom</option>';
   shape.addEventListener('change', () => rearrangeTrack(shape.value));
   const genre = document.getElementById('nextGenre');
   genre.addEventListener('change', () => { state.nextGenre = genre.value; persistLocal(); });
@@ -954,10 +956,14 @@ function updateTrackControls() {
   const shape = document.getElementById('trackShape');
   shape.value = state.track.shape;
   // The lengths in the menu at this tempo.
-  [...shape.options].forEach(option => { option.textContent = BeatTrack.SHAPES[option.value].label + ' · ' + trackLengthText(BeatTrack.plan(option.value)); });
+  [...shape.options].forEach(option => {
+    if (option.value === 'custom') { option.hidden = state.track.shape !== 'custom'; option.textContent = 'Custom · ' + trackLengthText(); return; }
+    option.textContent = BeatTrack.SHAPES[option.value].label + ' · ' + trackLengthText(BeatTrack.plan(option.value));
+  });
   document.getElementById('nextGenre').value = state.nextGenre;
   document.getElementById('nonstopToggle').checked = state.nonstop;
   document.getElementById('trackLength').textContent = state.track.sections.map(section => BeatTrack.SECTION_NAMES[section.kind].replace('-', '\u2011')).join(' · ');
+  if (typeof renderSongEditor === 'function') renderSongEditor();
 }
 
 // The playing step's column lit, the last one put out.
@@ -1267,6 +1273,7 @@ function initAutoControls() {
 function attachEventHandlers() {
   initSoundControls();
   initTrackControls();
+  if (typeof initSongEditor === 'function') initSongEditor();
   initGridEditing();
   ui.playBtn.addEventListener('click', startPlayback);
   ui.stopBtn.addEventListener('click', stopPlayback);

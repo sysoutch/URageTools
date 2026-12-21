@@ -86,6 +86,7 @@
       <button type="button" role="tab" id="studioTab-sequencer" aria-controls="studioPanel-sequencer" aria-selected="true" aria-label="Sequencer" title="Sequencer" data-studio-tab="sequencer"><i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i><span>Sequencer</span></button>
       <button type="button" role="tab" id="studioTab-presets" aria-controls="studioPanel-presets" aria-selected="false" aria-label="Presets" title="Presets" tabindex="-1" data-studio-tab="presets"><i class="bi bi-collection-play" aria-hidden="true"></i><span>Presets</span></button>
       <button type="button" role="tab" id="studioTab-groove" aria-controls="studioPanel-groove" aria-selected="false" aria-label="Groove" title="Groove" tabindex="-1" data-studio-tab="groove"><i class="bi bi-sliders" aria-hidden="true"></i><span>Groove</span></button>
+      <button type="button" role="tab" id="studioTab-song" aria-controls="studioPanel-song" aria-selected="false" aria-label="Song" title="Song" tabindex="-1" data-studio-tab="song"><i class="bi bi-music-note-list" aria-hidden="true"></i><span>Song</span></button>
       <button type="button" role="tab" id="studioTab-automation" aria-controls="studioPanel-automation" aria-selected="false" aria-label="Auto random" title="Auto random" tabindex="-1" data-studio-tab="automation"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>Auto random</span></button>
       <button type="button" role="tab" id="studioTab-memory" aria-controls="studioPanel-memory" aria-selected="false" aria-label="Memories" title="Memories" tabindex="-1" data-studio-tab="memory"><i class="bi bi-bookmark" aria-hidden="true"></i><span>Memories</span></button>
       <button type="button" role="tab" id="studioTab-project" aria-controls="studioPanel-project" aria-selected="false" aria-label="Project" title="Project" tabindex="-1" data-studio-tab="project"><i class="bi bi-folder2-open" aria-hidden="true"></i><span>Project</span></button>
@@ -172,7 +173,7 @@
             <label class="tool-field"><span>Next track</span><select id="nextGenre" aria-label="Next track genre"><option value="any">Any genre</option><option value="same">Same genre</option></select></label>
             <label class="tool-switch"><span><b>Non-stop</b><small>A new track follows when this one ends.</small></span><input id="nonstopToggle" type="checkbox" checked></label>
             <div class="tool-row fill">
-              <button id="rearrangeBtn" type="button" title="Same beat, a new intro and breakdown"><i class="bi bi-shuffle" aria-hidden="true"></i> Rearrange</button>
+              <button id="rearrangeBtn" type="button" title="Same beat, new styles and twists; a chosen length lays the song out anew, a custom song keeps its parts"><i class="bi bi-shuffle" aria-hidden="true"></i> Rearrange</button>
               <button id="nextTrackBtn2" type="button" title="A new random track (T)"><i class="bi bi-skip-forward-fill" aria-hidden="true"></i> Next track</button>
             </div>
           </div>
@@ -182,6 +183,28 @@
             <div class="tool-field"><label for="swing"><span>Swing</span><span class="value"><b id="swingValue">12</b>%</span></label><input id="swing" type="range" min="0" max="45" value="12"><small>Delays every second step.</small></div>
             <div class="tool-field"><label for="steps"><span>Loop length</span><span class="value"><b id="stepsValue">16</b> steps</span></label><input id="steps" type="range" min="8" max="32" value="16" step="1"><small>16 steps are one bar.</small></div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="studio-panel" id="studioPanel-song" data-studio-panel="song" role="tabpanel" aria-labelledby="studioTab-song" hidden>
+      <h2 class="visually-hidden">Song editor</h2>
+      <div class="panel-scroll">
+        <div class="song-editor">
+          <div class="song-head">
+            <div class="song-title">
+              <h3>Song</h3>
+              <small id="songSummary">8 parts · 52 bars · 1:40</small>
+            </div>
+            <div class="tool-row song-actions">
+              <select id="songAddKind" aria-label="Kind of part to add"></select>
+              <button id="songAddBtn" type="button" title="Add this part at the end"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add part</button>
+              <button id="songRerollBtn" type="button" title="New styles and twists for every part; parts, lengths and twists you chose stay"><i class="bi bi-dice-5" aria-hidden="true"></i> Reroll styles</button>
+            </div>
+          </div>
+          <p class="song-off" id="songOff" hidden><i class="bi bi-info-circle" aria-hidden="true"></i> <span>The song plays in Track mode.</span> <button id="songTrackModeBtn" type="button" class="small">Switch to Track</button></p>
+          <ol class="song-parts" id="songParts" aria-label="Parts of the song, in order"></ol>
+          <p class="song-hint"><i class="bi bi-grip-vertical" aria-hidden="true"></i> Drag a part by its handle to move it. Grooves and drops change every four bars: pick a twist for each, or leave it on Auto.</p>
         </div>
       </div>
     </section>
@@ -320,6 +343,7 @@
   <script src="js/sequencer.js?v=track"></script>
   <script src="js/ui.js?v=track"></script>
   <script src="js/deck.js?v=track"></script>
+  <script src="js/song-editor.js?v=track"></script>
   <script src="js/main.js?v=track"></script>
   <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
 

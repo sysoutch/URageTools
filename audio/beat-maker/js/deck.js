@@ -135,6 +135,7 @@ function updateSongStrip(playing) {
   if (index !== deck.lastBar) {
     deck.cells.forEach((cell, i) => { cell.classList.toggle('now', i === index); cell.classList.toggle('played', index >= 0 && i < index); });
     deck.lastBar = index;
+    if (typeof markSongRow === 'function') markSongRow(index);
   }
   if (where && deck.cells[index]) {
     const fill = deck.cells[index].firstChild;

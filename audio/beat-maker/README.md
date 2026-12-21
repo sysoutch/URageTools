@@ -31,12 +31,19 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
 - Variation: each hit a little different (loudness, pitch, brightness) with accents on the beat.
 - Three play modes in the deck: Loop (the pattern as written), Party (fills, breakdowns, build-ups and drops over 16
   bars; the grid shows what each bar leaves out and adds) and Track, the default.
-- Track mode plays A and B as a whole song: intro, groove, build-ups with snare rolls and risers, drops with an impact,
+- Track mode plays A and B as a whole song: intro, groove, build-ups with a riser and one of six styles (snare roll,
+  clap roll, kick roll, tom run, stutter, strip-down), drops with an impact,
   a breakdown and an outro that fades out, with fills and crashes between parts. Grooves and drops change every four
   bars (the other pattern for a while, busy or half hats, extra percussion, double claps, stabs, no kick, a kick roll)
   and end each phrase on a different fill (toms, snare or clap roll, a stop); the deck names the current twist. Three
   lengths (Short 32 bars, Club 52 bars, Extended 96 bars), a timeline in the deck to jump to any part, and Rearrange
   for a new order and new twists.
+- Filter sweeps and echo in Track mode: filter intros open up, build-ups thin out the low end until the drop brings it
+  back at once, breakdowns are filtered, the outro closes as it fades, and the hits before a drop or a stop echo into
+  the gap. A limiter keeps the song from clipping.
+- Song editor (Song view): every part as a row with its start time, kind, length, pattern, style and a twist for each
+  four bars (or Auto). Drag parts by their handle or move them with the arrows, play from any part, copy, remove and
+  add parts, and reroll every style and twist at once. Edits make the song Custom and work with undo and autosave.
 - Next track (deck button, the Groove view or T) makes a new song: a new genre (or the same one), tempo, key, kit,
   title and a matching B. Non-stop rolls on to a new track when a song ends. In Track mode a preset becomes a song too,
   with B a variation of it.
@@ -56,6 +63,7 @@ Offline browser sequencer for sketching simple beats and musical loops inside th
   Random falls back to plain dice and the genre controls hide.
 - `js/beat-track.js`: Track mode: song shapes, what each part leaves out and adds, and new tracks. Optional: without it
   the deck offers Loop and Party only.
+- `js/song-editor.js`: the Song view.
 - `js/ui.js`, `js/deck.js`, `js/sequencer.js`: the editor and transport.
 - `js/project.js`, `js/wav-export.js`: project files, edit history, and audio rendering.
 

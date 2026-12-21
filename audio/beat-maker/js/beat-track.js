@@ -36,9 +36,20 @@
   // The same, short enough for a four-bar part of the timeline.
   const SHORT_NAMES = { ...SECTION_NAMES, build: 'Build', break: 'Break' };
   const KINDS = Object.keys(SECTION_NAMES);
-  // How an intro and a breakdown can go; each track picks one, so two tracks never open the same way.
-  const INTRO_STYLES = ['drums', 'keys', 'filter'];
-  const BREAK_STYLES = ['keys', 'perc', 'half'];
+  // How an intro, a build-up, a breakdown and a drop can go; each track picks, so two tracks never go the same way.
+  const STYLES = {
+    intro: ['drums', 'keys', 'filter'],
+    build: ['snare', 'claps', 'kick', 'toms', 'stutter', 'strip'],
+    break: ['keys', 'perc', 'half'],
+    drop: ['main', 'lift'],
+  };
+  const STYLE_NAMES = {
+    drums: 'Drums first', keys: 'Keys first', filter: 'Filter opens',
+    snare: 'Snare roll', claps: 'Clap roll', kick: 'Kick roll', toms: 'Tom run', stutter: 'Stutter', strip: 'Strip-down',
+    perc: 'Percussion', half: 'Half-time', main: 'Main', lift: 'Lift',
+  };
+  // Kept for the names used before build styles: a breakdown "keys" means keys only.
+  const INTRO_STYLES = STYLES.intro, BREAK_STYLES = STYLES.break;
 
   const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
   // A small seeded random (mulberry32): the same seed gives the same numbers.
@@ -72,11 +83,13 @@
   // How a phrase ends: a tom fill, a snare roll, a clap roll, a stop (everything but the keys out), or nothing.
   const FILLS = ['toms', 'snare', 'claps', 'stop', 'toms', 'none'];
   const PHRASE = 4;
+  // A low-pass this high is open.
+  const OPEN = 18000;
   const phraseCache = new Map();
   // The phrases of one section: [{ variant, fill }] per four bars. A variant never plays twice in a row.
   function phrasesOf(track, index) {
     const section = track.sections[index];
-    const key = (track.seed || 0) + ':' + index + ':' + section.kind + ':' + section.bars + ':' + (section.style || '');
+    const key = (track.seed || 0) + ':' + index + ':' + section.kind + ':' + section.bars + ':' + (section.style || '') + ':' + (section.twists || []).join(',');
     if (phraseCache.has(key)) return phraseCache.get(key);
     const r = seeded((track.seed || 1) * 31 + index * 977 + 7);
     const pool = PHRASES[section.kind], list = [];
@@ -86,6 +99,9 @@
         const previous = list[p - 1].variant;
         variant = pick(r, pool.filter((v) => v !== previous && !(v === 'openhats' && section.style === 'lift')));
       }
+      // A twist chosen in the song editor wins; the random pick above still runs, so the others stay as they were.
+      const chosen = section.twists && section.twists[p];
+      if (pool && chosen) variant = chosen;
       const fill = pool ? (variant === 'kickRoll' ? 'none' : pick(r, FILLS)) : 'toms';
       list.push({ variant, fill });
     }
@@ -98,26 +114,57 @@
   function plan(shape = 'club', r = Math.random) {
     const id = SHAPES[shape] ? shape : 'club';
     const intro = pick(r, INTRO_STYLES), brk = pick(r, BREAK_STYLES);
-    let drops = 0;
+    let drops = 0, build = null;
     const sections = SHAPES[id].sections.map(([kind, bars, pattern]) => {
       const section = { kind, bars, pattern };
       if (kind === 'intro') section.style = intro;
       if (kind === 'break') section.style = brk;
       if (kind === 'drop' && drops++ > 0) section.style = 'lift';
+      // Two build-ups never go the same way.
+      if (kind === 'build') build = section.style = pick(r, STYLES.build.filter((style) => style !== build));
       return section;
     });
     return { shape: id, seed: newSeed(r), sections };
   }
 
+  // The same parts with new styles and new twists (a new seed); twists chosen by hand and drops' lift stay.
+  function restyle(track, r = Math.random) {
+    let build = null;
+    const sections = track.sections.map((section) => {
+      const s = { ...section };
+      if (section.twists) s.twists = [...section.twists];
+      if (s.kind === 'intro' || s.kind === 'break') s.style = pick(r, STYLES[s.kind]);
+      if (s.kind === 'build') build = s.style = pick(r, STYLES.build.filter((style) => style !== build));
+      return s;
+    });
+    return { ...track, seed: newSeed(r), sections };
+  }
+
+  // A new part of `kind` for the song editor, with a style of its kind.
+  function newSection(kind, r = Math.random) {
+    const bars = { intro: 4, groove: 8, build: 4, drop: 8, break: 8, outro: 4 }[kind] || 8;
+    const section = { kind, bars, pattern: kind === 'drop' ? 'B' : 'A' };
+    if (STYLES[kind] && kind !== 'drop') section.style = pick(r, STYLES[kind]);
+    return section;
+  }
+
   // A track read from a saved project: only known kinds, 1-32 bars, patterns A or B; anything else gives a new plan.
   function normalize(input) {
     const fresh = plan(input && SHAPES[input.shape] ? input.shape : 'club');
+    if (input && input.shape === 'custom') fresh.shape = 'custom';
     if (!input || !Array.isArray(input.sections) || !input.sections.length || input.sections.length > 24) return fresh;
     const sections = [];
     for (const s of input.sections) {
       if (!s || !KINDS.includes(s.kind) || !Number.isInteger(s.bars) || s.bars < 1 || s.bars > 32 || !['A', 'B'].includes(s.pattern)) return fresh;
       const section = { kind: s.kind, bars: s.bars, pattern: s.pattern };
-      if (typeof s.style === 'string' && s.style.length < 16) section.style = s.style;
+      // Older tracks had no build style: they play the snare roll they always had.
+      if (STYLES[s.kind] && STYLES[s.kind].includes(s.style)) section.style = s.style;
+      else if (s.kind === 'build') section.style = 'snare';
+      // Twists set by hand in the song editor, one per four-bar phrase ('' leaves it to the track).
+      if (PHRASES[s.kind] && Array.isArray(s.twists)) {
+        const twists = s.twists.slice(0, 8).map((t) => (t === 'plain' || PHRASES[s.kind].includes(t) ? t : ''));
+        if (twists.some(Boolean)) section.twists = twists;
+      }
       sections.push(section);
     }
     const seed = Number.isInteger(input.seed) && input.seed > 0 && input.seed < 2 ** 31 ? input.seed : fresh.seed;
@@ -159,6 +206,9 @@
     let silent = [], thin = [];
     const extras = [];
     let gain = 1;
+    // The track's filters (Hz) and its echo send (0-1), and the pattern step played (a stutter repeats one).
+    let lowpass = OPEN, highpass = 20, echo = 0, step = null;
+    const length = section.bars * BAR, through = into / Math.max(1, length - 1);
     switch (section.kind) {
       case 'intro': {
         const early = sectionBar < half;
@@ -166,18 +216,38 @@
         else if (section.style === 'filter') { silent = early ? ['bass', 'chord', 'snare', 'clap'] : ['bass']; thin = early ? ['hats'] : []; }
         else silent = early ? ['bass', 'chord', 'snare', 'clap'] : ['bass'];
         if (sectionBar === 0 && inBar === 0) extras.push({ voice: 'crash', lane: 'fx', level: 0.5 });
+        // A filter intro opens from a muffled thud; keys first start a little dark.
+        if (section.style === 'filter') lowpass = 250 * Math.pow(OPEN / 250, through);
+        else if (section.style === 'keys') lowpass = early ? 1800 * Math.pow(OPEN / 1800, sectionBar / Math.max(1, half)) : OPEN;
         break;
       }
       case 'build': {
         silent = ['bass'];
-        const pos = into, length = section.bars * BAR, quarter = length / 4;
+        const pos = into, length = section.bars * BAR, quarter = length / 4, rise = pos / length;
         // The roll speeds up: quarters, eighths, sixteenths, then the last stretch on every step, getting louder.
-        const gap = pos < quarter ? 4 : pos < quarter * 2 ? 2 : 1;
-        if (pos % gap === 0) extras.push({ voice: 'snare', lane: 'snare', level: 0.3 + 0.55 * pos / length });
+        const gap = pos < quarter ? 4 : pos < quarter * 2 ? 2 : 1, onRoll = pos % gap === 0;
+        const style = section.style || 'snare';
+        if (style === 'snare' && onRoll) extras.push({ voice: 'snare', lane: 'snare', level: 0.3 + 0.55 * rise });
+        // The same roll on the kit's clap, or on the kick (its own kick pattern left out).
+        if (style === 'claps' && onRoll) extras.push({ lane: 'clap', level: 0.35 + 0.55 * rise });
+        if (style === 'kick') { silent.push('kick'); if (onRoll) extras.push({ lane: 'kick', level: 0.45 + 0.5 * rise }); }
+        // Toms climbing in pitch.
+        if (style === 'toms' && onRoll) extras.push({ voice: 'tom', lane: 'perc', level: 0.5 + 0.45 * rise, arg: 95 + 230 * rise });
+        // Stutter: the second half repeats the bar's first beat, then its first half beat, faster and faster.
+        if (style === 'stutter' && pos >= length / 2) { step = inBar - (inBar % (pos < quarter * 3 ? 4 : 2)); if (onRoll) extras.push({ lane: 'snare', level: 0.3 + 0.4 * rise }); }
+        // Strip-down: the beat falls away to the keys and the riser, and a shout ends it.
+        if (style === 'strip') {
+          silent = pos < length / 2 ? ['bass', 'perc'] : ['bass', 'perc', 'kick', 'snare', 'clap'];
+          thin = ['hats'];
+          if (sectionBar === last && inBar === 4) extras.push({ voice: 'hey', lane: 'clap', level: 0.9 });
+        }
         if (pos === 0) extras.push({ voice: 'riser', lane: 'fx', level: 1, steps: length });
-        // The last half bar holds its breath before the drop.
+        // The last half bar holds its breath before the drop, its last hits echoing into it.
         if (sectionBar === last && inBar >= 8) silent = LANES.filter((key) => key !== 'fx');
-        if (sectionBar < 2 && section.bars > 4) thin = ['hats'];
+        if (sectionBar === last && inBar >= 4 && inBar < 8) echo = 0.55;
+        if (sectionBar < 2 && section.bars > 4 && style !== 'strip') thin = ['hats'];
+        // The low end thins out as the build rises; the drop brings it back at once.
+        highpass = 30 * Math.pow((style === 'strip' ? 1400 : 800) / 30, rise);
         break;
       }
       case 'drop':
@@ -191,12 +261,21 @@
         // A half-time break keeps one kick a bar and the snare on three.
         if (section.style === 'half') { thin.push('kick', 'snare'); }
         if (into === 0) extras.push({ voice: 'crash', lane: 'fx', level: 0.6 });
+        // Keys breaks open up slowly from dark, percussion breaks lose their low end, half-time stays warm.
+        if (section.style === 'keys') lowpass = 600 * Math.pow(6000 / 600, through);
+        else if (section.style === 'perc') highpass = 260;
+        else lowpass = 1800;
         break;
       case 'outro': {
         silent = sectionBar >= half ? ['bass', 'chord', 'clap', 'snare'] : ['chord'];
         // The last half of the outro fades out to silence.
-        const fadeFrom = half * BAR, length = section.bars * BAR;
-        if (into >= fadeFrom) gain = Math.max(0, 1 - (into - fadeFrom) / (length - fadeFrom));
+        const fadeFrom = half * BAR;
+        if (into >= fadeFrom) {
+          const out = (into - fadeFrom) / Math.max(1, length - fadeFrom);
+          gain = Math.max(0, 1 - out);
+          // ...and closes its filter on the way.
+          lowpass = OPEN * Math.pow(400 / OPEN, out);
+        }
         if (into === 0) extras.push({ voice: 'crash', lane: 'fx', level: 0.6 });
         break;
       }
@@ -204,7 +283,7 @@
         if (into === 0 && where.index > 0) extras.push({ voice: 'crash', lane: 'fx', level: 0.6 });
     }
     // This phrase's twist (grooves and drops).
-    const step = into % pattern.steps, has = (lane) => pattern.lanes[lane].steps[step];
+    const here = into % pattern.steps, has = (lane) => pattern.lanes[lane].steps[here];
     const barInPhrase = sectionBar % PHRASE;
     switch (where.variant) {
       case 'stripped': silent = silent.concat('chord', 'perc'); break;
@@ -233,9 +312,15 @@
       if (where.fill === 'toms' || !where.fill) extras.push({ voice: 'tom', lane: 'perc', level: 0.85, arg: [200, 170, 140, 115][n] });
       else if (where.fill === 'snare') { if (!has('snare')) extras.push({ lane: 'snare', level: 0.45 + n * 0.12 }); }
       else if (where.fill === 'claps') { if (n % 2 === 1 || n === 2) { if (!has('clap')) extras.push({ lane: 'clap', level: 0.5 + n * 0.1 }); } }
-      else if (where.fill === 'stop' && n >= 2) silent = LANES.filter((key) => key !== 'chord' && key !== 'fx');
+      else if (where.fill === 'stop') {
+        // The last beats stop; the hits before them echo into the gap.
+        if (n >= 2) silent = LANES.filter((key) => key !== 'chord' && key !== 'fx');
+        else echo = 0.5;
+      }
     }
-    return { section: section.kind, variant: where.variant || 'plain', silent, thin, extras, gain };
+    // The pattern step a stutter plays instead, in the pattern's own loop.
+    const playStepAt = step === null ? null : (here - inBar + step + pattern.steps) % pattern.steps;
+    return { section: section.kind, variant: where.variant || 'plain', silent, thin, extras, gain, lowpass, highpass, echo, step: playStepAt };
   }
 
   // Whether a thinned lane still plays at this step of its bar: the beat only (and a half-time snare on three).
@@ -247,11 +332,46 @@
 
   // Plays one step of the track: the pattern's step `step` with the track's arrangement applied. `pattern` is the
   // section's pattern (playing at `bpm`). Returns the arrangement, for the display.
+  // The track's own filters and echo, made once for each output: low-pass, then high-pass, into a limiter and the
+  // output, with a send from there to a dark, fading echo. Every step of the track steers them (the arrangement's lowpass, highpass
+  // and echo). Loop and Party mode don't pass through it.
+  const chains = new WeakMap();
+  function chainFor(ctx, out) {
+    let chain = chains.get(out);
+    if (chain) return chain;
+    const lowpass = ctx.createBiquadFilter(), highpass = ctx.createBiquadFilter();
+    lowpass.type = 'lowpass'; lowpass.frequency.value = OPEN; lowpass.Q.value = 0.7;
+    highpass.type = 'highpass'; highpass.frequency.value = 20; highpass.Q.value = 1.2;
+    const send = ctx.createGain(), delay = ctx.createDelay(2), feedback = ctx.createGain(), tone = ctx.createBiquadFilter();
+    send.gain.value = 0; feedback.gain.value = 0.42; tone.type = 'lowpass'; tone.frequency.value = 2600;
+    // A fast limiter last: a filter peak or the echo on top of a loud hit never clips.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -4; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.12;
+    lowpass.connect(highpass); highpass.connect(limiter); limiter.connect(out);
+    highpass.connect(send); send.connect(delay); delay.connect(tone); tone.connect(feedback); feedback.connect(delay); tone.connect(limiter);
+    chain = { input: lowpass, lowpass, highpass, send, delay };
+    chains.set(out, chain);
+    return chain;
+  }
+  // Moves a filter or level to `value` from `time`: at once at the start of a part, smoothly within one.
+  function steer(param, value, time, jump, smooth) {
+    param.cancelScheduledValues(time);
+    if (jump) param.setValueAtTime(value, time);
+    else param.setTargetAtTime(value, time, smooth);
+  }
+
   function playStep(ctx, out, track, trackStep, pattern, step, time) {
     const where = at(track, trackStep);
     if (!where) return null;
     const next = track.sections[where.index + 1];
     const plan = arrangement(where, next, pattern);
+    const chain = chainFor(ctx, out), spb = E.secondsPerStep(pattern), jump = where.into === 0;
+    steer(chain.lowpass.frequency, Math.min(plan.lowpass, ctx.sampleRate / 2 - 100), time, jump, spb * 0.6);
+    steer(chain.highpass.frequency, plan.highpass, time, jump, spb * 0.6);
+    steer(chain.send.gain, plan.echo, time, false, 0.01);
+    chain.delay.delayTime.setValueAtTime(Math.min(1.9, spb * 3), time);
+    out = chain.input;
+    if (plan.step !== null) step = plan.step;
     const inBar = where.into % BAR;
     // Solo and mute stay as set; a lane the section leaves out is muted on top. (Solo is folded into mute, so a
     // soloed lane the section silences doesn't let every other lane back in.)
@@ -263,7 +383,7 @@
     });
     const view = { ...pattern, lanes, party: false, volume: pattern.volume * plan.gain };
     E.playStep(ctx, out, view, step, time);
-    const drums = (pattern.volume / 100) * plan.gain, spb = E.secondsPerStep(pattern);
+    const drums = (pattern.volume / 100) * plan.gain;
     plan.extras.forEach((hit) => {
       if (hit.voice) { E.voices[hit.voice](ctx, out, time, drums * hit.level, hit.steps ? hit.steps * spb : hit.arg); return; }
       // An added hit of a lane, in that lane's own sound: the step played with only that lane on.
@@ -308,5 +428,5 @@
     return { A, B, track: plan(shape, r), genre: genreId, title: name, groove: first.grooveName, keyName: first.keyName };
   }
 
-  root.BeatTrack = { BAR, SHAPES, SECTION_NAMES, SHORT_NAMES, PHRASE_NAMES, plan, normalize, totalBars, totalSteps, at, starts, arrangement, thinnedOn, playStep, nextTrack };
+  root.BeatTrack = { BAR, SHAPES, SECTION_NAMES, SHORT_NAMES, PHRASE_NAMES, PHRASES, PHRASE, STYLES, STYLE_NAMES, KINDS, newSection, restyle, phrases: phrasesOf, plan, normalize, totalBars, totalSteps, at, starts, arrangement, thinnedOn, playStep, nextTrack };
 })(typeof window !== 'undefined' ? window : globalThis);
