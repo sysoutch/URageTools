@@ -15,7 +15,7 @@
   --ui-field: color-mix(in srgb, var(--tool-bg, #120d0d) 80%, #000);
   --ui-line: color-mix(in srgb, var(--ui-text) 12%, transparent);
   --ui-line-strong: color-mix(in srgb, var(--ui-text) 24%, transparent);
-  --ui-muted: color-mix(in srgb, var(--ui-text) 68%, var(--tool-bg, #120d0d));
+  --ui-muted: color-mix(in srgb, var(--ui-text) 72%, var(--tool-bg, #120d0d));
   --ui-accent: var(--tool-accent, #ff8a4d);
   --ui-accent-hover: color-mix(in srgb, var(--ui-accent) 86%, #fff);
   --ui-accent-soft: color-mix(in srgb, var(--ui-accent) 16%, transparent);
@@ -38,23 +38,36 @@
   --ui-gap: 16px;
   --ui-focus: 0 0 0 2px var(--ui-bg), 0 0 0 4px var(--ui-accent);
 }
+html[data-tool-light] {
+  --ui-bg: var(--tool-bg);
+  --ui-panel: color-mix(in srgb, var(--tool-bg) 42%, #fff);
+  --ui-raised: color-mix(in srgb, var(--tool-bg) 66%, #fff);
+  --ui-hover: color-mix(in srgb, var(--tool-bg) 92%, var(--ui-text));
+  --ui-field: color-mix(in srgb, var(--tool-bg) 12%, #fff);
+  --ui-muted: color-mix(in srgb, var(--ui-text) 80%, var(--tool-bg));
+  --ui-accent-text: color-mix(in srgb, var(--ui-accent) 80%, var(--ui-text));
+}
+/* The app's own light theme is all white, so it brings its own surfaces. */
 html[data-dashboard-theme="light"] {
-  color-scheme: light;
   --ui-bg: #eef1f6;
   --ui-panel: #ffffff;
   --ui-raised: #f3f5f9;
   --ui-hover: #e6eaf1;
   --ui-field: #ffffff;
+  --ui-accent-text: color-mix(in srgb, var(--ui-accent) 48%, var(--ui-text));
+  --ui-tick: color-mix(in srgb, var(--ui-accent) 62%, var(--ui-text));
+}
+/* Every light theme; dashboard-theme.js sets the attribute from the theme's colors. */
+html[data-tool-light] {
+  color-scheme: light;
   --ui-line: color-mix(in srgb, var(--ui-text) 14%, transparent);
   --ui-line-strong: color-mix(in srgb, var(--ui-text) 30%, transparent);
   --ui-accent-hover: color-mix(in srgb, var(--ui-accent) 88%, #000);
   --ui-accent-soft: color-mix(in srgb, var(--ui-accent) 24%, transparent);
-  --ui-accent-text: color-mix(in srgb, var(--ui-accent) 48%, var(--ui-text));
-  --ui-tick: color-mix(in srgb, var(--ui-accent) 62%, var(--ui-text));
   --ui-thumb: #fff;
-  --ui-success: #17753f;
-  --ui-warning: #8a5a00;
-  --ui-danger: #b3263a;
+  --ui-success: #0d5a2d;
+  --ui-warning: #684300;
+  --ui-danger: #961a2d;
 }
 
 /* ---------- Base ---------- */

@@ -202,7 +202,7 @@
       "category": "art",
       "slug": "seamless-texture-maker",
       "title": "Seamless Texture Maker",
-      "description": "Create professional, tiling seamless textures for 3D models, web designs, and more with this powerful online tool.",
+      "description": "Make a texture repeat horizontally, vertically, or in both directions. Edit and export locally in the browser.",
       "href": "/art/seamless-texture-maker/",
       "thumbnail": "/art/seamless-texture-maker/thumbnail.png"
     },
@@ -625,7 +625,7 @@
       "category": "plan",
       "slug": "roadmap-builder",
       "title": "Roadmap Builder",
-      "description": "This tool helps you create and visualize project roadmaps. It's useful for planning software development, game projects, or any multi-phase initiative.",
+      "description": "Put the milestones of a project in order and see them on one line. It's useful for planning software development, game projects, or any multi-phase initiative.",
       "href": "/plan/roadmap-builder/",
       "thumbnail": "/plan/roadmap-builder/thumbnail.png"
     },

@@ -106,7 +106,7 @@
 .node-list { margin: 4px 0 0; padding-left: 14px; font-size: 12px; line-height: 18px; }
 .node.note .node-list { padding: 0; white-space: pre-wrap; }
 .node-footer { display: flex; justify-content: flex-end; padding: 0 12px 10px; }
-.pill { max-width: 100%; padding: 2px 9px; overflow: hidden; border-radius: 5px; background: color-mix(in srgb, var(--ink) 15%, transparent); color: var(--ink); font-size: 12px; font-weight: 500; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.pill { max-width: 100%; padding: 2px 9px; overflow: hidden; border-radius: 5px; background: color-mix(in srgb, var(--ink) 15%, transparent); color: color-mix(in srgb, var(--ink) 55%, var(--ui-text)); font-size: 12px; font-weight: 500; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .port { position: absolute; z-index: 2; width: 14px; height: 14px; margin: -7px; border: 2px solid var(--ui-panel); border-radius: 50%; background: var(--ink); opacity: 0; cursor: crosshair; }
 .port::after { content: ""; position: absolute; inset: -7px; }
 :is(.node:hover, .node.selected) .port, body.connect-mode .port { opacity: 1; }

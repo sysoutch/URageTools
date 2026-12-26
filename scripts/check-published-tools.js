@@ -22,9 +22,12 @@ for (const tool of catalog.tools) {
     }
     const wrapper = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
     const standalone = fs.readFileSync(path.join(dir, 'tool.html'), 'utf8');
-    assert(wrapper.includes('<nav class="navbar">') && wrapper.includes('<footer>'), `${tool.id}: site shell`);
+    // Tools with "workspace": true in tool.json fill the window under a slim toolbar.
+    const manifest = path.join(root, tool.category, tool.slug, 'tool.json');
+    const workspace = fs.existsSync(manifest) && JSON.parse(fs.readFileSync(manifest, 'utf8')).workspace === true;
+    assert(workspace ? wrapper.includes('<nav class="tool-workspace-toolbar"') : wrapper.includes('<nav class="navbar">') && /<footer[ >]/.test(wrapper), `${tool.id}: site shell`);
     assert(wrapper.includes('id="tool-frame" src="./tool.html"'), `${tool.id}: iframe`);
-    assert(wrapper.includes('Open in new window') && wrapper.includes('rel="noopener noreferrer"'));
+    assert(/open in new window/i.test(wrapper) && wrapper.includes('rel="noopener noreferrer"'));
     assert(standalone.includes('dashboard-theme.js'), `${tool.id}: dashboard theme`);
 }
 const fixture = { category: 'test', slug: 'safe', title: 'A "title" <tag>', description: 'Text & details', thumbnail: '' };
