@@ -50,10 +50,12 @@ function workspaceShell(header, footer, title, frame) {
 <body class="tool-workspace">
     <main class="tool-workspace-main" aria-label="${title}">
         <nav class="tool-workspace-toolbar" aria-label="Workspace navigation">
-            <a class="tool-workspace-action" href="/tools/web/" aria-label="Back to Tools"><span aria-hidden="true">←</span> Tools</a>
+            <a class="tool-workspace-home" href="/" aria-label="URage homepage"><img src="/images/urage-logo.png" alt="" width="28" height="28"></a>
+            <a class="tool-workspace-action" href="/tools/">All tools</a>
+            <h1 class="tool-workspace-title">${title}</h1>
             <div class="tool-workspace-actions">
                 ${themeSelect}
-                <a class="tool-workspace-action" id="tool-open-window" href="./tool.html" target="_blank" rel="noopener noreferrer" aria-label="Open in new window">Pop out <span aria-hidden="true">↗</span></a>
+                <a class="tool-workspace-action" id="tool-open-window" href="./tool.html" target="_blank" rel="noopener noreferrer" aria-label="Open in new window" title="Open in new window"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4"/></svg><span>New window</span></a>
             </div>
         </nav>
         ${frame}
@@ -98,13 +100,13 @@ function publishToolPages({ sourceDir, targetDir, shell, baseUrl }) {
         const frame = `<iframe id="tool-frame" src="./tool.html" title="${title}" allow="fullscreen; clipboard-read; clipboard-write; autoplay" allowfullscreen></iframe>`;
         const workspace = manifest.workspace === true;
         const body = workspace ? workspaceShell(header, footer, title, frame) : `${header}<main class="tool-page" id="view-tools">
-<section class="tool-page-heading"><a class="chip" href="/tools/web/">Back to Tools</a>
-<h1>${title}</h1><p>${escape(tool.description)}</p>
+<section class="tool-page-heading"><div><a class="catalog-detail-back" href="/tools/">All tools</a>
+<h1>${title}</h1><p>${escape(tool.summary || tool.description)}</p></div>
 <a class="chip" id="tool-open-window" href="./tool.html" target="_blank" rel="noopener noreferrer">Open in new window</a></section>
 ${frame}
 </main>${footer}`;
         let page = metadata(body, tool, baseUrl);
-        const stylesheet = 'tool-page.css?v=3';
+        const stylesheet = 'tool-page.css?v=4';
         page = page.replace('</head>', `<link rel="stylesheet" href="/tools/shared/${stylesheet}">\n</head>`)
             .replace('</body>', '<script src="/tools/shared/tool-page.js?v=2"></script>\n</body>');
         fs.writeFileSync(path.join(dir, 'index.html'), page);

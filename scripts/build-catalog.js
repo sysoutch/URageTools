@@ -14,12 +14,20 @@ function readJson(filePath, fallback) {
     }
 }
 
+// Words a folder name cannot spell right: short forms, and words that belong apart.
+const WORDS = {
+    '3d': '3D', ai: 'AI', ascii: 'ASCII', css: 'CSS', scss: 'SCSS', csharp: 'C#', gif: 'GIF', html: 'HTML', og: 'OG',
+    qr: 'QR', sfx: 'SFX', svg: 'SVG', and: 'and', to: 'to', normalmap: 'Normal Map', gamejuice: 'Game Juice', blindlevel: 'Blind Level'
+};
+
 function titleFromSlug(slug) {
-    return slug
-        .replace(/[-_]+/g, ' ')
-        .replace(/\b3d\b/gi, '3D')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    return slug.split(/[-_]+/)
+        .map((word) => WORDS[word.toLowerCase()] || word.replace(/^\w/, (letter) => letter.toUpperCase()))
+        .join(' ');
 }
+
+// One plain line per tool for the cards and the search. The longer description stays for the tool's own page data.
+const summaries = readJson(path.join(__dirname, 'summaries.json'), {});
 
 function descriptionFromReadme(readme) {
     return String(readme || '')
@@ -68,6 +76,7 @@ fs.readdirSync(root, { withFileTypes: true })
                     slug: entry.name,
                     title: manifest.title || titleFromSlug(entry.name),
                     description: plainDescription(manifest.description || readmeDescription || htmlDescription || `Use ${manifest.title || titleFromSlug(entry.name)} online with this free URage browser tool.`),
+                    ...(summaries[`${categoryId}/${entry.name}`] ? { summary: summaries[`${categoryId}/${entry.name}`] } : {}),
                     href: `/${categoryId}/${entry.name}/`,
                     thumbnail: fs.existsSync(path.join(toolPath, 'thumbnail.png'))
                         ? `/${categoryId}/${entry.name}/thumbnail.png`

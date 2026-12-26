@@ -24,6 +24,8 @@ The local starter and catalog pages reuse the URage main-site navigation, ticker
 `scripts/build-catalog.js` discovers category/tool folders, updates their static
 Open Graph/Twitter metadata, and ensures the shared dashboard theme loader is
 present. Add `tool.json` with a concise title and description for new tools.
+The cards on /tools/ use `thumbnail-small.webp` (640x360) next to `thumbnail.png` when it exists; make one for every new tool.
+Its one-line text comes from `scripts/summaries.json`.
 Existing `thumbnail.png` files supply social images; missing thumbnails use
 `shared/tool-cover.png`. Images and canonical URLs are absolute URage website
 URLs, so previews do not depend on a crawler executing JavaScript.
