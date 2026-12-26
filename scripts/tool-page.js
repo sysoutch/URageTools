@@ -29,17 +29,21 @@ function metadata(html, tool, baseUrl = 'https://urage.net', prefix = '/tools') 
         .replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n'));
 }
 
-function workspaceShell(header, title, frame) {
+function workspaceShell(header, footer, title, frame) {
     const stylesheet = header.match(/<link\b[^>]*\bhref=["']\/css\/style(?:\.min)?\.css(?:\?[^"']*)?["'][^>]*>/i)?.[0]
         || '<link rel="stylesheet" href="/css/style.css">';
     const themeSelect = header.match(/<select\b[^>]*\bid=["']themeSelect["'][^>]*>[\s\S]*?<\/select>/i)?.[0]
-        .replace(/\n[ \t]*(?=<option)/g, '\n                    ')
+        .replace(/\n[ \t]*(?=<\/?opt)/g, '\n                    ')
         .replace(/\n[ \t]*(?=<\/select>)/g, '\n                ') || '';
+    // The site's own scripts: theme-init picks the theme before the page paints, site-chrome runs the picker.
+    const themeScript = header.match(/<script\b[^>]*\bsrc=["']\/js\/theme-init[^>]*><\/script>/i)?.[0] || '<script src="/js/theme-init.js"></script>';
+    const chromeScript = footer.match(/<script\b[^>]*\bsrc=["']\/js\/site-chrome[^>]*><\/script>/i)?.[0] || '<script src="/js/site-chrome.js" defer></script>';
     return `<!DOCTYPE html>
 <html lang="en" data-theme="modern-dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    ${themeScript}
     <link rel="icon" type="image/png" href="/images/urage-logo.png">
     ${stylesheet}
 </head>
@@ -54,6 +58,7 @@ function workspaceShell(header, title, frame) {
         </nav>
         ${frame}
     </main>
+    ${chromeScript}
 </body>
 </html>
 `;
@@ -92,16 +97,16 @@ function publishToolPages({ sourceDir, targetDir, shell, baseUrl }) {
         const title = escape(tool.title);
         const frame = `<iframe id="tool-frame" src="./tool.html" title="${title}" allow="fullscreen; clipboard-read; clipboard-write; autoplay" allowfullscreen></iframe>`;
         const workspace = manifest.workspace === true;
-        const body = workspace ? workspaceShell(header, title, frame) : `${header}<main class="tool-page" id="view-tools">
+        const body = workspace ? workspaceShell(header, footer, title, frame) : `${header}<main class="tool-page" id="view-tools">
 <section class="tool-page-heading"><a class="chip" href="/tools/web/">Back to Tools</a>
 <h1>${title}</h1><p>${escape(tool.description)}</p>
 <a class="chip" id="tool-open-window" href="./tool.html" target="_blank" rel="noopener noreferrer">Open in new window</a></section>
 ${frame}
 </main>${footer}`;
         let page = metadata(body, tool, baseUrl);
-        const stylesheet = workspace ? 'tool-page.css?v=2' : 'tool-page.css';
+        const stylesheet = 'tool-page.css?v=3';
         page = page.replace('</head>', `<link rel="stylesheet" href="/tools/shared/${stylesheet}">\n</head>`)
-            .replace('</body>', '<script src="/tools/shared/tool-page.js"></script>\n</body>');
+            .replace('</body>', '<script src="/tools/shared/tool-page.js?v=2"></script>\n</body>');
         fs.writeFileSync(path.join(dir, 'index.html'), page);
     }
     return catalog.tools.length;

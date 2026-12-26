@@ -25,7 +25,7 @@ for (const tool of catalog.tools) {
     // Tools with "workspace": true in tool.json fill the window under a slim toolbar.
     const manifest = path.join(root, tool.category, tool.slug, 'tool.json');
     const workspace = fs.existsSync(manifest) && JSON.parse(fs.readFileSync(manifest, 'utf8')).workspace === true;
-    assert(workspace ? wrapper.includes('<nav class="tool-workspace-toolbar"') : wrapper.includes('<nav class="navbar">') && /<footer[ >]/.test(wrapper), `${tool.id}: site shell`);
+    assert(workspace ? wrapper.includes('<nav class="tool-workspace-toolbar"') : wrapper.includes('<nav class="navbar"') && wrapper.includes('/js/site-chrome') && /<footer[ >]/.test(wrapper), `${tool.id}: site shell`);
     assert(wrapper.includes('id="tool-frame" src="./tool.html"'), `${tool.id}: iframe`);
     assert(/open in new window/i.test(wrapper) && wrapper.includes('rel="noopener noreferrer"'));
     assert(standalone.includes('dashboard-theme.js'), `${tool.id}: dashboard theme`);

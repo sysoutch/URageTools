@@ -6,14 +6,6 @@ html[data-theme] .tool-page-heading h1 { text-shadow: none; }
 .tool-page-heading p { color: var(--text-dim); max-width: 80ch; margin-bottom: 1rem; }
 #tool-frame { display: block; width: 100%; height: max(650px, 80vh); border: 1px solid var(--border); background: var(--bg); }
 @media (max-width: 640px) { #tool-frame { height: 85vh; min-height: 560px; } }
-@media (max-width: 960px) {
-  .navbar:not(.menu-open) .nav-menu { display: none; visibility: hidden; pointer-events: none; }
-  .navbar.menu-open .nav-menu { visibility: visible; pointer-events: auto; }
-  .navbar .nav-actions .theme-control, .navbar #searchButton { width: 40px; height: 40px; min-width: 40px; position: relative; display: grid; place-items: center; }
-  .navbar .nav-actions .theme-control .theme-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; }
-  .navbar .search-label, .navbar .now-nav-label { display: none; }
-  .navbar #searchButton::before, .navbar #searchButton::after { display: none; }
-}
 
 body.tool-workspace {
   height: 100vh;
@@ -75,7 +67,7 @@ body.tool-workspace {
   appearance: auto;
   color-scheme: dark;
 }
-html[data-theme="modern-light"] .tool-workspace-toolbar .theme-select { color-scheme: light; }
+:root:is([data-theme="modern-light"], [data-theme="overworld"], [data-theme="handheld-green"], [data-theme="handheld-blue"]) .tool-workspace-toolbar .theme-select { color-scheme: light; }
 .tool-workspace-toolbar .theme-select option { text-transform: none; }
 
 .tool-workspace-action:hover,
