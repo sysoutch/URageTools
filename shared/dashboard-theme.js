@@ -32,11 +32,26 @@
         }
     }
 
+    // How bright a CSS color looks, from 0 (black) to 1 (white).
+    function luminance(color) {
+        const context = document.createElement('canvas').getContext('2d')
+        if (!context) return 0
+        context.fillStyle = color
+        context.fillRect(0, 0, 1, 1)
+        const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map(value => {
+            const channel = value / 255
+            return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
     function applySharedTokenAliases(tokens) {
         const rootStyle = document.documentElement.style
         const aliases = {
             '--tool-accent': tokens.accent,
             '--tool-accent-strong': tokens.accentStrong,
+            // Dark or white text, whichever is easier to read: both are equal at about 0.19.
+            '--ui-on-accent': luminance(tokens.accent) > 0.19 ? '#16100d' : '#ffffff',
             '--tool-bg': tokens.bg,
             '--tool-surface': tokens.surface,
             '--tool-surface-strong': tokens.surfaceStrong,
@@ -72,6 +87,8 @@
             '--muted': tokens.muted,
             '--card-bg': tokens.surfaceStrong
         }
+        // The website has its own theme names, so a light theme is known by its colors.
+        document.documentElement.toggleAttribute('data-tool-light', luminance(tokens.bg) > luminance(tokens.text))
         Object.entries(aliases).forEach(([name, value]) => {
             rootStyle.setProperty(name, value)
             if (document.body) document.body.style.setProperty(name, value)

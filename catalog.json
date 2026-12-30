@@ -50,6 +50,7 @@
       "slug": "3d-model-viewer",
       "title": "3D Model Viewer",
       "description": "A feature-rich 3D model viewer built with Three.js that supports GLB, GLTF, and OBJ formats with comprehensive controls.",
+      "summary": "Open GLB, GLTF and OBJ files and look at them from every side.",
       "href": "/art/3d-model-viewer/",
       "thumbnail": "/art/3d-model-viewer/thumbnail.png"
     },
@@ -57,8 +58,9 @@
       "id": "art__ai-image-naturalizer",
       "category": "art",
       "slug": "ai-image-naturalizer",
-      "title": "Ai Image Naturalizer",
+      "title": "AI Image Naturalizer",
       "description": "A lightweight, browser-based HTML5 tool for making overly-clean AI-generated images feel more natural.",
+      "summary": "Makes AI pictures that look too clean feel more natural.",
       "href": "/art/ai-image-naturalizer/",
       "thumbnail": "/art/ai-image-naturalizer/thumbnail.png"
     },
@@ -68,6 +70,7 @@
       "slug": "albedo-tools",
       "title": "Albedo Tools",
       "description": "Edit albedo textures and prepare texture maps for your materials directly in the browser.",
+      "summary": "Edit albedo textures and prepare the other maps of a material.",
       "href": "/art/albedo-tools/",
       "thumbnail": "/art/albedo-tools/thumbnail.png"
     },
@@ -77,8 +80,9 @@
       "slug": "background-remover",
       "title": "Background Remover",
       "description": "Remove a plain background from an image in your browser: click the background color, tune tolerance and softness, and download a transparent PNG. Nothing is uploaded.",
+      "summary": "Click the background color and save the rest as a transparent PNG.",
       "href": "/art/background-remover/",
-      "thumbnail": "/shared/tool-cover.png"
+      "thumbnail": "/art/background-remover/thumbnail.png"
     },
     {
       "id": "art__color-palette-extractor",
@@ -86,6 +90,7 @@
       "slug": "color-palette-extractor",
       "title": "Color Palette Extractor",
       "description": "A powerful tool for extracting color palettes from images with accessibility analysis and WCAG compliance checking.",
+      "summary": "Get the main colors of a picture and check their contrast.",
       "href": "/art/color-palette-extractor/",
       "thumbnail": "/art/color-palette-extractor/thumbnail.png"
     },
@@ -95,6 +100,7 @@
       "slug": "color-swapper",
       "title": "Color Swapper",
       "description": "A powerful web-based tool for swapping and modifying colors in images. This tool allows you to select colors from an image and swap them with new colors, as well as apply hardware-style color palettes to your images.",
+      "summary": "Pick a color in a picture and swap it for another one.",
       "href": "/art/color-swapper/",
       "thumbnail": "/art/color-swapper/thumbnail.png"
     },
@@ -104,8 +110,9 @@
       "slug": "emoji-to-svg-image-generator",
       "title": "Emoji to SVG / PNG Converter",
       "description": "Render an emoji locally and export it as an SVG or transparent PNG, with optional SVG tint and stroke settings.",
+      "summary": "Turn an emoji into an SVG or a transparent PNG.",
       "href": "/art/emoji-to-svg-image-generator/",
-      "thumbnail": "/shared/tool-cover.png"
+      "thumbnail": "/art/emoji-to-svg-image-generator/thumbnail.png"
     },
     {
       "id": "art__favicon-creator",
@@ -113,6 +120,7 @@
       "slug": "favicon-creator",
       "title": "Favicon Creator",
       "description": "A powerful, easy-to-use tool for generating production-ready favicon bundles from any image. This tool creates all necessary favicon formats including 16x16, 32x32, 180x180, 192x192, and 512x512 pixel icons, along with a Web App Manifest file for modern web applications.",
+      "summary": "Make every favicon size and the manifest from one image.",
       "href": "/art/favicon-creator/",
       "thumbnail": "/art/favicon-creator/thumbnail.png"
     },
@@ -120,8 +128,9 @@
       "id": "art__gif-viewer",
       "category": "art",
       "slug": "gif-viewer",
-      "title": "Gif Viewer",
+      "title": "GIF Viewer",
       "description": "Open animated GIFs, inspect individual frames, and control playback in your browser.",
+      "summary": "Play a GIF, stop it and look at single frames.",
       "href": "/art/gif-viewer/",
       "thumbnail": "/art/gif-viewer/thumbnail.png"
     },
@@ -129,8 +138,9 @@
       "id": "art__image-crop-and-scale",
       "category": "art",
       "slug": "image-crop-and-scale",
-      "title": "Image Crop And Scale",
+      "title": "Image Crop and Scale",
       "description": "A powerful image cropping and scaling tool designed for game developers and digital artists. Automatically calculates platform-specific dimensions and provides precise control over image processing for multiple platforms and custom requirements.",
+      "summary": "Crop and resize images to exact sizes, with presets for platforms.",
       "href": "/art/image-crop-and-scale/",
       "thumbnail": "/art/image-crop-and-scale/thumbnail.png"
     },
@@ -138,8 +148,9 @@
       "id": "art__image-split-and-combine",
       "category": "art",
       "slug": "image-split-and-combine",
-      "title": "Image Split And Combine",
+      "title": "Image Split and Combine",
       "description": "This tool allows you to split images into smaller pieces and combine them back together. It's useful for creating image puzzles, tile-based graphics, or preparing images for specific applications.",
+      "summary": "Cut an image into tiles or put several images into one.",
       "href": "/art/image-split-and-combine/",
       "thumbnail": "/art/image-split-and-combine/thumbnail.png"
     },
@@ -147,8 +158,9 @@
       "id": "art__image-to-ascii",
       "category": "art",
       "slug": "image-to-ascii",
-      "title": "Image To Ascii",
+      "title": "Image to ASCII",
       "description": "Convert a single image — or an entire sequence of frames (animated GIFs included) — into ASCII art, with animated HTML and GIF export and manual or automatic background removal. Built for pasting into Discord, terminals, and any plain-text context.",
+      "summary": "Turn a picture or a GIF into ASCII art, also animated.",
       "href": "/art/image-to-ascii/",
       "thumbnail": "/art/image-to-ascii/thumbnail.png"
     },
@@ -156,8 +168,9 @@
       "id": "art__image-to-svg-converter",
       "category": "art",
       "slug": "image-to-svg-converter",
-      "title": "Image To Svg Converter",
+      "title": "Image to SVG Converter",
       "description": "A powerful, client-side tool for converting raster images to scalable vector graphics (SVG) directly in your browser. This tool uses the ImageTracer.js library to transform pixel-based images into clean, editable SVG vector graphics without any server processing.",
+      "summary": "Trace a picture into an SVG you can scale and edit.",
       "href": "/art/image-to-svg-converter/",
       "thumbnail": "/art/image-to-svg-converter/thumbnail.png"
     },
@@ -167,6 +180,7 @@
       "slug": "image-transparency-tool",
       "title": "Image Transparency Tool",
       "description": "A simple and intuitive web-based tool for adjusting image transparency and downloading transparent PNG files.",
+      "summary": "Set how see-through an image is and clean up half-transparent pixels.",
       "href": "/art/image-transparency-tool/",
       "thumbnail": "/art/image-transparency-tool/thumbnail.png"
     },
@@ -174,8 +188,9 @@
       "id": "art__normalmap-maker",
       "category": "art",
       "slug": "normalmap-maker",
-      "title": "Normalmap Maker",
+      "title": "Normal Map Maker",
       "description": "Browser-based tool for creating tangent-space normal maps from image textures, sprites, height maps, alpha masks, or batches of source images.",
+      "summary": "Make normal maps from textures, sprites or height maps, also many at once.",
       "href": "/art/normalmap-maker/",
       "thumbnail": "/art/normalmap-maker/thumbnail.png"
     },
@@ -185,6 +200,7 @@
       "slug": "pixel-art-converter",
       "title": "Pixel Art Converter",
       "description": "A web-based tool for converting images into pixel art with customizable settings and high-quality output.",
+      "summary": "Turn any picture into pixel art and choose size and colors.",
       "href": "/art/pixel-art-converter/",
       "thumbnail": "/art/pixel-art-converter/thumbnail.png"
     },
@@ -194,6 +210,7 @@
       "slug": "poker-chip-generator",
       "title": "Pixel Poker Chip Generator",
       "description": "Procedural pixel-art poker chips with K-Means palette quantization, image color extraction, seeded reproducibility and shareable links.",
+      "summary": "Generate pixel art poker chips, also in the colors of your own image.",
       "href": "/art/poker-chip-generator/",
       "thumbnail": "/art/poker-chip-generator/thumbnail.png"
     },
@@ -202,7 +219,8 @@
       "category": "art",
       "slug": "seamless-texture-maker",
       "title": "Seamless Texture Maker",
-      "description": "Create professional, tiling seamless textures for 3D models, web designs, and more with this powerful online tool.",
+      "description": "Make a texture repeat horizontally, vertically, or in both directions. Edit and export locally in the browser.",
+      "summary": "Make a texture repeat without visible edges.",
       "href": "/art/seamless-texture-maker/",
       "thumbnail": "/art/seamless-texture-maker/thumbnail.png"
     },
@@ -212,8 +230,9 @@
       "slug": "sprite-animator",
       "title": "Sprite Animator",
       "description": "Animate a single sprite with procedural idle and jump motions in your browser.",
+      "summary": "Give a single sprite an idle or jump motion.",
       "href": "/art/sprite-animator/",
-      "thumbnail": "/shared/tool-cover.png"
+      "thumbnail": "/art/sprite-animator/thumbnail.png"
     },
     {
       "id": "art__spritesheet-utility",
@@ -221,6 +240,7 @@
       "slug": "spritesheet-utility",
       "title": "Spritesheet Utility",
       "description": "SpriteForge AI is a local-first spritesheet utility for quick grid slicing and AI-assisted sprite detection.",
+      "summary": "Cut a spritesheet by grid or let it find the sprites for you.",
       "href": "/art/spritesheet-utility/",
       "thumbnail": "/art/spritesheet-utility/thumbnail.png"
     },
@@ -228,8 +248,9 @@
       "id": "art__svg-editor",
       "category": "art",
       "slug": "svg-editor",
-      "title": "Svg Editor",
+      "title": "SVG Editor",
       "description": "A powerful browser-based SVG editor for creating and modifying vector graphics.",
+      "summary": "Draw and edit vector graphics in the browser.",
       "href": "/art/svg-editor/",
       "thumbnail": "/art/svg-editor/thumbnail.png"
     },
@@ -239,6 +260,7 @@
       "slug": "texture_map_painter",
       "title": "Texture Map Painter",
       "description": "Paint and preview a compact material texture set containing albedo, height, tangent-space normal, roughness, and smoothness maps.",
+      "summary": "Paint albedo, height, normal, roughness and smoothness maps together.",
       "href": "/art/texture_map_painter/",
       "thumbnail": "/art/texture_map_painter/thumbnail.png"
     },
@@ -248,6 +270,7 @@
       "slug": "toon-image-shader",
       "title": "Toon Image Shader",
       "description": "A browser-based image processing tool that converts photos and images into cel-shaded, comic-style toon art with customizable parameters. Uses HTML5 Canvas API for local, real-time processing — no server uploads required.",
+      "summary": "Turn a photo into comic-style art with cel shading.",
       "href": "/art/toon-image-shader/",
       "thumbnail": "/art/toon-image-shader/thumbnail.png"
     },
@@ -257,6 +280,7 @@
       "slug": "audio-cutter",
       "title": "Audio Cutter",
       "description": "Trim audio recordings and export the selected section directly in your browser.",
+      "summary": "Cut a recording and save only the part you need.",
       "href": "/audio/audio-cutter/",
       "thumbnail": "/audio/audio-cutter/thumbnail.png"
     },
@@ -266,6 +290,7 @@
       "slug": "audio-recorder",
       "title": "Audio Recorder",
       "description": "Record microphone or shared system audio, mix audio sources, and save your recording.",
+      "summary": "Record your microphone or the sound of your computer.",
       "href": "/audio/audio-recorder/",
       "thumbnail": "/audio/audio-recorder/thumbnail.png"
     },
@@ -275,6 +300,7 @@
       "slug": "beat-maker",
       "title": "Beat Maker",
       "description": "Offline browser sequencer for sketching simple beats and musical loops inside the dashboard tools workspace.",
+      "summary": "Click together simple beats and loops.",
       "href": "/audio/beat-maker/",
       "thumbnail": "/audio/beat-maker/thumbnail.png"
     },
@@ -284,6 +310,7 @@
       "slug": "cat-voice-synth",
       "title": "Meow Machine",
       "description": "Type what a cat should say and synthesize realistic meows, purrs, trills, chirps, hisses and growls in your browser.",
+      "summary": "Type what a cat should say and get meows, purrs and hisses.",
       "href": "/audio/cat-voice-synth/",
       "thumbnail": "/audio/cat-voice-synth/thumbnail.png"
     },
@@ -293,6 +320,7 @@
       "slug": "music-visualizer",
       "title": "Music Visualizer",
       "description": "A retro-inspired, interactive music visualizer with multiple visualization modes and customizable display options. Built with vanilla JavaScript and the Web Audio API.",
+      "summary": "Watch your music as bars, circles and waves.",
       "href": "/audio/music-visualizer/",
       "thumbnail": "/audio/music-visualizer/thumbnail.png"
     },
@@ -300,8 +328,9 @@
       "id": "audio__sfx-generator",
       "category": "audio",
       "slug": "sfx-generator",
-      "title": "Sfx Generator",
+      "title": "SFX Generator",
       "description": "A powerful Web Audio API-based sound effects generator that allows you to create custom audio samples with various waveforms, parameters, and presets.",
+      "summary": "Make sound effects for your game from waveforms and presets.",
       "href": "/audio/sfx-generator/",
       "thumbnail": "/audio/sfx-generator/thumbnail.png"
     },
@@ -311,6 +340,7 @@
       "slug": "3d-model-sharer",
       "title": "3D Model Sharer",
       "description": "Preview 3D models in your browser and prepare them for sharing.",
+      "summary": "Preview 3D models and upload them to your Sketchfab account.",
       "href": "/dev/3d-model-sharer/",
       "thumbnail": "/dev/3d-model-sharer/thumbnail.png"
     },
@@ -320,6 +350,7 @@
       "slug": "base64-converter",
       "title": "Base64 Converter",
       "description": "A browser-based Base64 encoder and decoder with Data URL support, image previews, binary detection, file conversion, and downloads.",
+      "summary": "Encode and decode Base64, with a preview for images.",
       "href": "/dev/base64-converter/",
       "thumbnail": "/dev/base64-converter/thumbnail.png"
     },
@@ -329,6 +360,7 @@
       "slug": "blender-control-center",
       "title": "Blender Control Center",
       "description": "Use Blender Control Center online with this free URage browser tool.",
+      "summary": "See and control the Blender on your computer from a browser tab.",
       "href": "/dev/blender-control-center/",
       "thumbnail": "/dev/blender-control-center/thumbnail.png"
     },
@@ -338,6 +370,7 @@
       "slug": "business-card-generator",
       "title": "Business Card Generator",
       "description": "A self-contained dashboard tool for designing front and back business-card faces with Fabric.js. It supports text, uploaded logos, QR codes, solid or gradient backgrounds, and high-resolution PNG export.",
+      "summary": "Design both sides of a business card and save it as a sharp PNG.",
       "href": "/dev/business-card-generator/",
       "thumbnail": "/dev/business-card-generator/thumbnail.png"
     },
@@ -345,8 +378,9 @@
       "id": "dev__csharp-class-extractor",
       "category": "dev",
       "slug": "csharp-class-extractor",
-      "title": "Csharp Class Extractor",
+      "title": "C# Class Extractor",
       "description": "A developer utility to extract C# classes, structs, and enums from a single script file into separate files.",
+      "summary": "Split one C# file into a file for every class, struct and enum.",
       "href": "/dev/csharp-class-extractor/",
       "thumbnail": "/dev/csharp-class-extractor/thumbnail.png"
     },
@@ -354,8 +388,9 @@
       "id": "dev__css-background-generator",
       "category": "dev",
       "slug": "css-background-generator",
-      "title": "Css Background Generator",
+      "title": "CSS Background Generator",
       "description": "Create a CSS gradient with optional motion and translucent glass.",
+      "summary": "Make CSS gradients, with motion and a glass effect if you like.",
       "href": "/dev/css-background-generator/",
       "thumbnail": "/dev/css-background-generator/thumbnail.png"
     },
@@ -363,8 +398,9 @@
       "id": "dev__css-to-scss",
       "category": "dev",
       "slug": "css-to-scss",
-      "title": "Css To Scss",
+      "title": "CSS to SCSS",
       "description": "A professional-grade utility to refactor monolithic CSS into modular SCSS partials with built-in compilation support.",
+      "summary": "Split one big CSS file into tidy SCSS files.",
       "href": "/dev/css-to-scss/",
       "thumbnail": "/dev/css-to-scss/thumbnail.png"
     },
@@ -374,6 +410,7 @@
       "slug": "dialogue-tree-visualizer",
       "title": "Dialogue Tree Visualizer",
       "description": "This tool helps visualize dialogue trees for games, interactive stories, or any application that requires branching narrative structures. It allows you to create, edit, and visualize complex dialogue systems.",
+      "summary": "Write branching dialogues for your game and see them as a tree.",
       "href": "/dev/dialogue-tree-visualizer/",
       "thumbnail": "/dev/dialogue-tree-visualizer/thumbnail.png"
     },
@@ -383,6 +420,7 @@
       "slug": "electron-app-icon-generator",
       "title": "Electron App Icon Generator",
       "description": "Easily generate icon files for your Electron applications from a single source image.",
+      "summary": "Make all icon files of an Electron app from one image.",
       "href": "/dev/electron-app-icon-generator/",
       "thumbnail": "/dev/electron-app-icon-generator/thumbnail.png"
     },
@@ -390,8 +428,9 @@
       "id": "dev__gamejuice-generator",
       "category": "dev",
       "slug": "gamejuice-generator",
-      "title": "Gamejuice Generator",
+      "title": "Game Juice Generator",
       "description": "An interactive HTML5 dashboard for prototyping and previewing game \"juice\" — the visual and audio feedback effects that make games feel satisfying. Generate particles, screenshake, easing animations, sound timing, sprite animations, and export ready-to-use code snippets for popular game engines.",
+      "summary": "Try out particles, screen shake and easing, then copy the code.",
       "href": "/dev/gamejuice-generator/",
       "thumbnail": "/dev/gamejuice-generator/thumbnail.png"
     },
@@ -401,15 +440,17 @@
       "slug": "house-generator",
       "title": "House Generator",
       "description": "An interactive, procedural house generator built with Three.js. Design multi-story homes, explore furnished rooms in 3D, and export screenshots, all from a single HTML file.",
+      "summary": "Generate houses with several floors and walk through the rooms in 3D.",
       "href": "/dev/house-generator/",
-      "thumbnail": "/shared/tool-cover.png"
+      "thumbnail": "/dev/house-generator/thumbnail.png"
     },
     {
       "id": "dev__html-button-generator",
       "category": "dev",
       "slug": "html-button-generator",
-      "title": "Html Button Generator",
+      "title": "HTML Button Generator",
       "description": "A tool that generates customizable HTML buttons with CSS styles and animations.",
+      "summary": "Design a button with hover effects and copy its HTML and CSS.",
       "href": "/dev/html-button-generator/",
       "thumbnail": "/dev/html-button-generator/thumbnail.png"
     },
@@ -417,8 +458,9 @@
       "id": "dev__html-separator-and-combiner",
       "category": "dev",
       "slug": "html-separator-and-combiner",
-      "title": "Html Separator And Combiner",
+      "title": "HTML Separator and Combiner",
       "description": "A tool that allows you to separate HTML elements into individual files and combine them back into a single HTML document.",
+      "summary": "Split an HTML page into separate files or put them back together.",
       "href": "/dev/html-separator-and-combiner/",
       "thumbnail": "/dev/html-separator-and-combiner/thumbnail.png"
     },
@@ -426,8 +468,9 @@
       "id": "dev__html-viewer",
       "category": "dev",
       "slug": "html-viewer",
-      "title": "Html Viewer",
+      "title": "HTML Viewer",
       "description": "A simple tool to view and preview HTML files directly in your browser with live reloading capabilities.",
+      "summary": "Paste or open HTML and see the page right away.",
       "href": "/dev/html-viewer/",
       "thumbnail": "/dev/html-viewer/thumbnail.png"
     },
@@ -437,6 +480,7 @@
       "slug": "image-metadata-remover",
       "title": "Image Metadata Remover",
       "description": "Remove embedded metadata from your images before downloading and sharing them.",
+      "summary": "Remove hidden data from your pictures before you share them.",
       "href": "/dev/image-metadata-remover/",
       "thumbnail": "/dev/image-metadata-remover/thumbnail.png"
     },
@@ -446,6 +490,7 @@
       "slug": "interactive-book",
       "title": "Interactive Book",
       "description": "Dashboard tool for assembling image, GIF, and video pages into a themed flip-book preview.",
+      "summary": "Put pictures, GIFs and videos into a flip book.",
       "href": "/dev/interactive-book/",
       "thumbnail": "/dev/interactive-book/thumbnail.png"
     },
@@ -455,6 +500,7 @@
       "slug": "map-generator",
       "title": "Map Generator",
       "description": "Build maps with integrated 2D and 3D generators and switch between both workspaces.",
+      "summary": "Generate 2D and 3D maps, ready for our Unity importer.",
       "href": "/dev/map-generator/",
       "thumbnail": "/dev/map-generator/thumbnail.png"
     },
@@ -464,6 +510,7 @@
       "slug": "markdown-viewer",
       "title": "Markdown Viewer",
       "description": "This tool allows you to view and preview Markdown or other text files in various formats. It's useful for quickly checking documentation or previewing markdown content.",
+      "summary": "Read Markdown and other text files nicely formatted.",
       "href": "/dev/markdown-viewer/",
       "thumbnail": "/dev/markdown-viewer/thumbnail.png"
     },
@@ -471,8 +518,9 @@
       "id": "dev__meta-og-tag-generator",
       "category": "dev",
       "slug": "meta-og-tag-generator",
-      "title": "Meta Og Tag Generator",
+      "title": "Meta OG Tag Generator",
       "description": "This tool generates Open Graph (OG) tags for web pages to improve social media sharing. It helps create rich previews when links are shared on platforms like Facebook, Twitter, and LinkedIn.",
+      "summary": "Write the tags that give your links a picture and text when shared.",
       "href": "/dev/meta-og-tag-generator/",
       "thumbnail": "/dev/meta-og-tag-generator/thumbnail.png"
     },
@@ -480,8 +528,9 @@
       "id": "dev__qr-code-creator",
       "category": "dev",
       "slug": "qr-code-creator",
-      "title": "Qr Code Creator",
+      "title": "QR Code Creator",
       "description": "This tool generates QR codes from text, URLs, or other data. It's useful for creating shareable links, contact information, or any data that can be encoded in a QR code.",
+      "summary": "Make a QR code from a link, a text or contact details.",
       "href": "/dev/qr-code-creator/",
       "thumbnail": "/dev/qr-code-creator/thumbnail.png"
     },
@@ -491,6 +540,7 @@
       "slug": "tilemap-creator",
       "title": "Tilemap Creator",
       "description": "A powerful browser-based 2D tilemap editor designed for fast level building, layered environment painting, procedural workflows, and game-ready export pipelines.",
+      "summary": "Paint 2D levels in layers and export them for your game.",
       "href": "/dev/tilemap-creator/",
       "thumbnail": "/dev/tilemap-creator/thumbnail.png"
     },
@@ -500,6 +550,7 @@
       "slug": "wave-animation",
       "title": "Wave Animation",
       "description": "Create beautiful, animated wave effects for your web pages using CSS and JavaScript.",
+      "summary": "Make animated waves for a website and copy the code.",
       "href": "/dev/wave-animation/",
       "thumbnail": "/dev/wave-animation/thumbnail.png"
     },
@@ -509,6 +560,7 @@
       "slug": "website-builder",
       "title": "Website Builder",
       "description": "This tool provides a simple interface for building basic websites. It allows you to create and customize web pages without needing to write code.",
+      "summary": "Put a simple website together without writing code.",
       "href": "/dev/website-builder/",
       "thumbnail": "/dev/website-builder/thumbnail.png"
     },
@@ -518,6 +570,7 @@
       "slug": "billards",
       "title": "Billiards",
       "description": "Play billiards against computer opponents in your browser.",
+      "summary": "Play billiards against the computer.",
       "href": "/game/billards/",
       "thumbnail": "/game/billards/thumbnail.png"
     },
@@ -527,6 +580,7 @@
       "slug": "block-rage",
       "title": "Block Rage",
       "description": "A free falling-block puzzle in your browser: stack pieces, clear lines, fill your rage meter and burn away the bottom of the stack.",
+      "summary": "Stack blocks, clear lines and burn them away when you rage.",
       "href": "/game/block-rage/",
       "thumbnail": "/game/block-rage/thumbnail.png"
     },
@@ -534,8 +588,9 @@
       "id": "game__html-game-51",
       "category": "game",
       "slug": "html-game-51",
-      "title": "Html Game 51",
+      "title": "HTML Game 51",
       "description": "A browser implementation of the regional dice game often known as \"5\", \"1\" or \"Sand\".",
+      "summary": "The dice game known as 5, 1 or Sand, against friends or the computer.",
       "href": "/game/html-game-51/",
       "thumbnail": "/game/html-game-51/thumbnail.png"
     },
@@ -543,8 +598,9 @@
       "id": "game__poker-blindlevel-manager",
       "category": "game",
       "slug": "poker-blindlevel-manager",
-      "title": "Poker Blindlevel Manager",
+      "title": "Poker Blind Level Manager",
       "description": "Manage blinds and levels for your home poker tournaments.",
+      "summary": "Runs the blinds and levels of your home poker night.",
       "href": "/game/poker-blindlevel-manager/",
       "thumbnail": "/game/poker-blindlevel-manager/thumbnail.png"
     },
@@ -554,6 +610,7 @@
       "slug": "snake",
       "title": "Snake",
       "description": "A retro Snake game with multiple AI strategies ranging from simple greedy behavior to a mathematically perfect solution.",
+      "summary": "Classic Snake. Play it yourself or watch the computer play it perfectly.",
       "href": "/game/snake/",
       "thumbnail": "/game/snake/thumbnail.png"
     },
@@ -563,6 +620,7 @@
       "slug": "ultimate-texas-holdem",
       "title": "Ultimate Texas Hold'em",
       "description": "Play Ultimate Texas Hold'em in your browser with an interactive poker table.",
+      "summary": "Play Ultimate Texas Hold'em at a virtual table.",
       "href": "/game/ultimate-texas-holdem/",
       "thumbnail": "/game/ultimate-texas-holdem/thumbnail.png"
     },
@@ -572,6 +630,7 @@
       "slug": "WordleVS",
       "title": "WordleVS",
       "description": "Play a word-guessing puzzle in your browser and test your vocabulary.",
+      "summary": "Guess the hidden word.",
       "href": "/game/WordleVS/",
       "thumbnail": "/game/WordleVS/thumbnail.png"
     },
@@ -579,8 +638,9 @@
       "id": "plan__ai-legit-matrix",
       "category": "plan",
       "slug": "ai-legit-matrix",
-      "title": "Ai Legit Matrix",
+      "title": "AI Legit Matrix",
       "description": "An editable planning matrix for assessing AI use cases across source ownership, permission, protected-expression copying, transformation, and disclosure.",
+      "summary": "Check whether an AI use is fair: sources, permission, copying and disclosure.",
       "href": "/plan/ai-legit-matrix/",
       "thumbnail": "/plan/ai-legit-matrix/thumbnail.png"
     },
@@ -590,6 +650,7 @@
       "slug": "filer",
       "title": "Filer",
       "description": "Scan a local folder, review its file sizes and text line counts, and export filtered results as CSV.",
+      "summary": "Scan a folder, see file sizes and line counts and export the list.",
       "href": "/plan/filer/",
       "thumbnail": "/plan/filer/thumbnail.png"
     },
@@ -599,6 +660,7 @@
       "slug": "flowchart-builder",
       "title": "Flowchart Builder",
       "description": "Create and export interactive architecture diagrams and flowcharts.",
+      "summary": "Draw flowcharts and architecture diagrams and export them.",
       "href": "/plan/flowchart-builder/",
       "thumbnail": "/plan/flowchart-builder/thumbnail.png"
     },
@@ -608,6 +670,7 @@
       "slug": "game-idea-generator",
       "title": "Game Idea Generator",
       "description": "This tool helps generate creative game ideas and concepts. It's perfect for game developers, designers, or anyone looking for inspiration for their next project.",
+      "summary": "Roll a random game idea and swap the parts you don't like.",
       "href": "/plan/game-idea-generator/",
       "thumbnail": "/plan/game-idea-generator/thumbnail.png"
     },
@@ -617,6 +680,7 @@
       "slug": "kanban",
       "title": "Kanban",
       "description": "A simple, privacy-focused Kanban board for managing your tasks and projects.",
+      "summary": "A private Kanban board for your tasks.",
       "href": "/plan/kanban/",
       "thumbnail": "/plan/kanban/thumbnail.png"
     },
@@ -625,7 +689,8 @@
       "category": "plan",
       "slug": "roadmap-builder",
       "title": "Roadmap Builder",
-      "description": "This tool helps you create and visualize project roadmaps. It's useful for planning software development, game projects, or any multi-phase initiative.",
+      "description": "Put the milestones of a project in order and see them on one line. It's useful for planning software development, game projects, or any multi-phase initiative.",
+      "summary": "Put the milestones of your project in order on one line.",
       "href": "/plan/roadmap-builder/",
       "thumbnail": "/plan/roadmap-builder/thumbnail.png"
     },
@@ -635,8 +700,9 @@
       "slug": "token_typing_simulator",
       "title": "Token Typing Simulator",
       "description": "Simulate AI text streaming at a chosen token speed, or test your intuition by guessing the generation speed across multiple rounds.",
+      "summary": "See how fast 20 or 200 tokens per second really are.",
       "href": "/simulation/token_typing_simulator/",
-      "thumbnail": "/shared/tool-cover.png"
+      "thumbnail": "/simulation/token_typing_simulator/thumbnail.png"
     },
     {
       "id": "video__clip-maker",
@@ -653,6 +719,7 @@
       "slug": "media-converter",
       "title": "Media Converter",
       "description": "Browser-based converter for turning uploaded videos or animated GIFs into GIF output or PNG frame sequences.",
+      "summary": "Turn videos into GIFs or both into single PNG frames.",
       "href": "/video/media-converter/",
       "thumbnail": "/video/media-converter/thumbnail.png"
     },
@@ -662,6 +729,7 @@
       "slug": "video-recorder",
       "title": "Video Recorder",
       "description": "Record webcam video with optional microphone audio and save the result from your browser.",
+      "summary": "Record your webcam, with or without sound.",
       "href": "/video/video-recorder/",
       "thumbnail": "/video/video-recorder/thumbnail.png"
     },
@@ -671,6 +739,7 @@
       "slug": "video-transcriber",
       "title": "Video Transcriber",
       "description": "Extract audio from MP4 or WebM and transcribe it through ComfyUI.",
+      "summary": "Get the spoken words of a video as text, through your own ComfyUI.",
       "href": "/video/video-transcriber/",
       "thumbnail": "/video/video-transcriber/thumbnail.png"
     }

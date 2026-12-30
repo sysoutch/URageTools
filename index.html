@@ -1,11 +1,21 @@
 <!doctype html>
-<html lang="en" data-dashboard-theme="fire">
+<!-- The build of the website fills in the site: and tools: comments with the shared menu, footer, search and theme and
+     with one card per tool from catalog.json (build-static.js, withSiteShell and toolCards). -->
+<html lang="en" data-theme="modern-dark">
 <head>
-<script src="./shared/dashboard-theme.js"></script>
     <meta charset="utf-8">
+    <!-- site:head -->
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Free, privacy-focused browser tools for developers and digital artists.">
-    <title>URage Tools</title>
+    <title>Free browser tools for game developers and artists | URage</title>
+    <meta name="description" content="Free tools for textures, sprites, 3D, sound and code that run in your browser. No account needed.">
+    <link rel="canonical" href="https://urage.net/tools/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="URage">
+    <meta property="og:url" content="https://urage.net/tools/">
+    <meta property="og:title" content="Free browser tools for game developers and artists">
+    <meta property="og:description" content="Free tools for textures, sprites, 3D, sound and code that run in your browser. No account needed.">
+    <meta property="og:image" content="https://urage.net/tools/shared/tool-cover.png">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/png" href="/images/urage-logo.png">
     <link rel="apple-touch-icon" href="/images/urage-logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,174 +23,119 @@
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Atkinson+Hyperlegible+Next:wght@400;700&family=Big+Shoulders+Stencil+Display:wght@800&family=Share+Tech+Mono&family=Montserrat:wght@400;500;600;700&family=VT323&family=Metal+Mania&family=Luckiest+Guy&family=Quicksand:wght@400;500;600;700&family=Press+Start+2P&family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/style.min.css">
     <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
-    <style>
-        :root { --surface:var(--card-bg); --text:var(--text-main); --muted:var(--text-dim); --line:var(--border); }
-        * { box-sizing:border-box; }
-        body { min-height:100vh; margin:0; color:var(--text); background:var(--bg); font-family:var(--font-family); }
-        a { color:inherit; }
-        .shell { width:min(1200px,calc(100% - 2rem)); margin:auto; }
-        .tools-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1.25rem 0; border-bottom:1px solid var(--line); }
-        .brand { display:inline-flex; align-items:center; gap:.75rem; text-decoration:none; font-size:clamp(1.5rem,3vw,1.9rem); font-weight:700; letter-spacing:-.04em; }
-        .brand-mark { display:grid; width:2.75rem; height:2.75rem; place-items:center; flex:0 0 auto; }
-        .brand-mark img { display:block; width:100%; height:100%; object-fit:contain; }
-        .fire-word { background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 38%,white) 0%,color-mix(in srgb,var(--accent) 72%,#ffd06d) 28%,var(--accent) 62%,color-mix(in srgb,var(--accent) 72%,#5b1610) 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:var(--accent); }
-        .metal-letter { background:linear-gradient(180deg,#fff 0%,#d9dddf 35%,#9da3a5 65%,#f4f4f4 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#e4e4e4; }
-        .brand-word { display:inline-flex; gap:.18em; align-items:baseline; }
-        .tools-word { display:inline-flex; }
-        .site-link { color:var(--muted); text-decoration:none; font-size:.9rem; }
-        .tools-page-hero { display:grid; min-height:170px; margin-top:calc(var(--nav-height) + var(--ticker-height)); place-items:center; overflow:hidden; border-bottom:1px solid var(--border); background:color-mix(in srgb,var(--card-bg) 62%,var(--bg)); text-align:center; }
-        .tools-page-hero h1 { margin:0; font-size:clamp(2.1rem,6.4vw,3.6rem); line-height:1.04; }
-        .tools-page-hero-search { width:min(100% - 2rem,480px); margin-top:1rem; }
-        .eyebrow { margin:0 0 .85rem; color:var(--accent); font:500 .78rem/1 var(--font-family); }
-        h1 { margin:0; font-size:clamp(2.5rem,7vw,5rem); line-height:.98; letter-spacing:-.06em; }
-        .tools-title { display:inline-flex; letter-spacing:-.075em; }
-        .hero p:last-child { max-width:640px; color:var(--muted); font-size:1.15rem; line-height:1.7; }
-        .controls { display:flex; flex-wrap:wrap; gap:.75rem; margin:1.25rem 0 2.25rem; }
-        .tool-tabs { display:flex; gap:1.4rem; margin:0 0 1.25rem; }
-        .tool-tab, #filters button { position:relative; padding:.65rem 0; border:0; border-radius:0; color:var(--muted); background:transparent; font-weight:700; }
-        .tool-tab::after, #filters button::after { position:absolute; right:0; bottom:0; left:0; height:2px; content:""; background:var(--accent); transform:scaleX(0); transform-origin:center; transition:transform .18s ease; }
-        .tool-tab:hover, .tool-tab:focus-visible, .tool-tab[aria-selected="true"], #filters button:hover, #filters button:focus-visible, #filters button[aria-pressed="true"] { color:var(--text); }
-        .tool-tab:hover::after, .tool-tab:focus-visible::after, .tool-tab[aria-selected="true"]::after, #filters button:hover::after, #filters button:focus-visible::after, #filters button[aria-pressed="true"]::after { transform:scaleX(1); }
-        #filters { display:flex; flex-wrap:wrap; gap:1.15rem; }
-        #filters button { font-weight:600; }
-        input { border:1px solid var(--line); color:var(--text); background:var(--surface); font:inherit; }
-        input { min-width:min(100%,320px); padding:.8rem 1rem; border-radius:.7rem; outline:none; }
-        input:focus { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent); }
-        button { cursor:pointer; font:inherit; }
-        .summary { margin:0 0 1.25rem; color:var(--muted); font:400 .82rem/1.4 var(--font-family); }
-        .tool-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(245px,1fr)); gap:1rem; padding-bottom:4rem; }
-        .tool-card { display:flex; min-height:210px; flex-direction:column; justify-content:space-between; gap:1.25rem; padding:1.2rem; border:1px solid var(--line); border-radius:1rem; background:var(--surface); text-decoration:none; transition:transform .18s ease,border-color .18s ease; }
-        .tool-card:hover { transform:translateY(-4px); border-color:var(--accent); }
-        .tool-thumbnail { width:calc(100% + 2.4rem); aspect-ratio:16/9; margin:-1.2rem -1.2rem -0.1rem; border-radius:1rem 1rem 0 0; object-fit:cover; border-bottom:1px solid var(--line); }
-        .tool-category { margin:0 0 .55rem; color:var(--accent); font:500 .7rem/1 var(--font-family); }
-        .tool-card h2 { margin:0; font-size:1.25rem; line-height:1.1; }
-        .tool-card p { margin:.75rem 0 0; color:var(--muted); font-size:.92rem; line-height:1.5; }
-        .open { font:500 .78rem/1 var(--font-family); }
-        .empty { grid-column:1/-1; padding:2rem; border:1px dashed var(--line); border-radius:1rem; color:var(--muted); text-align:center; }
-        .desktop-note { margin:0 0 1.25rem; color:var(--muted); line-height:1.6; }
-        @media (max-width:600px) { .tools-header { align-items:flex-start; flex-direction:column; } }
-    </style>
 </head>
 <body>
-    <div class="ticker"><div class="ticker-content">Assets: Blender add-ons and Unity tools forged with rage • Games: experiments, prototypes and worlds in progress • Tools: free utilities for developers and artists • Community: join us on Discord •</div></div>
-    <nav class="navbar">
-        <div class="container">
-            <a href="/" class="logo" style="text-decoration:none;color:inherit;"><span><img class="site-logo-image" src="/images/urage-logo.png" alt="URage flame logo" width="48" height="48"></span> <span class="site-brand-name"><span class="brand-metal-letter">U</span><span class="brand-fire-letters">Rage</span></span></a>
-            <button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false"><span class="mobile-menu-icon" aria-hidden="true"></span></button>
-            <div class="nav-menu"><a href="https://urage.net/assets/" class="chip" aria-label="Assets"><i class="bi bi-box-seam" aria-hidden="true"></i><span class="nav-label">Assets</span></a><a href="https://urage.net/addons/" class="chip" aria-label="Addons"><i class="bi bi-plugin" aria-hidden="true"></i><span class="nav-label">Addons</span></a><a href="https://urage.net/3d-models/" class="chip" aria-label="3D Models"><i class="bi bi-box" aria-hidden="true"></i><span class="nav-label">3D Models</span></a><a href="https://urage.net/images/" class="chip" aria-label="Images"><i class="bi bi-image" aria-hidden="true"></i><span class="nav-label">Images</span></a><a href="https://urage.net/games/" class="chip" aria-label="Games"><i class="bi bi-controller" aria-hidden="true"></i><span class="nav-label">Games</span></a><a href="https://urage.net/tools/" class="chip active is-current" aria-current="page" aria-label="Tools"><i class="bi bi-tools" aria-hidden="true"></i><span class="nav-label">Tools</span></a><a href="https://urage.net/blog/" class="chip" aria-label="Blog"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="nav-label">Blog</span></a><a href="https://urage.net/social/" class="chip" aria-label="Social"><i class="bi bi-people" aria-hidden="true"></i><span class="nav-label">Social</span></a></div>
-            <div class="nav-actions"><select id="themeSelect" class="theme-select" aria-label="Theme selector"><option value="modern-dark">Modern Dark</option><option value="modern-light">Modern Light</option><option value="pixel">Pixel Art</option><option value="mario">Mario World</option><option value="crash">Crash Bandicoot</option><option value="spyro">Spyro Realm</option><option value="cyberpunk">Cyberpunk</option><option value="gb-green">GameBoy Green</option><option value="gb-blue">GameBoy Blue</option></select></div>
-        </div>
-    </nav>
-    <header class="tools-page-hero"><h1>Tools</h1><input id="search" class="tools-page-hero-search" type="search" placeholder="Search web tools" aria-label="Search web tools"></header>
-    <div class="shell">
-        <header class="tools-header">
-            <a class="brand" href="/"><span class="brand-mark"><img src="./urage-logo.png" alt="URage flame logo" width="40" height="40"></span><span class="brand-word"><span class="tools-word"><span class="metal-letter">T</span><span class="fire-word">OOLS</span></span></span></a>
-            <div style="display:flex; flex-wrap:wrap; gap:1rem;">
-                <a class="site-link" href="https://github.com/sysoutch/URageTools" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-                <a class="site-link" href="https://urage.net/">← urage.net</a>
+    <!-- site:header -->
+    <main id="view-tools" class="view active">
+        <header class="page-hero page-stage" data-wall="tools">
+            <div class="page-stage-wall" aria-hidden="true"></div>
+            <div class="page-stage-inner">
+                <h1>Tools</h1>
+                <p class="page-stage-lede">Free tools for textures, sprites, 3D, sound and code. They run in your browser, and you don't need an account.</p>
+                <form id="toolSearch" class="tools-search" role="search" action="/tools/">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input id="search" name="q" type="search" placeholder="Find a tool" aria-label="Find a tool" autocomplete="off">
+                </form>
             </div>
         </header>
-        <main>
-            <section aria-label="Tool catalog">
-                <div class="tool-tabs" role="tablist" aria-label="Tool type">
-                    <button id="webTab" class="tool-tab" type="button" role="tab" aria-controls="webTools" aria-selected="true">Web</button>
-                    <button id="desktopTab" class="tool-tab" type="button" role="tab" aria-controls="desktopTools" aria-selected="false">Desktop</button>
-                    <button id="mobileTab" class="tool-tab" type="button" role="tab" aria-controls="mobileTools" aria-selected="false">Mobile</button>
-                </div>
-                <div id="webTools" role="tabpanel" aria-labelledby="webTab">
-                    <div class="controls"><div id="filters" aria-label="Filter by category"></div></div>
-                <p id="summary" class="summary">Loading tools…</p>
-                    <div id="tools" class="tool-grid"></div>
-                </div>
-                <div id="desktopTools" role="tabpanel" aria-labelledby="desktopTab" hidden>
-                    <p class="desktop-note">Desktop utilities from URage. Each project opens on GitHub for downloads, releases, and source code.</p>
-                    <div class="tool-grid">
-                        <a class="tool-card" href="https://github.com/sysoutch/VoiceInputter" target="_blank" rel="noopener noreferrer"><div><p class="tool-category">Desktop</p><h2>VoiceInputter</h2><p>Voice-input utility for desktop workflows.</p></div><span class="open">Open on GitHub ↗</span></a>
-                        <a class="tool-card" href="https://github.com/sysoutch/ScreenGify" target="_blank" rel="noopener noreferrer"><div><p class="tool-category">Desktop</p><h2>ScreenGify</h2><p>Desktop screen capture and GIF workflow utility.</p></div><span class="open">Open on GitHub ↗</span></a>
-                        <a class="tool-card" href="https://github.com/sysoutch/MatrixClient" target="_blank" rel="noopener noreferrer"><div><p class="tool-category">Desktop</p><h2>MatrixClient</h2><p>Desktop client for Matrix-based communication workflows.</p></div><span class="open">Open on GitHub ↗</span></a>
+        <div class="content-wrapper">
+            <div class="container">
+                <nav class="catalog-tabs" aria-label="Kind of tool">
+                    <a class="catalog-tab" href="/tools/" data-tools-tab="web">In your browser<span class="catalog-tab-count"><!-- tools:count --></span></a>
+                    <a class="catalog-tab" href="/tools/desktop/" data-tools-tab="desktop">For your computer<span class="catalog-tab-count">4</span></a>
+                    <a class="catalog-tab" href="/tools/mobile/" data-tools-tab="mobile">For your phone<span class="catalog-tab-count">1</span></a>
+                </nav>
+                <section data-tools-panel="web">
+                    <div id="filters" class="catalog-filters" role="group" aria-label="Topic"><!-- tools:filters --></div>
+                    <p id="summary" class="catalog-status" role="status"></p>
+                    <div id="tools" class="grid asset-grid"><!-- tools:cards --></div>
+                    <section id="noTools" class="empty-state" hidden>
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <h2>No tool found</h2>
+                        <p>Try another word, or look through all of them.</p>
+                        <div class="empty-state-links"><button id="showAll" class="chip" type="button">Show all tools</button></div>
+                        <p class="empty-state-ask">Missing one? <a href="/discord/" target="_blank" rel="noopener noreferrer">Tell us on Discord</a></p>
+                    </section>
+                    <p class="tools-note">The browser tools are open source. <a href="https://github.com/sysoutch/URageTools" target="_blank" rel="noopener noreferrer">See the code on GitHub</a></p>
+                </section>
+                <section data-tools-panel="desktop" hidden>
+                    <div class="grid asset-grid">
+                        <article class="card asset-card"><div class="asset-card-media"><img src="/images/now/home.webp" alt="" loading="lazy"></div><div class="asset-card-body"><p class="asset-card-kicker">Windows, macOS, Linux</p><h3><a class="asset-card-link" href="/now/">URage Now</a></h3><p class="asset-card-text">Make text, images, 3D models and sound with AI on your own computer. All browser tools are inside.</p></div><div class="asset-card-actions"><a class="chip" href="https://github.com/sysoutch/URageNow/releases/latest" target="_blank" rel="noopener noreferrer"><i class="bi bi-download" aria-hidden="true"></i>Download</a><a class="chip" href="https://github.com/sysoutch/URageNow" target="_blank" rel="noopener noreferrer"><i class="bi bi-github" aria-hidden="true"></i>Source</a></div></article>
+                        <article class="card asset-card"><div class="asset-card-media"><img src="/images/apps/screengify.webp" alt="" loading="lazy"></div><div class="asset-card-body"><p class="asset-card-kicker">Electron app</p><h3><a class="asset-card-link" href="https://github.com/sysoutch/ScreenGify" target="_blank" rel="noopener noreferrer">ScreenGify</a></h3><p class="asset-card-text">Record a part of your screen, cut the frames and save them as a GIF or MP4.</p></div><div class="asset-card-actions"><a class="chip" href="https://github.com/sysoutch/ScreenGify" target="_blank" rel="noopener noreferrer"><i class="bi bi-github" aria-hidden="true"></i>Open on GitHub</a></div></article>
+                        <article class="card asset-card"><div class="asset-card-media asset-card-media--symbol"><i class="bi bi-mic" aria-hidden="true"></i></div><div class="asset-card-body"><p class="asset-card-kicker">Windows</p><h3><a class="asset-card-link" href="https://github.com/sysoutch/VoiceInputter" target="_blank" rel="noopener noreferrer">VoiceInputter</a></h3><p class="asset-card-text">Press a key, speak, and it types your words into any program.</p></div><div class="asset-card-actions"><a class="chip" href="https://github.com/sysoutch/VoiceInputter" target="_blank" rel="noopener noreferrer"><i class="bi bi-github" aria-hidden="true"></i>Open on GitHub</a></div></article>
+                        <article class="card asset-card"><div class="asset-card-media asset-card-media--symbol"><i class="bi bi-chat-square-text" aria-hidden="true"></i></div><div class="asset-card-body"><p class="asset-card-kicker">Electron app</p><h3><a class="asset-card-link" href="https://github.com/sysoutch/MatrixClient" target="_blank" rel="noopener noreferrer">MatrixClient</a></h3><p class="asset-card-text">A chat program for the Matrix network.</p></div><div class="asset-card-actions"><a class="chip" href="https://github.com/sysoutch/MatrixClient" target="_blank" rel="noopener noreferrer"><i class="bi bi-github" aria-hidden="true"></i>Open on GitHub</a></div></article>
                     </div>
-                </div>
-                <div id="mobileTools" role="tabpanel" aria-labelledby="mobileTab" hidden>
-                    <p class="desktop-note">Mobile companion projects from URage. Each project opens on GitHub for source code, releases, and installation details.</p>
-                    <div class="tool-grid">
-                        <a class="tool-card" href="https://github.com/sysoutch/urage-now-android-companion" target="_blank" rel="noopener noreferrer"><div><p class="tool-category">Mobile</p><h2>URage Now Android Companion</h2><p>Android companion app for connecting to and extending the URage Now creative workspace on the go.</p></div><span class="open">Open on GitHub â†—</span></a>
+                </section>
+                <section data-tools-panel="mobile" hidden>
+                    <div class="grid asset-grid">
+                        <article class="card asset-card"><div class="asset-card-media"><img src="/images/apps/urage-now-companion.webp" alt="" loading="lazy"></div><div class="asset-card-body"><p class="asset-card-kicker">Android</p><h3><a class="asset-card-link" href="https://github.com/sysoutch/urage-now-android-companion" target="_blank" rel="noopener noreferrer">URage Now Companion</a></h3><p class="asset-card-text">Use URage Now on your computer from your phone: chat, look at your gallery and start new images.</p></div><div class="asset-card-actions"><a class="chip" href="https://github.com/sysoutch/urage-now-android-companion" target="_blank" rel="noopener noreferrer"><i class="bi bi-github" aria-hidden="true"></i>Open on GitHub</a></div></article>
                     </div>
-                </div>
-            </section>
-        </main>
-    </div>
-    <footer><div class="container"><div class="footer-grid"><div><div class="logo" style="margin-bottom:1.5rem;"><span><img class="site-logo-image" src="/images/urage-logo.png" alt="URage flame logo" width="128" height="128" loading="lazy"></span> <span class="site-brand-name"><span class="brand-metal-letter">U</span><span class="brand-fire-letters">Rage</span></span></div><p>Assets, games, and tools for developers and digital artists.</p></div><div class="footer-links"><h3>Explore</h3><a href="/studio/">URage Now</a><a href="/assets/">Assets</a><a href="/3d-models/">3D Models</a><a href="/images/">Images</a><a href="/games/">Games</a><a href="/tools/">Tools</a></div><div class="footer-links"><h3>Community</h3><a href="https://urage.net/discord/" target="_blank" rel="noopener noreferrer">Discord</a><a href="https://github.com/sysoutch/URageTools" target="_blank" rel="noopener noreferrer">GitHub</a></div></div><div style="margin-top:4rem;padding-top:2rem;border-top:1px solid var(--border);color:var(--text-dim);font-size:.8rem;display:flex;justify-content:space-between;"><p>© 2026 URage Project. All rights reserved.</p><p>sysout.ch</p></div></div></footer>
+                    <p class="tools-note">The browser tools work on a phone too. <a href="/tools/">See all browser tools</a></p>
+                </section>
+            </div>
+        </div>
+    </main>
+    <!-- site:footer -->
     <script>
-        const savedTheme = localStorage.getItem('theme') || 'modern-dark';
-        document.documentElement.setAttribute('data-theme', savedTheme);
-        const themeSelect = document.getElementById('themeSelect');
-        themeSelect.value = savedTheme;
-        themeSelect.addEventListener('change', () => { localStorage.setItem('theme', themeSelect.value); document.documentElement.setAttribute('data-theme', themeSelect.value); });
-        document.getElementById('mobileMenuToggle').addEventListener('click', () => { const open = document.body.classList.toggle('menu-open'); document.getElementById('mobileMenuToggle').setAttribute('aria-expanded', String(open)); });
+        // The cards are already in the page. This shows the ones that fit the tab, the topic and the search, and keeps
+        // the choice in the address (/tools/desktop/, /tools/?category=art&q=sprite).
+        (() => {
+            const $ = (id) => document.getElementById(id);
+            const search = $('search');
+            const cards = [...document.querySelectorAll('#tools [data-category]')];
+            const buttons = [...document.querySelectorAll('#filters [data-category]')];
+            const tabs = [...document.querySelectorAll('[data-tools-tab]')];
+            const params = new URLSearchParams(location.search);
+            const known = (id) => buttons.some((button) => button.dataset.category === id);
+            let kind = (location.pathname.match(/\/(desktop|mobile)\/?$/) || [])[1] || (['desktop', 'mobile'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'web');
+            let category = known(params.get('category')) ? params.get('category') : 'all';
+            search.value = params.get('q') || '';
 
-        const grid = document.getElementById('tools');
-        const search = document.getElementById('search');
-        const filters = document.getElementById('filters');
-        const summary = document.getElementById('summary');
-        const webTab = document.getElementById('webTab');
-        const desktopTab = document.getElementById('desktopTab');
-        const mobileTab = document.getElementById('mobileTab');
-        const webTools = document.getElementById('webTools');
-        const desktopTools = document.getElementById('desktopTools');
-        const mobileTools = document.getElementById('mobileTools');
-        let catalog = { categories: [], tools: [] };
-        let activeCategory = 'all';
-
-        function selectToolType(type) {
-            const showAll = type === 'all';
-            webTools.hidden = type !== 'web' && !showAll;
-            desktopTools.hidden = type !== 'desktop' && !showAll;
-            mobileTools.hidden = type !== 'mobile' && !showAll;
-            webTab.setAttribute('aria-selected', String(type === 'web'));
-            desktopTab.setAttribute('aria-selected', String(type === 'desktop'));
-            mobileTab.setAttribute('aria-selected', String(type === 'mobile'));
-            if (!showAll) window.history.replaceState({}, '', toolTypePath(type));
-        }
-
-        function toolTypePath(type) {
-            const local = ['localhost', '127.0.0.1', '::1'].includes(String(window.location.hostname || '').toLowerCase());
-            const base = local ? '/tools' : '';
-            return `${base}/${type}/`;
-        }
-
-        const escapeHtml = (value) => String(value || '').replace(/[&<>'"]/g, (char) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[char]));
-        const labelFor = (id) => catalog.categories.find((category) => category.id === id)?.label || id;
-
-        function render() {
-            const query = search.value.trim().toLowerCase();
-            const items = catalog.tools.filter((tool) => {
-                const matchesCategory = activeCategory === 'all' || tool.category === activeCategory;
-                const searchable = `${tool.title} ${tool.description} ${tool.category}`.toLowerCase();
-                return matchesCategory && (!query || searchable.includes(query));
+            const intoView = (row) => {
+                const active = row.querySelector('[aria-pressed="true"], [aria-current="page"]');
+                if (active && row.scrollWidth > row.clientWidth) row.scrollLeft = active.offsetLeft - row.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+            };
+            const show = (keepAddress) => {
+                const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+                let count = 0;
+                cards.forEach((card) => {
+                    const text = card.dataset.words;
+                    const fits = (category === 'all' || card.dataset.category === category) && words.every((word) => text.includes(word));
+                    card.hidden = !fits;
+                    count += fits ? 1 : 0;
+                });
+                buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.category === category)));
+                tabs.forEach((tab) => tab.dataset.toolsTab === kind ? tab.setAttribute('aria-current', 'page') : tab.removeAttribute('aria-current'));
+                document.querySelectorAll('[data-tools-panel]').forEach((panel) => { panel.hidden = panel.dataset.toolsPanel !== kind; });
+                $('summary').textContent = count && (words.length || category !== 'all') ? `${count} ${count === 1 ? 'tool' : 'tools'}` : '';
+                $('noTools').hidden = count > 0;
+                document.querySelectorAll('.catalog-tabs, .catalog-filters').forEach(intoView);
+                if (keepAddress) return;
+                const query = new URLSearchParams();
+                if (kind === 'web' && category !== 'all') query.set('category', category);
+                if (kind === 'web' && words.length) query.set('q', search.value.trim());
+                const text = query.toString();
+                history.replaceState(null, '', `/tools/${kind === 'web' ? '' : `${kind}/`}${text ? `?${text}` : ''}`);
+            };
+            buttons.forEach((button) => button.addEventListener('click', () => { category = button.dataset.category; show(); }));
+            tabs.forEach((tab) => tab.addEventListener('click', (event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                kind = tab.dataset.toolsTab;
+                show();
+                window.dispatchEvent(new Event('urage:navigationchange'));
+            }));
+            // The search is for the browser tools, in every topic.
+            search.addEventListener('input', () => { kind = 'web'; category = 'all'; show(); });
+            $('toolSearch').addEventListener('submit', (event) => {
+                event.preventDefault();
+                const first = cards.filter((card) => !card.hidden);
+                if (search.value.trim() && first.length === 1) first[0].querySelector('a').click();
+                else $('tools').scrollIntoView({ block: 'start' });
             });
-            summary.textContent = `${items.length} ${items.length === 1 ? 'tool' : 'tools'} available${activeCategory === 'all' ? '' : ` in ${labelFor(activeCategory)}`}.`;
-            grid.innerHTML = items.length ? items.map((tool) => `<a class="tool-card" href="${escapeHtml(tool.href)}">${tool.thumbnail ? `<img class="tool-thumbnail" src="${escapeHtml(tool.thumbnail)}" alt="" loading="lazy">` : ''}<div><p class="tool-category">${escapeHtml(labelFor(tool.category))}</p><h2>${escapeHtml(tool.title)}</h2><p>${escapeHtml(tool.description)}</p></div><span class="open">Open tool →</span></a>`).join('') : '<div class="empty">No tools match that search.</div>';
-        }
-
-        function renderFilters() {
-            const items = [{ id: 'all', label: 'All' }, ...catalog.categories];
-            filters.innerHTML = items.map((category) => `<button type="button" data-category="${escapeHtml(category.id)}" aria-pressed="${category.id === activeCategory}">${escapeHtml(category.label)}</button>`).join('');
-            filters.querySelectorAll('button').forEach((button) => button.addEventListener('click', () => { activeCategory = button.dataset.category; renderFilters(); render(); }));
-        }
-
-        fetch('./catalog.json').then((response) => response.ok ? response.json() : Promise.reject(new Error('Catalog unavailable'))).then((data) => { catalog = data; renderFilters(); render(); }).catch(() => { summary.textContent = 'The tool catalog could not be loaded.'; grid.innerHTML = '<div class="empty">Please refresh the page or try again shortly.</div>'; });
-        search.addEventListener('input', render);
-        webTab.addEventListener('click', () => selectToolType('web'));
-        desktopTab.addEventListener('click', () => selectToolType('desktop'));
-        mobileTab.addEventListener('click', () => selectToolType('mobile'));
-        const toolPathType = window.location.pathname.split('/').filter(Boolean).pop().toLowerCase();
-        if (['web', 'desktop', 'mobile'].includes(toolPathType)) selectToolType(toolPathType);
-        else if (window.location.hash.slice(1).toLowerCase() === 'desktop') selectToolType('desktop');
-        else if (window.location.hash.slice(1).toLowerCase() === 'mobile') selectToolType('mobile');
+            $('showAll').addEventListener('click', () => { search.value = ''; category = 'all'; show(); search.focus(); });
+            show(true);
+        })();
     </script>
-
-<script src="./shared/dashboard-tool-bridge.js"></script>
-<script src="./shared/dashboard-current-output-autodescribe.js"></script>
-<script src="./shared/dashboard-generic-input-receiver.js"></script>
 </body>
 </html>

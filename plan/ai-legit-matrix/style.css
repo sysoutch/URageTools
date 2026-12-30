@@ -25,7 +25,7 @@ td.notes .editable:focus { color: var(--ui-text); }
 :is(.mark, .verdict).good { --c: var(--ui-success); }
 :is(.mark, .verdict).bad { --c: var(--ui-danger); }
 :is(.mark, .verdict).maybe { --c: var(--ui-warning); }
-.verdict { --c: var(--ui-muted); display: inline-flex; align-items: center; min-height: 28px; margin-top: 5px; padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); font-size: 13px; font-weight: 600; line-height: 1.3; }
+.verdict { --c: var(--ui-muted); display: inline-flex; align-items: center; min-height: 28px; margin-top: 5px; padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--c) 14%, transparent); color: color-mix(in srgb, var(--c) 62%, var(--ui-text)); font-size: 13px; font-weight: 600; line-height: 1.3; }
 
 .alm-guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px 32px; padding: 20px var(--ui-gap); }
 .alm-guide p { max-width: 75ch; margin-top: 4px; color: var(--ui-muted); font-size: 13.5px; }

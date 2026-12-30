@@ -87,7 +87,7 @@ function setupGrid() {
         scene.remove(grid);
         grid.dispose();
     }
-    const light = document.documentElement.getAttribute('data-dashboard-theme') === 'light';
+    const light = document.documentElement.hasAttribute('data-tool-light');
     grid = new THREE.GridHelper(20, 40, light ? 0x8a96a8 : 0x6b625d, light ? 0xc6cedb : 0x37302e);
     grid.material.toneMapped = false;
     grid.visible = visible;

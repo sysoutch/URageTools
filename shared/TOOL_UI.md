@@ -50,7 +50,9 @@ Finished example: `art/background-remover`.
 Icons are Bootstrap Icons: `<i class="bi bi-download" aria-hidden="true"></i>`. No emojis or text arrows as icons.
 
 Colors only from `--ui-*` (bg, panel, raised, hover, field, line, line-strong, text, muted, accent, accent-soft, accent-text,
-on-accent, success, warning, danger), so every theme works. Fonts: `--ui-font`, `--ui-font-title`, `--ui-font-mono`.
+on-accent, success, warning, danger), so every theme works. For a rule that only light
+themes need, use `html[data-tool-light]`: `dashboard-theme.js` sets it from the colors, because the website and the app name
+their themes differently. Fonts: `--ui-font`, `--ui-font-title`, `--ui-font-mono`.
 Use `!important` nowhere: the shared element rules have no specificity, so one class wins.
 
 ## Words
