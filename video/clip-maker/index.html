@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en" data-tool-ui>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../../shared/dashboard-theme.js"></script>
+    <link rel="stylesheet" href="../../shared/css/tool-ui.css">
+    <link rel="stylesheet" href="style.css">
+<title>Clip Maker | URage Tools</title>
+<link rel="canonical" href="https://urage.net/tools/video/clip-maker/">
+<meta name="description" content="Turn gameplay recordings into trailers and Shorts in your browser: cut to the beat of a song, add animated titles, effects and an end card, and export 1080p MP4. Nothing is uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="URage Tools">
+<meta property="og:url" content="https://urage.net/tools/video/clip-maker/">
+<meta property="og:title" content="Clip Maker | URage Tools">
+<meta property="og:description" content="Turn gameplay recordings into trailers and Shorts in your browser: cut to the beat of a song, add animated titles, effects and an end card, and export 1080p MP4. Nothing is uploaded.">
+<meta property="og:image" content="https://urage.net/tools/video/clip-maker/thumbnail.png">
+<meta property="og:image:alt" content="Clip Maker preview">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Clip Maker | URage Tools">
+<meta name="twitter:description" content="Turn gameplay recordings into trailers and Shorts in your browser: cut to the beat of a song, add animated titles, effects and an end card, and export 1080p MP4. Nothing is uploaded.">
+<meta name="twitter:image" content="https://urage.net/tools/video/clip-maker/thumbnail.png">
+</head>
+<body data-dashboard-theme="fire">
+    <div class="tool-app cm-app">
+        <header class="tool-head cm-head">
+            <div class="tool-title">
+                <h1>Clip Maker</h1>
+            </div>
+            <div class="tool-actions cm-actions">
+                <button type="button" class="ghost cm-project-button" id="projectButton" title="Projects"><i class="bi bi-folder2-open" aria-hidden="true"></i><span class="cm-project-name" id="projectName">My video</span><small id="saveState" class="tool-status">Saved</small></button>
+                <span class="cm-group cm-editor-only" hidden>
+                    <button type="button" class="ghost icon" id="undoButton" aria-label="Undo" title="Undo (Ctrl + Z)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+                    <button type="button" class="ghost icon" id="redoButton" aria-label="Redo" title="Redo (Ctrl + Y)"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+                </span>
+                <div class="tool-segments cm-formats cm-editor-only" role="group" aria-label="Format" hidden>
+                    <button type="button" data-format="9:16" title="Vertical, for Shorts, TikTok and Reels"><i class="bi bi-phone wide-only" aria-hidden="true"></i>9:16</button>
+                    <button type="button" data-format="16:9" title="Wide, for YouTube and store pages"><i class="bi bi-display wide-only" aria-hidden="true"></i>16:9</button>
+                    <button type="button" data-format="1:1" title="Square, for feeds and Discord"><i class="bi bi-square wide-only" aria-hidden="true"></i>1:1</button>
+                </div>
+                <span class="cm-group cm-end cm-editor-only" hidden>
+                    <button type="button" class="ghost icon cm-keys" id="shortcutsButton" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><i class="bi bi-keyboard" aria-hidden="true"></i></button>
+                    <button type="button" class="primary" id="exportButton" aria-label="Export" title="Export (Ctrl + E)"><i class="bi bi-download" aria-hidden="true"></i><span class="wide-only">Export</span></button>
+                </span>
+            </div>
+        </header>
+
+        <main class="cm-start" id="start" hidden></main>
+
+        <div class="tool-editor cm-editor" id="editor" hidden>
+            <aside class="tool-side cm-left" data-dashboard-tool-sidebar data-dashboard-tool-sidebar-label="Clip Maker">
+                <div class="cm-tabs" id="tabs" role="tablist" aria-label="Tools">
+                    <button type="button" role="tab" id="tab-media" data-tab="media" aria-controls="panel" aria-selected="true"><i class="bi bi-collection-play" aria-hidden="true"></i><span>Media</span></button>
+                    <button type="button" role="tab" id="tab-templates" data-tab="templates" aria-controls="panel" aria-selected="false"><i class="bi bi-stars" aria-hidden="true"></i><span>Templates</span></button>
+                    <button type="button" role="tab" id="tab-text" data-tab="text" aria-controls="panel" aria-selected="false"><i class="bi bi-type" aria-hidden="true"></i><span>Text</span></button>
+                    <button type="button" role="tab" id="tab-sound" data-tab="sound" aria-controls="panel" aria-selected="false"><i class="bi bi-soundwave" aria-hidden="true"></i><span>Sound</span></button>
+                    <button type="button" role="tab" id="tab-ending" data-tab="ending" aria-controls="panel" aria-selected="false"><i class="bi bi-megaphone" aria-hidden="true"></i><span>End card</span></button>
+                    <button type="button" role="tab" id="tab-edit" data-tab="edit" aria-controls="inspector" aria-selected="false" class="cm-edit-tab"><i class="bi bi-sliders" aria-hidden="true"></i><span>Edit</span></button>
+                </div>
+                <div class="tool-side-scroll" id="panel" role="tabpanel" tabindex="-1"></div>
+            </aside>
+
+            <main class="tool-stage cm-stage">
+                <div class="tool-canvas" id="stage">
+                    <div class="cm-screen">
+                        <canvas id="preview" aria-label="Preview of the video"></canvas>
+                        <div class="cm-overlay"></div>
+                        <div class="tool-empty cm-screen-hint" id="screenHint" hidden><i class="bi bi-film" aria-hidden="true"></i><strong>Nothing on the timeline</strong><span>Add a recording in Media.</span></div>
+                    </div>
+                </div>
+                <div class="cm-transport" role="toolbar" aria-label="Playback">
+                    <span class="cm-group">
+                        <button type="button" class="ghost icon" id="toStartButton" aria-label="Go to the start" title="Go to the start (Home)"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
+                        <button type="button" class="icon cm-play" id="playButton" aria-label="Play" title="Play or pause (Space)"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+                        <button type="button" class="ghost icon" id="toEndButton" aria-label="Go to the end" title="Go to the end (End)"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
+                    </span>
+                    <span class="cm-time"><strong id="timeNow">0:00.0</strong> / <span id="timeTotal">0:00.0</span></span>
+                    <p class="tool-status cm-say" role="status" aria-live="polite"></p>
+                    <select id="safeSelect" aria-label="Safe area" title="Shows where the app draws its own buttons. Never part of the video.">
+                        <option value="off">Safe area</option>
+                        <option value="shorts">Shorts area</option>
+                        <option value="tiktok">TikTok area</option>
+                    </select>
+                    <button type="button" class="ghost icon" id="frameButton" aria-label="Save this frame as PNG" title="Save this frame as PNG"><i class="bi bi-camera" aria-hidden="true"></i></button>
+                </div>
+            </main>
+
+            <aside class="tool-side cm-right" id="inspector" aria-label="Settings of the selection">
+                <h2 class="cm-inspector-title" id="inspectorTitle"></h2>
+                <div class="tool-side-scroll" id="inspectorBody"></div>
+            </aside>
+        </div>
+
+        <section class="cm-timeline" id="timeline" aria-label="Timeline" hidden>
+            <div class="cm-tools" role="toolbar" aria-label="Timeline">
+                <button type="button" class="small" id="splitButton" aria-label="Split" title="Split at the playhead (S)"><i class="bi bi-scissors" aria-hidden="true"></i><span class="wide-only">Split</span></button>
+                <button type="button" class="small" id="duplicateButton" aria-label="Duplicate" title="Duplicate (Ctrl + D)"><i class="bi bi-copy" aria-hidden="true"></i><span class="cm-roomy">Duplicate</span></button>
+                <button type="button" class="small" id="deleteButton" aria-label="Delete" title="Delete (Delete)"><i class="bi bi-trash" aria-hidden="true"></i><span class="cm-roomy">Delete</span></button>
+                <span class="cm-joined">
+                    <button type="button" class="small" id="beatButton" title="Cut the clips to the beat of the song (B)"><i class="bi bi-lightning-charge" aria-hidden="true"></i>Cut to the beat</button>
+                    <button type="button" class="small icon" id="beatSettingsButton" aria-label="Beat settings" title="How to cut to the beat"><i class="bi bi-sliders" aria-hidden="true"></i></button>
+                </span>
+                <span class="cm-group cm-end">
+                    <button type="button" class="small icon" id="snapButton" aria-label="Snapping" title="Snap to beats and cuts (N)" aria-pressed="true"><i class="bi bi-magnet" aria-hidden="true"></i></button>
+                    <button type="button" class="small icon" id="zoomOutButton" aria-label="Zoom out" title="Zoom out (-)"><i class="bi bi-zoom-out" aria-hidden="true"></i></button>
+                    <button type="button" class="small icon" id="zoomInButton" aria-label="Zoom in" title="Zoom in (+)"><i class="bi bi-zoom-in" aria-hidden="true"></i></button>
+                    <button type="button" class="small icon" id="fitButton" aria-label="Fit the whole video" title="Fit the whole video (0)"><i class="bi bi-arrows-angle-contract" aria-hidden="true"></i></button>
+                </span>
+            </div>
+            <div class="cm-scroll" tabindex="-1">
+                <div class="cm-inner">
+                    <canvas class="cm-grid" aria-hidden="true"></canvas>
+                    <div class="cm-row cm-ruler-row"><span class="cm-lane-name"></span><div class="cm-ruler"><canvas aria-hidden="true"></canvas></div></div>
+                    <div class="cm-row"><span class="cm-lane-name"><i class="bi bi-type" aria-hidden="true"></i><span>Text</span></span><div class="cm-lane is-texts" data-track="texts" role="group" aria-label="Text track"><p class="cm-lane-hint"><button type="button" class="ghost small" id="addTextHint">Add a title or caption</button></p></div></div>
+                    <div class="cm-row cm-grow"><span class="cm-lane-name"><i class="bi bi-film" aria-hidden="true"></i><span>Video</span></span><div class="cm-lane is-clips" data-track="clips" role="group" aria-label="Video track"><p class="cm-lane-hint">Drop recordings and images here</p><div class="cm-drop-marker" hidden></div></div></div>
+                    <div class="cm-row"><span class="cm-lane-name"><i class="bi bi-music-note-beamed" aria-hidden="true"></i><span>Music</span></span><div class="cm-lane is-music" data-track="music" role="group" aria-label="Music track"><p class="cm-lane-hint"><button type="button" class="ghost small" id="addMusicHint">Add a song</button></p></div></div>
+                    <div class="cm-playhead" aria-hidden="true"><span></span></div>
+                </div>
+            </div>
+        </section>
+        <p class="tool-status cm-say cm-start-say" role="status" aria-live="polite"></p>
+        <div class="cm-drop-anywhere" aria-hidden="true"><div><i class="bi bi-plus-lg"></i><strong>Drop to add these files</strong></div></div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+    <script src="../../shared/dashboard-current-output-autodescribe.js"></script>
+    <script src="../../shared/dashboard-tool-bridge.js"></script>
+</body>
+</html>

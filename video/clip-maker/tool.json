@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "video__clip-maker",
+  "title": "Clip Maker",
+  "description": "Turn gameplay recordings into trailers and Shorts in your browser: cut to the beat of a song, add animated titles, effects and an end card, and export 1080p MP4. Nothing is uploaded.",
+  "integration": {
+    "theme": true,
+    "currentOutput": true,
+    "toolBridge": true,
+    "dashboardSidebar": true,
+    "acceptsFiles": true,
+    "outputKind": "video",
+    "persistState": true
+  }
+}

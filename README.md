@@ -104,6 +104,9 @@ A professional-grade HTML5 Canvas sprite animation tool with frame-by-frame edit
 ### Audio Recorder (`audio/audio-recorder/`)
 Records microphone input, shared PC/tab audio, or both mixed together and exposes the latest recording through the dashboard asset descriptor bridge.
 
+### Clip Maker (`video/clip-maker/`)
+Turns gameplay recordings into trailers and Shorts: cuts to the beat of a song, animated titles, effects, an end card, and 1080p MP4 export, all in the browser. Accepts videos, sounds, images and SRT captions from Send Resource and exposes the exported video.
+
 ### Video Recorder (`video/video-recorder/`)
 Records webcam video with optional microphone audio and exposes the latest recording through the dashboard asset descriptor bridge.
 
