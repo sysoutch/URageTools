@@ -65,6 +65,7 @@
     "plan/kanban": "A private Kanban board for your tasks.",
     "plan/roadmap-builder": "Put the milestones of your project in order on one line.",
     "simulation/token_typing_simulator": "See how fast 20 or 200 tokens per second really are.",
+    "video/clip-maker": "Cut gameplay recordings to a song and save a finished trailer or Short.",
     "video/media-converter": "Turn videos into GIFs or both into single PNG frames.",
     "video/video-recorder": "Record your webcam, with or without sound.",
     "video/video-transcriber": "Get the spoken words of a video as text, through your own ComfyUI."
